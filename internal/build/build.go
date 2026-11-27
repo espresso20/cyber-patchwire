@@ -1,0 +1,441 @@
+// Package build runs the build pipeline: preflight, stock tracking, deploy,
+// the scc compile, error attribution, restore on failure and skip-if-unchanged.
+package build
+
+import (
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/espresso20/cp2077/internal/actionlog"
+	"github.com/espresso20/cp2077/internal/config"
+	"github.com/espresso20/cp2077/internal/mods"
+	"github.com/espresso20/cp2077/internal/state"
+)
+
+// MaxShownLines caps the attributed error lines printed after a failure.
+const MaxShownLines = 20
+
+var summaryRE = regexp.MustCompile(`Completed with (\d+) warnings? and (\d+) errors?`)
+
+// PreflightError lists what is missing before a build can start.
+type PreflightError struct {
+	Problems []string
+}
+
+func (e *PreflightError) Error() string { return strings.Join(e.Problems, "; ") }
+
+// Options controls one build.
+type Options struct {
+	Force      bool
+	AdoptStock bool
+	ZeroMods   bool // build as if no mod were enabled (doctor safe)
+	Confirm    func(prompt string) bool
+	Notify     func(string)
+	Compiler   Compiler
+}
+
+// Result is the outcome of one build.
+type Result struct {
+	Status     string // ok, failed, skipped, cancelled
+	LogPath    string
+	SCCExit    *int
+	Warnings   *int
+	Errors     *int
+	Attributed map[string][]string
+	Enabled    []string
+	CacheSHA   string
+	Notes      []string
+	Compiled   bool
+}
+
+// Preflight checks that the game folder and scc exist and scc is executable.
+func Preflight(p config.Paths) error {
+	var problems []string
+	if !isDir(p.GameDir) {
+		problems = append(problems, fmt.Sprintf(
+			"game folder not found: %s. Install the game through Steam, or set game_dir in config.local.json or CP2077_GAME_DIR.", p.GameDir))
+	}
+	info, err := os.Stat(p.SCC)
+	switch {
+	case err != nil || !info.Mode().IsRegular():
+		problems = append(problems, fmt.Sprintf(
+			"scc not found: %s. Install redscript for macOS, or set scc in config.local.json or CP2077_SCC.", p.SCC))
+	case info.Mode().Perm()&0o111 == 0:
+		problems = append(problems, fmt.Sprintf("scc is not executable: %s. Run: chmod +x \"%s\"", p.SCC, p.SCC))
+	}
+	if len(problems) > 0 {
+		return &PreflightError{Problems: problems}
+	}
+	return nil
+}
+
+// Run runs the full build.
+func Run(p config.Paths, opts Options) (Result, error) {
+	notify := opts.Notify
+	if notify == nil {
+		notify = func(string) {}
+	}
+	if err := Preflight(p); err != nil {
+		return Result{}, err
+	}
+	start := time.Now()
+	st, err := state.Load(p.StateFile)
+	if err != nil {
+		return Result{}, err
+	}
+	touched := []string{p.ScriptCache, p.StockBackup, p.StockSHAFile}
+	logf := func(action, result string, paths []string) error {
+		return actionlog.Record(p.ToolLog, action, result, paths)
+	}
+
+	if opts.AdoptStock {
+		if !confirm(opts, "Back up the current live cache as the new stock? [y/N] ") {
+			notify("Cancelled. The stock backup was not changed.")
+			if err := logf("build --adopt-stock", "cancelled", nil); err != nil {
+				return Result{}, err
+			}
+			return Result{Status: "cancelled"}, nil
+		}
+		if err := AdoptLiveAsStock(p, st, notify); err != nil {
+			return Result{}, err
+		}
+	} else if err := EnsureStock(p, st, notify); err != nil {
+		return Result{}, err
+	}
+	if err := st.Save(p.StateFile); err != nil {
+		return Result{}, err
+	}
+
+	var enabled []mods.Mod
+	var warnings []string
+	if !opts.ZeroMods {
+		cat, err := mods.Discover(p.ModsDir, p.SettingsFile)
+		if err != nil {
+			return Result{}, err
+		}
+		enabled = cat.Enabled()
+		warnings = cat.Warnings()
+	}
+	for _, w := range warnings {
+		notify(w)
+	}
+	signature := map[string]string{}
+	names := make([]string, 0, len(enabled))
+	for _, m := range enabled {
+		signature[m.Name] = m.SHA256
+		names = append(names, m.Name)
+	}
+
+	currentCache, err := sha256OrEmpty(p.ScriptCache)
+	if err != nil {
+		return Result{}, err
+	}
+	last, err := st.LastBuild()
+	if err != nil {
+		return Result{}, err
+	}
+	if !opts.Force && unchanged(last, signature, currentCache) {
+		if err := logf("build", "skipped (unchanged)", touched); err != nil {
+			return Result{}, err
+		}
+		notify("Nothing changed since the last successful build. Skipped. Use --force to rebuild.")
+		return Result{Status: "skipped", CacheSHA: currentCache, Enabled: names}, nil
+	}
+
+	if err := RestoreStock(p, st); err != nil {
+		return Result{}, err
+	}
+	dep, err := mods.Deploy(p.OwnedScripts, enabled)
+	if err != nil {
+		return Result{}, err
+	}
+	touched = append(touched, p.OwnedScripts)
+	notify(fmt.Sprintf("Deployed %d mod(s) to %s.", len(enabled), p.OwnedScripts))
+	for _, entry := range dep.Removed {
+		notify("Removed stale entry: " + entry)
+	}
+
+	result := Result{Status: "ok", Enabled: names}
+
+	if len(enabled) == 0 {
+		note := "No enabled mods: stock cache restored, scc not run."
+		result.Notes = append(result.Notes, note)
+		notify(note)
+		sha, err := Sha256File(p.ScriptCache)
+		if err != nil {
+			return Result{}, err
+		}
+		result.CacheSHA = sha
+		if err := record(p, st, &result, signature, ""); err != nil {
+			return Result{}, err
+		}
+		if err := logf("build", "ok (no enabled mods)", touched); err != nil {
+			return Result{}, err
+		}
+		return result, nil
+	}
+
+	logPath, err := newLogPath(p, start)
+	if err != nil {
+		return Result{}, err
+	}
+	result.LogPath = logPath
+	notify("Running scc. Output log: " + logPath)
+	compiler := opts.Compiler
+	if compiler == nil {
+		compiler = ExecCompiler{}
+	}
+	out, err := compiler.Compile(p.SCC, p.ScriptsRoot, config.BuildTimeoutSeconds*time.Second)
+	if err != nil {
+		return Result{}, err
+	}
+	if err := os.WriteFile(logPath, []byte(out.Output), 0o644); err != nil {
+		return Result{}, err
+	}
+	exit := out.ExitCode
+	result.SCCExit = &exit
+	result.Warnings, result.Errors = lastSummary(out.Output)
+	result.Compiled = strings.Contains(out.Output, "Compilation successful")
+	copied, err := copyGameLogs(p, logPath, start)
+	if err != nil {
+		return Result{}, err
+	}
+	touched = append(touched, copied...)
+
+	if out.ExitCode != 0 {
+		result.Status = "failed"
+		found := attribute(out.Output, p.OwnedScripts, names)
+		result.Attributed = found
+		if out.TimedOut {
+			notify(fmt.Sprintf("scc timed out after %d s.", config.BuildTimeoutSeconds))
+		} else {
+			notify(fmt.Sprintf("scc exited with code %d.", out.ExitCode))
+		}
+		printAttribution(found, notify)
+		if err := RestoreStock(p, st); err != nil {
+			result.Notes = append(result.Notes, "Stock cache could not be restored: "+err.Error())
+			notify(result.Notes[len(result.Notes)-1])
+		} else {
+			notify("Stock cache restored after the failed build.")
+		}
+		if err := record(p, st, &result, signature, logPath); err != nil {
+			return Result{}, err
+		}
+		if err := logf("build", fmt.Sprintf("failed (scc exit %d)", out.ExitCode), touched); err != nil {
+			return Result{}, err
+		}
+		return result, nil
+	}
+
+	sha, err := Sha256File(p.ScriptCache)
+	if err != nil {
+		return Result{}, err
+	}
+	result.CacheSHA = sha
+	if err := record(p, st, &result, signature, logPath); err != nil {
+		return Result{}, err
+	}
+	if err := logf("build", "ok", touched); err != nil {
+		return Result{}, err
+	}
+	notify(fmt.Sprintf("Build ok. %d mod(s), scc exit 0, warnings %s, errors %s.", len(enabled), intText(result.Warnings), intText(result.Errors)))
+	return result, nil
+}
+
+func confirm(opts Options, prompt string) bool {
+	return opts.Confirm != nil && opts.Confirm(prompt)
+}
+
+func unchanged(last *state.Build, signature map[string]string, currentCache string) bool {
+	if last == nil || last.Result != "ok" || last.CacheSHA256 == nil || *last.CacheSHA256 == "" {
+		return false
+	}
+	if *last.CacheSHA256 != currentCache {
+		return false
+	}
+	if len(last.Mods) != len(signature) {
+		return false
+	}
+	for k, v := range signature {
+		if last.Mods[k] != v {
+			return false
+		}
+	}
+	return true
+}
+
+// lastSummary returns the warning and error counts from the last
+// "Completed with N warnings and M errors" line, or nils when there is none.
+func lastSummary(output string) (*int, *int) {
+	var w, e *int
+	for _, line := range strings.Split(output, "\n") {
+		if m := summaryRE.FindStringSubmatch(line); m != nil {
+			wv, _ := strconv.Atoi(m[1])
+			ev, _ := strconv.Atoi(m[2])
+			w, e = &wv, &ev
+		}
+	}
+	return w, e
+}
+
+func intText(v *int) string {
+	if v == nil {
+		return "None"
+	}
+	return fmt.Sprint(*v)
+}
+
+func newLogPath(p config.Paths, now time.Time) (string, error) {
+	if err := os.MkdirAll(p.LogsDir, 0o755); err != nil {
+		return "", err
+	}
+	base := "build-" + now.Format("20060102-150405")
+	candidate := filepath.Join(p.LogsDir, base+".log")
+	for n := 2; exists(candidate); n++ {
+		candidate = filepath.Join(p.LogsDir, fmt.Sprintf("%s-%d.log", base, n))
+	}
+	return candidate, nil
+}
+
+func exists(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
+}
+
+// copyGameLogs copies files in r6/logs modified since start into a folder
+// named after the build log.
+func copyGameLogs(p config.Paths, logPath string, start time.Time) ([]string, error) {
+	src := filepath.Join(p.GameDir, "r6", "logs")
+	if !isDir(src) {
+		return nil, nil
+	}
+	var copied []string
+	dest := strings.TrimSuffix(logPath, ".log")
+	err := filepath.WalkDir(src, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			return nil
+		}
+		info, err := d.Info()
+		if err != nil {
+			return err
+		}
+		if info.ModTime().Before(start) {
+			return nil
+		}
+		if err := os.MkdirAll(dest, 0o755); err != nil {
+			return err
+		}
+		target := filepath.Join(dest, d.Name())
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		if err := os.WriteFile(target, data, 0o644); err != nil {
+			return err
+		}
+		copied = append(copied, target)
+		return nil
+	})
+	return copied, err
+}
+
+// attribute maps output lines to the enabled mods whose folder they name,
+// as "<ownedName>/<mod>/" with either slash style.
+func attribute(output, ownedPath string, enabled []string) map[string][]string {
+	owned := filepath.Base(ownedPath)
+	pattern := regexp.MustCompile(regexp.QuoteMeta(owned) + `[/\\]([a-z0-9][a-z0-9_-]*)[/\\]`)
+	want := map[string]bool{}
+	for _, n := range enabled {
+		want[n] = true
+	}
+	found := map[string][]string{}
+	for _, line := range strings.Split(output, "\n") {
+		seen := map[string]bool{}
+		var names []string
+		for _, m := range pattern.FindAllStringSubmatch(line, -1) {
+			if want[m[1]] && !seen[m[1]] {
+				seen[m[1]] = true
+				names = append(names, m[1])
+			}
+		}
+		for _, n := range sortedStrings(names) {
+			found[n] = append(found[n], line)
+		}
+	}
+	return found
+}
+
+func printAttribution(found map[string][]string, notify func(string)) {
+	if len(found) == 0 {
+		notify("No output lines point to a mod. See the build log.")
+		return
+	}
+	shown, total := 0, 0
+	names := make([]string, 0, len(found))
+	for n := range found {
+		names = append(names, n)
+	}
+	for _, name := range sortedStrings(names) {
+		lines := found[name]
+		total += len(lines)
+		notify(fmt.Sprintf("Errors in mod '%s' (%d line(s)):", name, len(lines)))
+		for _, line := range lines {
+			if shown >= MaxShownLines {
+				break
+			}
+			notify("  " + line)
+			shown++
+		}
+	}
+	if total > MaxShownLines {
+		notify("  ... more lines in the build log.")
+	}
+}
+
+func record(p config.Paths, st *state.State, result *Result, signature map[string]string, logPath string) error {
+	status := result.Status
+	if status == "skipped" {
+		status = "ok"
+	}
+	b := &state.Build{
+		Time:                  actionlog.Now(),
+		Result:                status,
+		Mods:                  signature,
+		CompilationSuccessful: result.Compiled,
+		Notes:                 result.Notes,
+		Warnings:              result.Warnings,
+		Errors:                result.Errors,
+		SCCExitCode:           result.SCCExit,
+	}
+	if result.CacheSHA != "" {
+		sha := result.CacheSHA
+		b.CacheSHA256 = &sha
+	}
+	if logPath != "" {
+		lp := logPath
+		b.LogPath = &lp
+	}
+	st.SetLastBuild(b)
+	return st.Save(p.StateFile)
+}
+
+func isDir(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && info.IsDir()
+}
+
+func sortedStrings(in []string) []string {
+	out := append([]string(nil), in...)
+	sort.Strings(out)
+	return out
+}
