@@ -396,11 +396,6 @@ func (m *Model) bindings() []key.Binding {
 		return []key.Binding{h("r", "reload"), back}
 	case screenMods:
 		return []key.Binding{move, h("space", "toggle"), h("enter", "settings"), h("e", "edit"), h("n", "new mod"), h("d", "diff"), h("f", "files"), back}
-	case screenSettings:
-		if m.editing {
-			return []key.Binding{h("enter", "save"), h("esc", "cancel")}
-		}
-		return []key.Binding{move, h("enter", "edit"), h("r", "reset to default"), back}
 	case screenNewMod:
 		return []key.Binding{h("enter", "next"), h("esc", "cancel")}
 	case screenDoctor:

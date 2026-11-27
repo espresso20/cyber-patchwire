@@ -479,9 +479,9 @@ func (m *Model) keySettings(k string, msg tea.KeyPressMsg) (tea.Model, tea.Cmd) 
 		m.cursor = max(m.cursor-1, 0)
 	case "down", "j":
 		m.cursor = min(m.cursor+1, max(len(settings)-1, 0))
-	case "left", "h":
+	case "left":
 		return m.adjust(mod, -1)
-	case "right", "l":
+	case "right":
 		return m.adjust(mod, 1)
 	case "shift+left", "[":
 		return m.adjust(mod, -10)
