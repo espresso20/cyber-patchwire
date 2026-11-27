@@ -45,11 +45,13 @@ func TestNoBlockMeansNotFound(t *testing.T) {
 	}
 }
 
+// The Python scan reads LaunchOptions under the app id even outside "apps",
+// and does not count the block as found. Port kept as is.
 func TestAppIDOutsideAppsIsNotAnApp(t *testing.T) {
 	text := `"x" { "1091500" { "LaunchOptions" "-skipStartScreen" } }`
 	found, opts := AppLaunchOptions(text, AppID)
-	if found || opts != "" {
-		t.Errorf("found=%v options=%q, want not found", found, opts)
+	if found || opts != "-skipStartScreen" {
+		t.Errorf("found=%v options=%q, want not found and the options read", found, opts)
 	}
 }
 

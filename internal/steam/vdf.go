@@ -131,7 +131,7 @@ func LibraryPaths(text string) []string {
 				paths = append(paths, value)
 				return
 			}
-			if isDigits(key) && len(stack) == 1 && stack[0].named && stack[0].name == "libraryfolders" {
+			if isDigits(key) && len(stack) == 1 && stack[0].named && strings.EqualFold(stack[0].name, "libraryfolders") {
 				paths = append(paths, value)
 			}
 		},
