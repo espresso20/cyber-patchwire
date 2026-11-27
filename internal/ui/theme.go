@@ -188,3 +188,28 @@ func (t Theme) Toggle(on bool) string {
 	}
 	return t.Paint(Dim, "[ ]")
 }
+
+// WithWidth returns the theme with a new layout width, clamped like Detect.
+// The TUI calls it on every window resize.
+func (t Theme) WithWidth(w int) Theme {
+	t.Width = w
+	return t.clamped()
+}
+
+// Select renders a menu row or list row as selected: reverse video in colour,
+// and the cursor mark in plain mode.
+func (t Theme) Select(s string) string {
+	if t.Plain {
+		return t.Glyphs().cursor + " " + s
+	}
+	return lipgloss.NewStyle().Reverse(true).Bold(true).Render(" " + s + " ")
+}
+
+// Style returns a lipgloss style in the tone's colour, or an empty style in
+// plain mode. Use it where a component takes a style, such as the spinner.
+func (t Theme) Style(tone Tone) lipgloss.Style {
+	if t.Plain {
+		return lipgloss.NewStyle()
+	}
+	return lipgloss.NewStyle().Foreground(lipgloss.Color(hexOf(tone)))
+}

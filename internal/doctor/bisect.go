@@ -120,7 +120,7 @@ func restoreOriginal(p config.Paths, original []string) error {
 // askVerdict asks for good, bad or quit. ok is false on quit.
 func askVerdict(env Env) (verdict string, ok bool, err error) {
 	for {
-		answer, err := env.Input("Result: [g]ood (no crash), [b]ad (crash), [q] pause: ")
+		answer, err := env.Input("Did the problem happen? [g]ood / [b]ad / [q]uit: ")
 		if err != nil {
 			return "", false, err
 		}

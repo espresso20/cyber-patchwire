@@ -10,8 +10,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"sort"
-	"strconv"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -520,41 +518,9 @@ func rangeDisplay(s mods.Setting) string {
 	return s.BoundText(*s.Min) + " to " + s.BoundText(*s.Max)
 }
 
-// buildPanel shows the outcome of a build: green on success, cyan when the
-// build was skipped as unchanged, red when it failed.
+// buildPanel prints the outcome of a build as a panel.
 func (a *App) buildPanel(res build.Result) {
-	th := a.theme()
-	switch res.Status {
-	case "ok":
-		lines := []string{
-			fmt.Sprintf("%d mods compiled, %s warnings", len(res.Enabled), countText(res.Warnings)),
-			fmt.Sprintf("Duration %.1fs", res.Duration.Seconds()),
-		}
-		a.say(th.Panel("Build", lines, ui.OK))
-	case "skipped":
-		a.say(th.Panel("Build", []string{"Up to date"}, ui.Accent))
-	case "failed":
-		lines := []string{"Errors: " + countText(res.Errors)}
-		names := make([]string, 0, len(res.Attributed))
-		for name := range res.Attributed {
-			names = append(names, name)
-		}
-		sort.Strings(names)
-		for _, name := range names {
-			lines = append(lines, "Mod: "+name)
-		}
-		if res.LogPath != "" {
-			lines = append(lines, "Log: "+res.LogPath)
-		}
-		a.say(th.Panel("Build failed", lines, ui.Fail))
-	}
-}
-
-func countText(v *int) string {
-	if v == nil {
-		return "?"
-	}
-	return strconv.Itoa(*v)
+	a.say(a.theme().BuildPanel(res))
 }
 
 func (a *App) say(line string) {

@@ -116,8 +116,21 @@ func (t Theme) FieldLines(fields []Field) []string {
 }
 
 // Table draws aligned columns. Cells wider than the space left are cut with
-// an ellipsis, widest column first, so the table fits the theme width.
+// an ellipsis, widest column first, so the table fits the theme width. Cells
+// must be plain text, because cutting does not keep escape codes intact.
 func (t Theme) Table(headers []string, rows [][]string) string {
+	return t.TableSelected(headers, rows, -1)
+}
+
+// TableSelected is Table with the row at selected (0-based) marked with the
+// cursor and set in bold. Pass -1 for no selection.
+func (t Theme) TableSelected(headers []string, rows [][]string, selected int) string {
+	g := t.Glyphs()
+	const gap = 2
+	marker := 0
+	if selected >= 0 {
+		marker = 2
+	}
 	cols := len(headers)
 	widths := make([]int, cols)
 	for i, h := range headers {
@@ -128,8 +141,7 @@ func (t Theme) Table(headers []string, rows [][]string) string {
 			widths[i] = max(widths[i], lipgloss.Width(r[i]))
 		}
 	}
-	const gap = 2
-	avail := t.Width - gap*(cols-1)
+	avail := t.Width - marker - gap*(cols-1)
 	for sum(widths) > avail {
 		widest := 0
 		for i := range widths {
@@ -144,7 +156,7 @@ func (t Theme) Table(headers []string, rows [][]string) string {
 	}
 
 	var b strings.Builder
-	line := func(cells []string, style func(string) string) {
+	line := func(prefix string, cells []string, style func(string) string) {
 		parts := make([]string, cols)
 		for i := range cols {
 			cell := ""
@@ -152,20 +164,27 @@ func (t Theme) Table(headers []string, rows [][]string) string {
 				cell = cells[i]
 			}
 			cell = t.cut(cell, widths[i])
-			pad := widths[i] - lipgloss.Width(cell)
-			parts[i] = style(cell) + strings.Repeat(" ", pad)
+			parts[i] = style(cell) + strings.Repeat(" ", widths[i]-lipgloss.Width(cell))
 		}
-		b.WriteString(strings.TrimRight(strings.Join(parts, strings.Repeat(" ", gap)), " "))
+		b.WriteString(strings.TrimRight(prefix+strings.Join(parts, strings.Repeat(" ", gap)), " "))
 		b.WriteString("\n")
 	}
-	line(headers, func(s string) string { return t.Bold(Accent, s) })
+	none := strings.Repeat(" ", marker)
+	if marker == 0 {
+		none = ""
+	}
+	line(none, headers, func(s string) string { return t.Bold(Accent, s) })
 	rule := make([]string, cols)
 	for i, w := range widths {
-		rule[i] = strings.Repeat(t.Glyphs().h, w)
+		rule[i] = strings.Repeat(g.h, w)
 	}
-	line(rule, func(s string) string { return t.Paint(Dim, s) })
-	for _, r := range rows {
-		line(r, func(s string) string { return s })
+	line(none, rule, func(s string) string { return t.Paint(Dim, s) })
+	for i, r := range rows {
+		if i == selected {
+			line(g.cursor+" ", r, func(s string) string { return t.Bold(Primary, s) })
+			continue
+		}
+		line(none, r, func(s string) string { return s })
 	}
 	return strings.TrimRight(b.String(), "\n")
 }
