@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -381,8 +382,8 @@ func (a *App) settingsCmd() *cobra.Command {
 				return nil
 			}
 			for _, s := range m.Settings {
-				a.say(fmt.Sprintf("%-16s %-24s value %s   default %s   range %s",
-					s.Key, s.Label, mods.Literal(s, m.Values[s.Key]), mods.Literal(s, s.Default), rangeDisplay(s)))
+				a.say(fmt.Sprintf("%-16s %-24s value %s   default %s   step %s   unit %s   range %s",
+					s.Key, s.Label, mods.FormatValue(s, m.Values[s.Key]), mods.Literal(s, s.Default), stepDisplay(s), unitDisplay(s), rangeDisplay(s)))
 			}
 			return nil
 		},
@@ -478,13 +479,13 @@ func (a *App) modsList() error {
 	th := a.theme()
 	var rows [][]string
 	for _, m := range cat.Mods {
-		rows = append(rows, []string{m.Name, th.Toggle(m.Enabled), m.Description})
+		rows = append(rows, []string{m.Name, m.Title, m.Summary, th.Toggle(m.Enabled), m.Description})
 	}
 	for _, i := range cat.Invalid {
-		rows = append(rows, []string{i.Name, th.Paint(ui.Fail, "INVALID"), i.Reason + " (skipped)"})
+		rows = append(rows, []string{i.Name, "", "", th.Paint(ui.Fail, "INVALID"), i.Reason + " (skipped)"})
 	}
 	if len(rows) > 0 {
-		a.say(th.Table([]string{"NAME", "STATE", "DESCRIPTION"}, rows))
+		a.say(th.Table([]string{"NAME", "TITLE", "SUMMARY", "STATE", "DESCRIPTION"}, rows))
 	}
 	a.warn(cat.Warnings())
 	return actionlog.Record(a.Paths.ToolLog, "mods list", "ok", []string{a.Paths.ModsDir})
@@ -516,6 +517,22 @@ func rangeDisplay(s mods.Setting) string {
 		return "-"
 	}
 	return s.BoundText(*s.Min) + " to " + s.BoundText(*s.Max)
+}
+
+// stepDisplay shows a setting's step, or "-" for bool, which has none.
+func stepDisplay(s mods.Setting) string {
+	if s.Step == 0 {
+		return "-"
+	}
+	return strconv.FormatFloat(s.Step, 'f', -1, 64)
+}
+
+// unitDisplay shows a setting's unit, or "-" when it has none.
+func unitDisplay(s mods.Setting) string {
+	if s.Unit == "" {
+		return "-"
+	}
+	return s.Unit
 }
 
 // buildPanel prints the outcome of a build as a panel.

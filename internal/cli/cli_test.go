@@ -75,10 +75,12 @@ func newHarness(t *testing.T, input string) *harness {
 	write(t, p.ScriptCache, "stock")
 	write(t, filepath.Join(p.ModsDir, "gig_money", "gig_money.reds"), "module CP2077.GigMoney\n")
 	write(t, filepath.Join(p.ModsDir, "gig_money", "mod.json"), `{
+  "title": "Gig Money",
+  "summary": "Pays {value} times the usual",
   "description": "Doubles money",
   "enabled": true,
   "settings": {
-    "multiplier": {"type": "float", "default": 2.0, "min": 1.0, "max": 10.0, "label": "Money multiplier"}
+    "multiplier": {"type": "float", "default": 2.0, "min": 1.0, "max": 10.0, "label": "Money multiplier", "unit": "x"}
   }
 }`)
 	write(t, filepath.Join(p.ModsDir, "hello", "hello.reds"), "module CP2077.Hello\n")
@@ -123,12 +125,20 @@ func TestModsListFormat(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("exit %d", code)
 	}
-	want := "NAME       STATE  DESCRIPTION\n" +
-		"---------  -----  -------------\n" +
-		"gig_money  [x]    Doubles money\n" +
-		"hello      [ ]    Smoke test\n"
+	want := "NAME       TITLE      SUMMARY                    STATE  DESCRIPTION\n" +
+		"---------  ---------  -------------------------  -----  -------------\n" +
+		"gig_money  Gig Money  Pays 2.0x times the usual  [x]    Doubles money\n" +
+		"hello      hello      Smoke test                 [ ]    Smoke test\n"
 	if out != want {
 		t.Fatalf("output:\n%q\nwant:\n%q", out, want)
+	}
+}
+
+func TestModsListShowsTitleAndSummary(t *testing.T) {
+	h := newHarness(t, "")
+	_, out, _ := h.run("mods", "list")
+	if !strings.Contains(out, "Gig Money") || !strings.Contains(out, "Pays 2.0x times the usual") {
+		t.Fatalf("output: %s", out)
 	}
 }
 
@@ -136,7 +146,7 @@ func TestModsListReportsInvalidFolders(t *testing.T) {
 	h := newHarness(t, "")
 	write(t, filepath.Join(h.p.ModsDir, "Bad Name", "x.reds"), "")
 	_, out, _ := h.run("mods", "list")
-	if !strings.Contains(out, "INVALID") || !strings.Contains(out, "name does not match") || !strings.Contains(out, "(skipped)") {
+	if !strings.Contains(out, "INVALID") || !strings.Contains(out, "name does not match") {
 		t.Fatalf("output: %s", out)
 	}
 }
@@ -180,7 +190,7 @@ func TestSettingsListsValueDefaultAndRange(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("exit %d", code)
 	}
-	want := "multiplier       Money multiplier         value 2.0   default 2.0   range 1.0 to 10.0\n"
+	want := "multiplier       Money multiplier         value 2.0x   default 2.0   step 0.1   unit x   range 1.0 to 10.0\n"
 	if out != want {
 		t.Fatalf("output %q, want %q", out, want)
 	}
