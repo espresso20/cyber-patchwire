@@ -6,3 +6,7 @@
 *.zip
 *.7z
 *.rar
+/state/
+/reports/
+/logs/
+config.local.json

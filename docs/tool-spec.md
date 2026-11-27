@@ -53,6 +53,13 @@ and delete it), `script_cache` (it may restore this file from backup only), and
 `engine/tools/scc` plus `libscc_lib.dylib` (it may delete these only in "Reset",
 and only after confirmation).
 
+Addendum (scc 1.0.2 behaviour, observed on the real install): before compiling,
+scc copies an existing `script_cache` it did not write to
+`<game_dir>/r6/cache/final.redscripts.bk`. That `.bk` file is also an owned
+path: "Reset" deletes it after restoring the stock cache, and `status` reports
+whether it exists. The `.bk` file is never a restore source. Restores always come
+from `backups_dir/final.redscripts.stock`.
+
 ## Mods
 
 - A mod is a folder `mods/<name>/` that contains one or more `.reds` files,
