@@ -462,7 +462,7 @@ func TestMenuViewShowsEntriesAndHelp(t *testing.T) {
 	m := newModel(t, sample())
 	_, _ = m.Update(tea.WindowSizeMsg{Width: 80, Height: 40})
 	view := m.render()
-	for _, want := range []string{"CYBERPUNK 2077 MOD SYSTEM", "1   Status", "4   Launch (jack in)", "6   Reset to stock", "q   Quit", "quit"} {
+	for _, want := range []string{"PATCHWIRE - MOD SYSTEM FOR CYBERPUNK 2077", "1   Status", "4   Launch (jack in)", "6   Reset to stock", "q   Quit", "quit"} {
 		if !strings.Contains(view, want) {
 			t.Errorf("menu view missing %q:\n%s", want, view)
 		}
@@ -475,7 +475,7 @@ func TestMenuBannerIsSmallUntilFirstSize(t *testing.T) {
 		t.Fatalf("before WindowSizeMsg the menu shows %q, want the small banner", got)
 	}
 	_, _ = m.Update(tea.WindowSizeMsg{Width: 80, Height: 40})
-	if got := m.splash(); !strings.Contains(got, "▄████") {
+	if got := m.splash(); !strings.Contains(got, "____  ___") {
 		t.Fatalf("after WindowSizeMsg the menu does not show the splash:\n%s", got)
 	}
 }

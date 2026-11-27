@@ -7,34 +7,13 @@ import (
 	"charm.land/lipgloss/v2"
 )
 
-// logo is the CP2077 logotype: five rows of 3-wide block glyphs.
-var logo = map[rune][]string{
-	'C': {"███", "█  ", "█  ", "█  ", "███"},
-	'P': {"███", "█ █", "███", "█  ", "█  "},
-	'2': {"███", "  █", "███", "█  ", "███"},
-	'0': {"███", "█ █", "█ █", "█ █", "███"},
-	'7': {"███", "  █", "  █", "  █", "  █"},
-}
-
-// Banner returns the logotype and the MOD SYSTEM line. Plain mode is one line.
+// Banner returns the ASCII splash at its final frame, whatever the terminal
+// size. Plain mode is one line.
 func (t Theme) Banner() string {
 	if t.Plain {
-		return "CP2077 MOD SYSTEM"
+		return splashPlain
 	}
-	rows := make([]string, 5)
-	for _, r := range "CP2077" {
-		g := logo[r]
-		for i := range rows {
-			if rows[i] != "" {
-				rows[i] += " "
-			}
-			rows[i] += g[i]
-		}
-	}
-	for i := range rows {
-		rows[i] = "  " + t.Bold(Primary, rows[i])
-	}
-	return strings.Join(append(rows, "  "+t.Paint(Dim, "MOD SYSTEM // macOS")), "\n")
+	return t.splashArt(SplashFinalFrame)
 }
 
 // Badge returns a fixed-width level label: [ OK ], [WARN], [FAIL] or [INFO].

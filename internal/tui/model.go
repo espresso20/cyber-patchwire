@@ -97,7 +97,7 @@ type Model struct {
 
 	width, height int
 
-	// splashFrame is the splash frame on the menu: 0 to 3 glitch the red row
+	// splashFrame is the splash frame on the menu: 0 to 3 glitch the art
 	// on start, ui.SplashFinalFrame is the settled splash.
 	splashFrame int
 
