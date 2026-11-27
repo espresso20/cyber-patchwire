@@ -23,7 +23,7 @@ var (
 	updatedBytes = bytes.Repeat([]byte("UPDATED-CACHE-BYTES\n"), 500)
 )
 
-const builtMarker = "CP2077-STUB-BUILT\n"
+const builtMarker = "PATCHWIRE-STUB-BUILT\n"
 
 // fakeGame is a temp repo and game folder. Nothing outside the temp dir is touched.
 type fakeGame struct {

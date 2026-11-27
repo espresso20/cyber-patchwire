@@ -155,7 +155,7 @@ func TestResolveRepoUsesExecutableBeforeCwd(t *testing.T) {
 	root := t.TempDir()
 	exeRepo := makeRepo(t, filepath.Join(root, "exe"), true)
 	cwdRepo := makeRepo(t, filepath.Join(root, "cwd"), true)
-	exe := filepath.Join(exeRepo, "bin", "cp2077-go")
+	exe := filepath.Join(exeRepo, "bin", "patchwire")
 	mustWriteFile(t, exe)
 	want, _ := filepath.EvalSymlinks(exeRepo)
 	got, err := ResolveRepo(noEnv, exe, cwdRepo)
@@ -167,7 +167,7 @@ func TestResolveRepoUsesExecutableBeforeCwd(t *testing.T) {
 func TestResolveRepoFollowsSymlinkedExecutable(t *testing.T) {
 	root := t.TempDir()
 	exeRepo := makeRepo(t, filepath.Join(root, "exe"), true)
-	target := filepath.Join(exeRepo, "bin", "cp2077-go")
+	target := filepath.Join(exeRepo, "bin", "patchwire")
 	mustWriteFile(t, target)
 	linkDir := filepath.Join(root, "home", ".local", "bin")
 	if err := os.MkdirAll(linkDir, 0o755); err != nil {
@@ -192,7 +192,7 @@ func TestResolveRepoNeedsModsFolderForExecutable(t *testing.T) {
 	root := t.TempDir()
 	noMods := makeRepo(t, filepath.Join(root, "exe"), false)
 	cwdRepo := makeRepo(t, filepath.Join(root, "cwd"), true)
-	exe := filepath.Join(noMods, "bin", "cp2077-go")
+	exe := filepath.Join(noMods, "bin", "patchwire")
 	mustWriteFile(t, exe)
 	got, err := ResolveRepo(noEnv, exe, cwdRepo)
 	if err != nil || got != cwdRepo {
