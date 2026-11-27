@@ -35,7 +35,7 @@ def status_lines(paths):
         f"Game folder:      {paths.game_dir} ({'present' if paths.game_dir.is_dir() else 'missing'})",
         f"scc:              {scc_text}",
         f"Stock backup:     {'present' if paths.stock_backup.is_file() else 'missing'} ({paths.stock_backup})",
-        f"Stock record:     {stock_note}{' sha256 ' + stock_sha[:12] if stock_sha else ''}",
+        f"Stock record:     {stock_note}{' (sha256 ' + stock_sha[:12] + ')' if stock_sha else ''}",
         f"Cache state:      {cache_kind} ({paths.script_cache.name})",
         f"Cache .bk file:   {'present' if paths.script_cache_bk.is_file() else 'absent'} ({paths.script_cache_bk.name})",
         f"Enabled mods:     {len(enabled)}{' (' + ', '.join(enabled) + ')' if enabled else ''}",

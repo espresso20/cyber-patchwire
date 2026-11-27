@@ -60,8 +60,8 @@ def do_reset(paths, input_fn=input, notify=print):
     return game.reset(paths, input_fn=input_fn, notify=notify)
 
 
-def do_doctor(name, abort=False, notify=print):
-    return doctor.run(name, abort=abort, notify=notify)
+def do_doctor(paths, name, abort=False, input_fn=input, notify=print):
+    return doctor.run(paths, name, abort=abort, notify=notify, input_fn=input_fn)
 
 
 def guarded(fn, *args, **kwargs):
@@ -111,7 +111,7 @@ def build_parser():
     sub.add_parser("launch", help="build, then start the game through Steam")
     sub.add_parser("reset", help="restore the stock cache and remove cp2077 files from the game")
 
-    p_doc = sub.add_parser("doctor", help="diagnostics (not implemented yet)")
+    p_doc = sub.add_parser("doctor", help="diagnostics: check, logs, crash, safe mode, bisect")
     doc_sub = p_doc.add_subparsers(dest="doctor_command", metavar="ACTION")
     for name in doctor.SUBCOMMANDS:
         p = doc_sub.add_parser(name, help=f"doctor {name}")
@@ -144,7 +144,7 @@ def dispatch(paths, args):
         if args.doctor_command is None:
             print("usage: cp2077 doctor {" + ",".join(doctor.SUBCOMMANDS) + "}")
             return 2
-        return guarded(do_doctor, args.doctor_command, abort=getattr(args, "abort", False))
+        return guarded(do_doctor, paths, args.doctor_command, abort=getattr(args, "abort", False))
     return None
 
 

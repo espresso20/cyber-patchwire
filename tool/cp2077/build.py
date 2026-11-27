@@ -111,11 +111,12 @@ def _copy_game_logs(paths, log_path, start_time):
     return copied
 
 
-def build(paths, force=False, notify=print, adopt_stock=False, input_fn=input):
+def build(paths, force=False, notify=print, adopt_stock=False, input_fn=input, zero_mods=False):
     """Run the full build. Returns a BuildResult. Raises PreflightError or cache.StockError.
 
     adopt_stock=True backs up the live cache as the new stock after a [y/N] prompt,
     for a hotfix that kept the game version. Declining returns status "cancelled".
+    zero_mods=True builds as if no mod were enabled (doctor safe). mod.json files are not changed.
     """
     preflight(paths)
     start_time = time.time()
@@ -133,7 +134,7 @@ def build(paths, force=False, notify=print, adopt_stock=False, input_fn=input):
         cache.ensure_stock(paths, st, notify)
     statefile.save_state(paths, st)
 
-    enabled = mods.enabled_mods(paths.mods_dir)
+    enabled = [] if zero_mods else mods.enabled_mods(paths.mods_dir)
     signature = mods.enabled_signature(enabled)
     last = st.get("last_build") or {}
     current_cache = cache.sha256_or_none(paths.script_cache)

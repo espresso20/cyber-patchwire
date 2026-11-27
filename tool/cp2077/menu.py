@@ -96,7 +96,7 @@ def doctor_menu(paths, input_fn=input):
         if choice == "b":
             return
         if choice in names:
-            _run_action(cli.do_doctor, names[choice])
+            _run_action(cli.do_doctor, paths, names[choice], input_fn=input_fn)
         else:
             print("Unknown choice.")
 
