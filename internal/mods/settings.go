@@ -261,9 +261,17 @@ func (s Setting) checkRange(v float64) error {
 		return nil
 	}
 	if v < *s.Min || v > *s.Max {
-		return fmt.Errorf("%s must be between %s and %s", s.Key, formatNumber(*s.Min), formatNumber(*s.Max))
+		return fmt.Errorf("%s must be between %s and %s", s.Key, s.BoundText(*s.Min), s.BoundText(*s.Max))
 	}
 	return nil
+}
+
+// BoundText formats a range bound the way the setting's values are written.
+func (s Setting) BoundText(v float64) string {
+	if s.Kind == KindInt {
+		return strconv.FormatInt(int64(v), 10)
+	}
+	return Literal(s, v)
 }
 
 // Changed reports whether v differs from the default.

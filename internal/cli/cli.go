@@ -1,0 +1,442 @@
+// Package cli holds the cobra commands. Each command writes plain text and
+// returns an error that Run turns into a message and an exit code.
+package cli
+
+import (
+	"bufio"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+
+	"github.com/spf13/cobra"
+
+	"github.com/espresso20/cp2077/internal/actionlog"
+	"github.com/espresso20/cp2077/internal/build"
+	"github.com/espresso20/cp2077/internal/config"
+	"github.com/espresso20/cp2077/internal/game"
+	"github.com/espresso20/cp2077/internal/mods"
+)
+
+// App holds the paths and the side-effect boundaries. Tests replace the
+// compiler and opener with fakes and point the paths at a temp folder.
+type App struct {
+	Paths    config.Paths
+	In       *bufio.Reader
+	Out      io.Writer
+	Err      io.Writer
+	Compiler build.Compiler
+	Opener   game.Opener
+	// Editor runs an editor command with the file path. Nil means the real
+	// $VISUAL, $EDITOR or open -t fallback.
+	Editor func(args []string) error
+	// Getenv reads environment variables for the editor choice.
+	Getenv func(string) string
+}
+
+// exitError carries a process exit code through cobra without printing.
+type exitError struct {
+	code int
+}
+
+func (e *exitError) Error() string { return fmt.Sprintf("exit %d", e.code) }
+
+// Run executes the command line and returns the process exit code.
+func (a *App) Run(args []string) int {
+	cmd := a.root()
+	cmd.SetArgs(args)
+	cmd.SetOut(a.Out)
+	cmd.SetErr(a.Err)
+	err := cmd.Execute()
+	if err == nil {
+		return 0
+	}
+	var ee *exitError
+	if errors.As(err, &ee) {
+		return ee.code
+	}
+	var pe *build.PreflightError
+	if errors.As(err, &pe) {
+		for _, p := range pe.Problems {
+			_, _ = fmt.Fprintln(a.Err, "Missing: "+p)
+		}
+		return 2
+	}
+	_, _ = fmt.Fprintln(a.Err, "Error: "+err.Error())
+	return 1
+}
+
+func (a *App) root() *cobra.Command {
+	root := &cobra.Command{
+		Use:           "cp2077",
+		Short:         "Build private redscript mods into Cyberpunk 2077 (macOS)",
+		Long:          "Build private redscript mods into Cyberpunk 2077 (macOS). Run a command below.",
+		SilenceUsage:  true,
+		SilenceErrors: true,
+	}
+	root.AddCommand(a.statusCmd(), a.modsCmd(), a.buildCmd(), a.launchCmd(), a.resetCmd(), a.doctorCmd())
+	return root
+}
+
+func (a *App) statusCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "status",
+		Short: "show game version, cache state, mods and last build",
+		Args:  cobra.NoArgs,
+		RunE: func(*cobra.Command, []string) error {
+			lines, err := game.StatusLines(a.Paths)
+			if err != nil {
+				return err
+			}
+			a.printLines(lines)
+			return nil
+		},
+	}
+}
+
+func (a *App) doctorCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "doctor",
+		Short: "diagnostics (not yet ported to Go)",
+		Args:  cobra.NoArgs,
+		RunE: func(*cobra.Command, []string) error {
+			a.say("Not implemented yet.")
+			return nil
+		},
+	}
+}
+
+func (a *App) buildCmd() *cobra.Command {
+	var force, adopt bool
+	c := &cobra.Command{
+		Use:   "build",
+		Short: "build enabled mods into the game cache",
+		Args:  cobra.NoArgs,
+		RunE: func(*cobra.Command, []string) error {
+			res, err := build.Run(a.Paths, a.buildOptions(force, adopt))
+			if err != nil {
+				return err
+			}
+			if res.Status == "failed" {
+				return &exitError{code: 1}
+			}
+			return nil
+		},
+	}
+	c.Flags().BoolVar(&force, "force", false, "rebuild even if nothing changed")
+	c.Flags().BoolVar(&adopt, "adopt-stock", false, "back up the current live cache as the new stock after confirmation (hotfix without a version change)")
+	return c
+}
+
+func (a *App) buildOptions(force, adopt bool) build.Options {
+	return build.Options{
+		Force:      force,
+		AdoptStock: adopt,
+		Confirm:    a.confirm,
+		Notify:     a.say,
+		Compiler:   a.Compiler,
+	}
+}
+
+func (a *App) launchCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "launch",
+		Short: "build, then start the game through Steam",
+		Args:  cobra.NoArgs,
+		RunE: func(*cobra.Command, []string) error {
+			res, err := game.Launch(a.Paths, a.buildOptions(false, false), a.Opener)
+			if err != nil {
+				return err
+			}
+			if res.Failed {
+				a.say("Build failed. The game was not launched.")
+				return &exitError{code: 1}
+			}
+			a.say(fmt.Sprintf("Launch requested at %s.", res.Time))
+			a.say("If the game crashes, run: cp2077 doctor crash")
+			return nil
+		},
+	}
+}
+
+func (a *App) resetCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "reset",
+		Short: "restore the stock cache and remove cp2077 files from the game",
+		Args:  cobra.NoArgs,
+		RunE: func(*cobra.Command, []string) error {
+			return game.Reset(a.Paths, game.ResetOptions{Confirm: a.confirm, Notify: a.say})
+		},
+	}
+}
+
+func (a *App) modsCmd() *cobra.Command {
+	c := &cobra.Command{
+		Use:   "mods",
+		Short: "list, enable, disable, create, show or edit mods",
+		Args:  cobra.NoArgs,
+		RunE:  func(*cobra.Command, []string) error { return a.modsList() },
+	}
+	c.AddCommand(
+		&cobra.Command{
+			Use:   "list",
+			Short: "list mods",
+			Args:  cobra.NoArgs,
+			RunE:  func(*cobra.Command, []string) error { return a.modsList() },
+		},
+		a.toggleCmd("enable", "enable a mod", true),
+		a.toggleCmd("disable", "disable a mod", false),
+		a.newCmd(),
+		a.showCmd(),
+		a.settingsCmd(),
+		a.setCmd(),
+		a.editCmd(),
+	)
+	return c
+}
+
+func (a *App) toggleCmd(verb, short string, enabled bool) *cobra.Command {
+	return &cobra.Command{
+		Use:   verb + " <name>",
+		Short: short,
+		Args:  cobra.ExactArgs(1),
+		RunE: func(_ *cobra.Command, args []string) error {
+			path, err := mods.SetEnabled(a.Paths.ModsDir, args[0], enabled)
+			if err != nil {
+				return err
+			}
+			word := "disabled"
+			if enabled {
+				word = "enabled"
+			}
+			a.say(fmt.Sprintf("Mod '%s' %s. Changed %s.", args[0], word, path))
+			return actionlog.Record(a.Paths.ToolLog, "mods "+verb+" "+args[0], "ok", []string{path})
+		},
+	}
+}
+
+func (a *App) newCmd() *cobra.Command {
+	var description string
+	c := &cobra.Command{
+		Use:   "new [name]",
+		Short: "create a mod from the template",
+		Args:  cobra.MaximumNArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			name := ""
+			if len(args) == 1 {
+				name = args[0]
+			} else {
+				name = strings.TrimSpace(a.prompt("Mod name (lowercase letters, digits, _ or -): "))
+			}
+			if !cmd.Flags().Changed("description") {
+				description = strings.TrimSpace(a.prompt("Description: "))
+			}
+			dir, err := mods.New(a.Paths.ModsDir, name, description)
+			if err != nil {
+				return err
+			}
+			a.say(fmt.Sprintf("Created %s/ with mod.json and %s.reds.", dir, name))
+			return actionlog.Record(a.Paths.ToolLog, "mods new "+name, "ok", []string{dir})
+		},
+	}
+	c.Flags().StringVar(&description, "description", "", "one-line description for mod.json")
+	return c
+}
+
+func (a *App) showCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "show <name>",
+		Short: "list a mod's files",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(_ *cobra.Command, args []string) error {
+			files, err := mods.Files(a.Paths.ModsDir, args[0])
+			if err != nil {
+				return err
+			}
+			a.printLines(files)
+			return actionlog.Record(a.Paths.ToolLog, "mods show "+args[0], "ok", []string{filepath.Join(a.Paths.ModsDir, args[0])})
+		},
+	}
+}
+
+func (a *App) settingsCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "settings <mod>",
+		Short: "list a mod's settings",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(_ *cobra.Command, args []string) error {
+			m, err := a.findMod(args[0])
+			if err != nil {
+				return err
+			}
+			if len(m.Settings) == 0 {
+				a.say(fmt.Sprintf("Mod '%s' declares no settings.", m.Name))
+				return nil
+			}
+			for _, s := range m.Settings {
+				a.say(fmt.Sprintf("%-16s %-24s value %s   default %s   range %s",
+					s.Key, s.Label, mods.Literal(s, m.Values[s.Key]), mods.Literal(s, s.Default), rangeDisplay(s)))
+			}
+			return nil
+		},
+	}
+}
+
+func (a *App) setCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "set <mod> <key> <value>",
+		Short: "set one setting, validating type and range",
+		Args:  cobra.ExactArgs(3),
+		RunE: func(_ *cobra.Command, args []string) error {
+			m, err := a.findMod(args[0])
+			if err != nil {
+				return err
+			}
+			var target *mods.Setting
+			for i := range m.Settings {
+				if m.Settings[i].Key == args[1] {
+					target = &m.Settings[i]
+				}
+			}
+			if target == nil {
+				return fmt.Errorf("mod '%s' has no setting '%s'", m.Name, args[1])
+			}
+			v, err := target.Parse(args[2])
+			if err != nil {
+				return err
+			}
+			if err := mods.SetValue(a.Paths.SettingsFile, m.Name, target.Key, v); err != nil {
+				return err
+			}
+			a.say(fmt.Sprintf("Set %s.%s to %s. Changed %s.", m.Name, target.Key, mods.Literal(*target, v), a.Paths.SettingsFile))
+			return actionlog.Record(a.Paths.ToolLog, fmt.Sprintf("mods set %s %s", m.Name, target.Key), "ok", []string{a.Paths.SettingsFile})
+		},
+	}
+}
+
+func (a *App) editCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "edit <mod>",
+		Short: "open the mod's main .reds file in your editor",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(_ *cobra.Command, args []string) error {
+			m, err := a.findMod(args[0])
+			if err != nil {
+				return err
+			}
+			path := filepath.Join(m.Path, m.Name+".reds")
+			if _, err := os.Stat(path); err != nil {
+				path = filepath.Join(m.Path, m.RedsFiles[0])
+			}
+			if err := a.openEditor(path); err != nil {
+				return err
+			}
+			return actionlog.Record(a.Paths.ToolLog, "mods edit "+m.Name, "ok", []string{path})
+		},
+	}
+}
+
+func (a *App) openEditor(path string) error {
+	if a.Editor != nil {
+		return a.Editor([]string{path})
+	}
+	getenv := a.Getenv
+	if getenv == nil {
+		getenv = os.Getenv
+	}
+	for _, name := range []string{"VISUAL", "EDITOR"} {
+		if fields := strings.Fields(getenv(name)); len(fields) > 0 {
+			return runCommand(append(fields, path))
+		}
+	}
+	return runCommand([]string{"open", "-t", path})
+}
+
+func runCommand(argv []string) error {
+	cmd := exec.Command(argv[0], argv[1:]...) //nolint:gosec // the user's own editor
+	cmd.Stdin = os.Stdin
+	cmd.Stdout = os.Stdout
+	cmd.Stderr = os.Stderr
+	return cmd.Run()
+}
+
+func (a *App) modsList() error {
+	cat, err := mods.Discover(a.Paths.ModsDir, a.Paths.SettingsFile)
+	if err != nil {
+		return err
+	}
+	if len(cat.Mods) == 0 && len(cat.Invalid) == 0 {
+		a.say(fmt.Sprintf("No mods in %s.", a.Paths.ModsDir))
+	}
+	for _, m := range cat.Mods {
+		flag := "disabled"
+		if m.Enabled {
+			flag = "enabled "
+		}
+		a.say(fmt.Sprintf("%-24s %s  %s", m.Name, flag, m.Description))
+	}
+	for _, i := range cat.Invalid {
+		a.say(fmt.Sprintf("%-24s INVALID   %s (skipped)", i.Name, i.Reason))
+	}
+	a.warn(cat.Warnings())
+	return actionlog.Record(a.Paths.ToolLog, "mods list", "ok", []string{a.Paths.ModsDir})
+}
+
+// findMod returns the valid mod named name, with its settings resolved.
+func (a *App) findMod(name string) (mods.Mod, error) {
+	cat, err := mods.Discover(a.Paths.ModsDir, a.Paths.SettingsFile)
+	if err != nil {
+		return mods.Mod{}, err
+	}
+	a.warn(cat.Warnings())
+	for _, m := range cat.Mods {
+		if m.Name == name {
+			return m, nil
+		}
+	}
+	for _, i := range cat.Invalid {
+		if i.Name == name {
+			return mods.Mod{}, fmt.Errorf("mod '%s' is invalid: %s", name, i.Reason)
+		}
+	}
+	return mods.Mod{}, fmt.Errorf("no mod named '%s' in mods/", name)
+}
+
+// rangeDisplay shows a setting's range as "min to max", or "-" for bool.
+func rangeDisplay(s mods.Setting) string {
+	if s.Min == nil || s.Max == nil {
+		return "-"
+	}
+	return s.BoundText(*s.Min) + " to " + s.BoundText(*s.Max)
+}
+
+func (a *App) say(line string) {
+	_, _ = fmt.Fprintln(a.Out, line)
+}
+
+func (a *App) printLines(lines []string) {
+	for _, l := range lines {
+		a.say(l)
+	}
+}
+
+func (a *App) warn(lines []string) {
+	for _, l := range lines {
+		_, _ = fmt.Fprintln(a.Err, "Warning: "+l)
+	}
+}
+
+// prompt prints a question and reads one line. End of input gives "".
+func (a *App) prompt(question string) string {
+	_, _ = fmt.Fprint(a.Out, question)
+	line, _ := a.In.ReadString('\n')
+	return strings.TrimRight(line, "\r\n")
+}
+
+// confirm asks a yes or no question. Only "y" counts as yes.
+func (a *App) confirm(question string) bool {
+	return strings.EqualFold(strings.TrimSpace(a.prompt(question)), "y")
+}

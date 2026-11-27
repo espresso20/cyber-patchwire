@@ -1,0 +1,280 @@
+package cli
+
+import (
+	"bufio"
+	"bytes"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/espresso20/cp2077/internal/build"
+	"github.com/espresso20/cp2077/internal/config"
+)
+
+// okCompiler stands in for scc. It succeeds unless a .reds file says BROKEN.
+type okCompiler struct{}
+
+func (okCompiler) Compile(_, root string, _ time.Duration) (build.CompileOutput, error) {
+	var out strings.Builder
+	broken := false
+	_ = filepath.WalkDir(root, func(p string, d os.DirEntry, _ error) error {
+		if d != nil && !d.IsDir() {
+			if data, _ := os.ReadFile(p); strings.Contains(string(data), "BROKEN") {
+				broken = true
+				out.WriteString("[ERROR] " + p + ":1:1: broken\n")
+			}
+		}
+		return nil
+	})
+	if broken {
+		out.WriteString("Completed with 0 warnings and 1 errors\n")
+		return build.CompileOutput{Output: out.String(), ExitCode: 1}, nil
+	}
+	out.WriteString("Compilation successful\nCompleted with 0 warnings and 0 errors\n")
+	return build.CompileOutput{Output: out.String()}, nil
+}
+
+type recordingOpener struct{ urls []string }
+
+func (r *recordingOpener) Open(url string) error {
+	r.urls = append(r.urls, url)
+	return nil
+}
+
+type harness struct {
+	t      *testing.T
+	app    *App
+	out    *bytes.Buffer
+	errBuf *bytes.Buffer
+	opener *recordingOpener
+	p      config.Paths
+}
+
+func newHarness(t *testing.T, input string) *harness {
+	t.Helper()
+	root := t.TempDir()
+	repo := filepath.Join(root, "repo")
+	game := filepath.Join(root, "game")
+	scc := filepath.Join(game, "engine", "tools", "scc")
+	p := config.Build(repo, game, scc, "", "")
+	for _, d := range []string{p.ModsDir, p.ScriptsRoot, filepath.Dir(p.ScriptCache), filepath.Dir(scc), filepath.Dir(p.InfoPlist)} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(t, scc, "fake")
+	if err := os.Chmod(scc, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write(t, p.InfoPlist, `<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict><key>CFBundleShortVersionString</key><string>2.5.0</string></dict></plist>
+`)
+	write(t, p.ScriptCache, "stock")
+	write(t, filepath.Join(p.ModsDir, "gig_money", "gig_money.reds"), "module CP2077.GigMoney\n")
+	write(t, filepath.Join(p.ModsDir, "gig_money", "mod.json"), `{
+  "description": "Doubles money",
+  "enabled": true,
+  "settings": {
+    "multiplier": {"type": "float", "default": 2.0, "min": 1.0, "max": 10.0, "label": "Money multiplier"}
+  }
+}`)
+	write(t, filepath.Join(p.ModsDir, "hello", "hello.reds"), "module CP2077.Hello\n")
+	write(t, filepath.Join(p.ModsDir, "hello", "mod.json"), `{"description": "Smoke test", "enabled": false}`)
+
+	out := &bytes.Buffer{}
+	errBuf := &bytes.Buffer{}
+	op := &recordingOpener{}
+	app := &App{
+		Paths:    p,
+		In:       bufio.NewReader(strings.NewReader(input)),
+		Out:      out,
+		Err:      errBuf,
+		Compiler: okCompiler{},
+		Opener:   op,
+		Getenv:   func(string) string { return "" },
+	}
+	return &harness{t: t, app: app, out: out, errBuf: errBuf, opener: op, p: p}
+}
+
+func write(t *testing.T, path, body string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// run executes args and returns the exit code and the stdout and stderr text.
+func (h *harness) run(args ...string) (int, string, string) {
+	h.out.Reset()
+	h.errBuf.Reset()
+	code := h.app.Run(args)
+	return code, h.out.String(), h.errBuf.String()
+}
+
+func TestModsListFormat(t *testing.T) {
+	h := newHarness(t, "")
+	code, out, _ := h.run("mods", "list")
+	if code != 0 {
+		t.Fatalf("exit %d", code)
+	}
+	want := "gig_money                enabled   Doubles money\n" +
+		"hello                    disabled  Smoke test\n"
+	if out != want {
+		t.Fatalf("output:\n%q\nwant:\n%q", out, want)
+	}
+}
+
+func TestModsListReportsInvalidFolders(t *testing.T) {
+	h := newHarness(t, "")
+	write(t, filepath.Join(h.p.ModsDir, "Bad Name", "x.reds"), "")
+	_, out, _ := h.run("mods", "list")
+	if !strings.Contains(out, "INVALID   name does not match") || !strings.Contains(out, "(skipped)") {
+		t.Fatalf("output: %s", out)
+	}
+}
+
+func TestEnableDisableWritesModJSONAndKeepsSettings(t *testing.T) {
+	h := newHarness(t, "")
+	code, out, _ := h.run("mods", "disable", "gig_money")
+	if code != 0 || !strings.Contains(out, "Mod 'gig_money' disabled.") {
+		t.Fatalf("exit %d, output %q", code, out)
+	}
+	data, err := os.ReadFile(filepath.Join(h.p.ModsDir, "gig_money", "mod.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc map[string]any
+	if err := json.Unmarshal(data, &doc); err != nil {
+		t.Fatal(err)
+	}
+	if doc["enabled"] != false || doc["settings"] == nil {
+		t.Fatalf("mod.json after disable: %s", data)
+	}
+}
+
+func TestNewModPromptsWhenArgsMissing(t *testing.T) {
+	h := newHarness(t, "fresh-mod\nA new mod\n")
+	code, out, _ := h.run("mods", "new")
+	if code != 0 {
+		t.Fatalf("exit %d", code)
+	}
+	if !strings.Contains(out, "Mod name") || !strings.Contains(out, "Created ") {
+		t.Fatalf("output: %s", out)
+	}
+	if _, err := os.Stat(filepath.Join(h.p.ModsDir, "fresh-mod", "fresh-mod.reds")); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestSettingsListsValueDefaultAndRange(t *testing.T) {
+	h := newHarness(t, "")
+	code, out, _ := h.run("mods", "settings", "gig_money")
+	if code != 0 {
+		t.Fatalf("exit %d", code)
+	}
+	want := "multiplier       Money multiplier         value 2.0   default 2.0   range 1.0 to 10.0\n"
+	if out != want {
+		t.Fatalf("output %q, want %q", out, want)
+	}
+}
+
+func TestSetValidatesAndWrites(t *testing.T) {
+	h := newHarness(t, "")
+	code, out, _ := h.run("mods", "set", "gig_money", "multiplier", "4")
+	if code != 0 || !strings.Contains(out, "Set gig_money.multiplier to 4.0.") {
+		t.Fatalf("exit %d, output %q", code, out)
+	}
+	_, out, _ = h.run("mods", "settings", "gig_money")
+	if !strings.Contains(out, "value 4.0") {
+		t.Fatalf("value not applied: %s", out)
+	}
+
+	code, _, errOut := h.run("mods", "set", "gig_money", "multiplier", "11")
+	if code != 1 || !strings.Contains(errOut, "between 1.0 and 10.0") {
+		t.Fatalf("out-of-range accepted: exit %d, err %q", code, errOut)
+	}
+	code, _, errOut = h.run("mods", "set", "gig_money", "nope", "1")
+	if code != 1 || !strings.Contains(errOut, "has no setting") {
+		t.Fatalf("unknown key: exit %d, err %q", code, errOut)
+	}
+	code, _, errOut = h.run("mods", "set", "hello", "multiplier", "1")
+	if code != 1 || !strings.Contains(errOut, "has no setting 'multiplier'") {
+		t.Fatalf("hello has no settings: exit %d, err %q", code, errOut)
+	}
+}
+
+func TestUnknownModIsAnError(t *testing.T) {
+	h := newHarness(t, "")
+	code, _, errOut := h.run("mods", "show", "missing")
+	if code != 1 || !strings.Contains(errOut, "Error: no mod named 'missing'") {
+		t.Fatalf("exit %d, err %q", code, errOut)
+	}
+}
+
+func TestBuildAndStatusRun(t *testing.T) {
+	h := newHarness(t, "")
+	code, out, _ := h.run("build")
+	if code != 0 || !strings.Contains(out, "Build ok.") {
+		t.Fatalf("build exit %d, output %s", code, out)
+	}
+	code, out, _ = h.run("status")
+	if code != 0 || !strings.Contains(out, "Last build:       ok at") {
+		t.Fatalf("status exit %d, output %s", code, out)
+	}
+}
+
+func TestFailedBuildExitsOne(t *testing.T) {
+	h := newHarness(t, "")
+	write(t, filepath.Join(h.p.ModsDir, "gig_money", "gig_money.reds"), "BROKEN\n")
+	code, out, _ := h.run("build")
+	if code != 1 || !strings.Contains(out, "Errors in mod 'gig_money'") {
+		t.Fatalf("exit %d, output %s", code, out)
+	}
+}
+
+func TestLaunchOpensSteamURL(t *testing.T) {
+	h := newHarness(t, "")
+	code, out, _ := h.run("launch")
+	if code != 0 {
+		t.Fatalf("exit %d, output %s", code, out)
+	}
+	if len(h.opener.urls) != 1 || h.opener.urls[0] != "steam://rungameid/1091500" {
+		t.Fatalf("opened %v", h.opener.urls)
+	}
+	if !strings.Contains(out, "If the game crashes, run: cp2077 doctor crash") {
+		t.Fatalf("missing crash hint: %s", out)
+	}
+}
+
+func TestResetCancelledByDefault(t *testing.T) {
+	h := newHarness(t, "n\n")
+	code, out, _ := h.run("reset")
+	if code != 0 || !strings.Contains(out, "Reset cancelled.") {
+		t.Fatalf("exit %d, output %s", code, out)
+	}
+}
+
+func TestDoctorIsNotImplemented(t *testing.T) {
+	h := newHarness(t, "")
+	code, out, _ := h.run("doctor")
+	if code != 0 || out != "Not implemented yet.\n" {
+		t.Fatalf("exit %d, output %q", code, out)
+	}
+}
+
+func TestPreflightErrorExitsTwo(t *testing.T) {
+	h := newHarness(t, "")
+	if err := os.Chmod(h.p.SCC, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	code, _, errOut := h.run("build")
+	if code != 2 || !strings.Contains(errOut, "Missing: scc is not executable") {
+		t.Fatalf("exit %d, err %q", code, errOut)
+	}
+}
