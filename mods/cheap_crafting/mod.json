@@ -1,0 +1,4 @@
+{
+  "description": "Crafting and upgrade component costs x0.5 (rounded up, min 1)",
+  "enabled": false
+}
