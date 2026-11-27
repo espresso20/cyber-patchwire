@@ -111,14 +111,26 @@ def _copy_game_logs(paths, log_path, start_time):
     return copied
 
 
-def build(paths, force=False, notify=print):
-    """Run the full build. Returns a BuildResult. Raises PreflightError or cache.StockError."""
+def build(paths, force=False, notify=print, adopt_stock=False, input_fn=input):
+    """Run the full build. Returns a BuildResult. Raises PreflightError or cache.StockError.
+
+    adopt_stock=True backs up the live cache as the new stock after a [y/N] prompt,
+    for a hotfix that kept the game version. Declining returns status "cancelled".
+    """
     preflight(paths)
     start_time = time.time()
     st = statefile.load_state(paths)
-    touched = [paths.script_cache, paths.stock_backup]
+    touched = [paths.script_cache, paths.stock_backup, paths.stock_sha_file]
 
-    cache.ensure_stock(paths, st, notify)
+    if adopt_stock:
+        answer = input_fn("Back up the current live cache as the new stock? [y/N] ")
+        if answer.strip().lower() != "y":
+            notify("Cancelled. The stock backup was not changed.")
+            actionlog.record(paths, "build --adopt-stock", "cancelled", [])
+            return BuildResult(status="cancelled")
+        cache.adopt_live_as_stock(paths, st, notify)
+    else:
+        cache.ensure_stock(paths, st, notify)
     statefile.save_state(paths, st)
 
     enabled = mods.enabled_mods(paths.mods_dir)

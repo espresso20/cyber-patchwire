@@ -129,18 +129,148 @@ class StockTrackingTest(FakeGameTest):
         self.assertEqual(st["stock_game_version"], "2.5.0")
         self.assertTrue(any("Stock cache backed up" in line for line in lines))
 
-    def test_update_detection_moves_old_backup_aside(self):
+    def set_game_version(self, version):
+        with open(self.game / "Cyberpunk2077.app" / "Contents" / "Info.plist", "wb") as fh:
+            plistlib.dump({"CFBundleShortVersionString": version}, fh)
+
+    def test_stock_sha256_file_is_written_in_shasum_format(self):
         self.add_mod("good", {"good.reds": "public class Good {}\n"})
         self.run_build()
-        # Simulate a game update: the live cache is now neither stock nor the last build.
+        digest = cache.sha256_file(self.paths.stock_backup)
+        self.assertEqual(
+            self.paths.stock_sha_file.read_text(encoding="utf-8"),
+            f"{digest}  {self.paths.stock_backup}\n",
+        )
+
+    def test_update_detection_on_version_change_moves_old_backup_aside(self):
+        self.add_mod("good", {"good.reds": "public class Good {}\n"})
+        self.run_build()
+        # Game update: new version, and the game wrote its own new cache.
+        self.set_game_version("2.5.1")
         self.cache.write_bytes(UPDATED)
         result, lines = self.run_build()
         self.assertEqual(result.status, "ok")
         old = self.paths.backups_dir / "final.redscripts.stock.2.5.0"
         self.assertTrue(old.is_file())
         self.assertEqual(old.read_bytes(), STOCK)
+        self.assertTrue((self.paths.backups_dir / "final.redscripts.stock.2.5.0.sha256").is_file())
         self.assertEqual(self.paths.stock_backup.read_bytes(), UPDATED)
-        self.assertTrue(any("update or repair detected" in line for line in lines))
+        st = statefile.load_state(self.paths)
+        self.assertEqual(st["stock_game_version"], "2.5.1")
+        self.assertEqual(st["stock_sha256"], cache.sha256_file(self.paths.stock_backup))
+        self.assertTrue(any("Game update detected" in line for line in lines))
+
+    def test_cache_change_without_version_change_is_not_an_update(self):
+        self.add_mod("good", {"good.reds": "public class Good {}\n"})
+        self.run_build()
+        self.cache.write_bytes(UPDATED)
+        result, lines = self.run_build()
+        self.assertEqual(result.status, "ok")
+        self.assertEqual(self.paths.stock_backup.read_bytes(), STOCK)
+        self.assertFalse((self.paths.backups_dir / "final.redscripts.stock.2.5.0").exists())
+        self.assertTrue(any("foreign or manual build" in line for line in lines))
+
+    def test_version_change_refused_when_live_cache_is_our_build(self):
+        self.add_mod("good", {"good.reds": "public class Good {}\n"})
+        self.run_build()  # live cache is now the build this tool made
+        self.set_game_version("2.5.1")
+        with self.assertRaises(cache.StockError) as ctx:
+            self.run_build()
+        self.assertIn("Verify game files in Steam", str(ctx.exception))
+        self.assertEqual(self.paths.stock_backup.read_bytes(), STOCK)
+        self.assertFalse((self.paths.backups_dir / "final.redscripts.stock.2.5.0").exists())
+
+    def test_version_change_refused_when_bk_is_newer_than_cache(self):
+        self.add_mod("good", {"good.reds": "public class Good {}\n"})
+        self.run_build()
+        self.set_game_version("2.5.1")
+        self.cache.write_bytes(UPDATED)
+        bk = self.paths.script_cache_bk
+        bk.write_bytes(b"scc copy")
+        future = self.cache.stat().st_mtime + 60
+        os.utime(bk, (future, future))
+        with self.assertRaises(cache.StockError) as ctx:
+            self.run_build()
+        self.assertIn("Verify game files in Steam", str(ctx.exception))
+        self.assertEqual(self.paths.stock_backup.read_bytes(), STOCK)
+
+    def test_rule1_existing_backup_recorded_without_update(self):
+        # Real-install case: backup and .sha256 exist, no state.json, live cache is a redscript build.
+        self.paths.backups_dir.mkdir(parents=True, exist_ok=True)
+        self.paths.stock_backup.write_bytes(STOCK)
+        digest = cache.sha256_file(self.paths.stock_backup)
+        write_sha = f"{digest}  {self.paths.stock_backup}\n"
+        self.paths.stock_sha_file.write_text(write_sha, encoding="utf-8")
+        self.cache.write_bytes(b"CP2077-STUB-BUILT\n" + UPDATED)
+        self.add_mod("good", {"good.reds": "public class Good {}\n"})
+        result, lines = self.run_build()
+        self.assertEqual(result.status, "ok")
+        st = statefile.load_state(self.paths)
+        self.assertEqual(st["stock_sha256"], digest)
+        self.assertEqual(st["stock_game_version"], "2.5.0")
+        self.assertEqual(self.paths.stock_backup.read_bytes(), STOCK)
+        self.assertFalse((self.paths.backups_dir / "final.redscripts.stock.2.5.0").exists())
+        self.assertTrue(any("Recorded existing stock backup" in line for line in lines))
+        self.assertFalse(any("Game update" in line for line in lines))
+        # The live cache here is not the game's file, so the rule 3 notice is expected too.
+        self.assertTrue(any("foreign or manual build" in line for line in lines))
+
+    def test_rule1_sha_file_mismatch_fails(self):
+        self.paths.backups_dir.mkdir(parents=True, exist_ok=True)
+        self.paths.stock_backup.write_bytes(STOCK)
+        self.paths.stock_sha_file.write_text("0" * 64 + f"  {self.paths.stock_backup}\n", encoding="utf-8")
+        self.cache.write_bytes(b"CP2077-STUB-BUILT\n")
+        self.add_mod("good", {"good.reds": "public class Good {}\n"})
+        with self.assertRaises(cache.StockError) as ctx:
+            self.run_build()
+        self.assertIn("does not match", str(ctx.exception))
+        st = statefile.load_state(self.paths)
+        self.assertIsNone(st.get("stock_sha256"))
+
+    def test_rule3_foreign_build_same_version_keeps_backup(self):
+        self.add_mod("good", {"good.reds": "public class Good {}\n"})
+        self.run_build()
+        self.cache.write_bytes(UPDATED)
+        result, lines = self.run_build()
+        self.assertEqual(result.status, "ok")
+        self.assertEqual(self.paths.stock_backup.read_bytes(), STOCK)
+        st = statefile.load_state(self.paths)
+        self.assertEqual(st["stock_sha256"], cache.sha256_file(self.paths.stock_backup))
+        self.assertTrue(any("foreign or manual build" in line for line in lines))
+
+    def test_adopt_stock_declined_changes_nothing(self):
+        self.add_mod("good", {"good.reds": "public class Good {}\n"})
+        self.run_build()
+        self.cache.write_bytes(UPDATED)
+        prompts = []
+        result = buildmod.build(self.paths, notify=lambda m: None, adopt_stock=True,
+                                input_fn=lambda p: prompts.append(p) or "n")
+        self.assertEqual(result.status, "cancelled")
+        self.assertIn("[y/N]", prompts[0])
+        self.assertEqual(self.paths.stock_backup.read_bytes(), STOCK)
+        self.assertFalse((self.paths.backups_dir / "final.redscripts.stock.2.5.0").exists())
+
+    def test_adopt_stock_confirmed_replaces_stock(self):
+        self.add_mod("good", {"good.reds": "public class Good {}\n"})
+        self.run_build()
+        self.cache.write_bytes(UPDATED)
+        result = buildmod.build(self.paths, notify=lambda m: None, adopt_stock=True,
+                                input_fn=lambda p: "y")
+        self.assertEqual(result.status, "ok")
+        self.assertEqual(self.paths.backups_dir.joinpath("final.redscripts.stock.2.5.0").read_bytes(), STOCK)
+        st = statefile.load_state(self.paths)
+        self.assertEqual(st["stock_sha256"], cache.sha256_file(self.paths.stock_backup))
+        self.assertEqual(self.paths.stock_backup.read_bytes(), UPDATED)
+
+    def test_status_reports_stock_recorded_from_backup(self):
+        from cp2077 import game
+        self.paths.backups_dir.mkdir(parents=True, exist_ok=True)
+        self.paths.stock_backup.write_bytes(STOCK)
+        self.paths.stock_sha_file.write_text(f"{cache.sha256_file(self.paths.stock_backup)}  x\n", encoding="utf-8")
+        lines = game.status_lines(self.paths)
+        version_line = [l for l in lines if l.startswith("Game version")][0]
+        self.assertIn("(stock recorded: 2.5.0)", version_line)
+        self.assertFalse(self.paths.state_file.exists())
 
     def test_restore_refuses_backup_that_does_not_match_recorded_hash(self):
         self.add_mod("good", {"good.reds": "public class Good {}\n"})

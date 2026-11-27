@@ -47,9 +47,9 @@ def do_mod_show(paths, name, notify=print):
     actionlog.record(paths, f"mods show {name}", "ok", [paths.mods_dir / name])
 
 
-def do_build(paths, force=False, notify=print):
-    result = buildmod.build(paths, force=force, notify=notify)
-    return 0 if result.status in ("ok", "skipped") else 1
+def do_build(paths, force=False, adopt_stock=False, input_fn=input, notify=print):
+    result = buildmod.build(paths, force=force, notify=notify, adopt_stock=adopt_stock, input_fn=input_fn)
+    return 0 if result.status in ("ok", "skipped", "cancelled") else 1
 
 
 def do_launch(paths, notify=print):
@@ -102,6 +102,11 @@ def build_parser():
 
     p_build = sub.add_parser("build", help="build enabled mods into the game cache")
     p_build.add_argument("--force", action="store_true", help="rebuild even if nothing changed")
+    p_build.add_argument(
+        "--adopt-stock",
+        action="store_true",
+        help="back up the current live cache as the new stock after confirmation (hotfix without a version change)",
+    )
 
     sub.add_parser("launch", help="build, then start the game through Steam")
     sub.add_parser("reset", help="restore the stock cache and remove cp2077 files from the game")
@@ -130,7 +135,7 @@ def dispatch(paths, args):
         if args.mods_command == "new":
             return guarded(do_mod_new, paths, args.name, args.description)
     if args.command == "build":
-        return guarded(do_build, paths, force=args.force)
+        return guarded(do_build, paths, force=args.force, adopt_stock=args.adopt_stock)
     if args.command == "launch":
         return guarded(do_launch, paths)
     if args.command == "reset":

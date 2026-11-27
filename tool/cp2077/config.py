@@ -34,6 +34,7 @@ class Paths:
     mods_dir: Path
     backups_dir: Path
     stock_backup: Path
+    stock_sha_file: Path
     state_file: Path
     state_dir: Path
     reports_dir: Path
@@ -64,6 +65,7 @@ def build_paths(repo, game_dir, scc=None, user_data=None, crash_reports=None):
         mods_dir=repo / "mods",
         backups_dir=backups_dir,
         stock_backup=backups_dir / "final.redscripts.stock",
+        stock_sha_file=backups_dir / "final.redscripts.stock.sha256",
         state_file=repo / "state" / "state.json",
         state_dir=repo / "state",
         reports_dir=repo / "reports",

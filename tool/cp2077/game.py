@@ -12,6 +12,7 @@ def status_lines(paths):
     """Read-only summary. Used by `status` and menu item 1. Writes nothing."""
     st = statefile.load_state(paths)
     version = cache.game_version(paths.info_plist)
+    stock_sha, stock_version, stock_note = cache.effective_stock(paths, st)
     cache_kind, cache_sha = cache.cache_state(paths, st)
     valid, invalid = mods.discover(paths.mods_dir)
     enabled = [m.name for m in valid if m.enabled]
@@ -30,10 +31,11 @@ def status_lines(paths):
         scc_text += " (not executable)"
 
     lines = [
-        f"Game version:     {version or 'unknown'} (stock recorded: {st.get('stock_game_version') or 'none'})",
+        f"Game version:     {version or 'unknown'} (stock recorded: {stock_version or 'none'})",
         f"Game folder:      {paths.game_dir} ({'present' if paths.game_dir.is_dir() else 'missing'})",
         f"scc:              {scc_text}",
         f"Stock backup:     {'present' if paths.stock_backup.is_file() else 'missing'} ({paths.stock_backup})",
+        f"Stock record:     {stock_note}{' sha256 ' + stock_sha[:12] if stock_sha else ''}",
         f"Cache state:      {cache_kind} ({paths.script_cache.name})",
         f"Cache .bk file:   {'present' if paths.script_cache_bk.is_file() else 'absent'} ({paths.script_cache_bk.name})",
         f"Enabled mods:     {len(enabled)}{' (' + ', '.join(enabled) + ')' if enabled else ''}",
