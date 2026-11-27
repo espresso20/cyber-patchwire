@@ -1,0 +1,4 @@
+{
+  "description": "Smoke test: on-screen message 5 s after a save loads",
+  "enabled": true
+}
