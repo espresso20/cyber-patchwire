@@ -706,7 +706,7 @@ func (m *Model) launchResult(res game.LaunchResult) string {
 	if res.Failed {
 		return panel + "\n" + m.th.Paint(ui.Fail, "Build failed. The game was not launched.")
 	}
-	return panel + "\n\n" + m.th.Bold(ui.Accent, "Jacking in…") + "\n" +
+	return panel + "\n\n" + m.th.Bold(ui.Accent, "Jacking in"+m.th.Ellipsis()) + "\n" +
 		m.th.Paint(ui.Dim, m.be.SteamURL()) + "\n" +
 		"If the game crashes, run: cp2077 doctor crash"
 }

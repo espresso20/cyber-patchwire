@@ -213,3 +213,6 @@ func (t Theme) Style(tone Tone) lipgloss.Style {
 	}
 	return lipgloss.NewStyle().Foreground(lipgloss.Color(hexOf(tone)))
 }
+
+// Ellipsis is the ellipsis mark: "…" in colour, "..." in plain mode.
+func (t Theme) Ellipsis() string { return t.Glyphs().more }

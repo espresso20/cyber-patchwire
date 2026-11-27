@@ -258,7 +258,7 @@ func (a *App) launchCmd() *cobra.Command {
 				return &exitError{code: 1}
 			}
 			a.say("")
-			a.say(th.Bold(ui.Accent, "Jacking in…"))
+			a.say(th.Bold(ui.Accent, "Jacking in"+th.Ellipsis()))
 			a.say(th.Paint(ui.Dim, a.Paths.SteamLaunchURL))
 			a.say("If the game crashes, run: cp2077 doctor crash")
 			return nil

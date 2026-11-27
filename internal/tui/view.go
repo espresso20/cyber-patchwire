@@ -190,7 +190,7 @@ func (m *Model) runBody() string {
 	r := m.run
 	var b []string
 	if r.active {
-		b = append(b, m.spin.View()+" "+m.th.Bold(ui.Primary, r.label+"…"))
+		b = append(b, m.spin.View()+" "+m.th.Bold(ui.Primary, r.label+m.th.Ellipsis()))
 	}
 	if r.kind == opCrash && !r.active && len(r.lines) > 0 {
 		b = append(b, m.th.Panel("Crash", r.lines, ui.Accent))
