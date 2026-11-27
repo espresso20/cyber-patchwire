@@ -84,7 +84,7 @@ func TestStepsOrderAndKeys(t *testing.T) {
 	for _, s := range Steps(p, nil, ud) {
 		keys = append(keys, s.Key)
 	}
-	want := []string{"game", "version", "redscript", "stock", "steam_launch_option", "build"}
+	want := []string{"game", "version", "redscript", "stock", "steam_launch_option", "mods", "build"}
 	if !reflect.DeepEqual(keys, want) {
 		t.Errorf("keys = %v, want %v", keys, want)
 	}
@@ -173,7 +173,7 @@ func TestStockBackupMissingIsNeeded(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := stepByKey(t, Steps(p, nil, ud), "stock")
-	if s.State != Needed || len(s.Todo) != 1 || s.Todo[0] != "Run Build once. It backs up the game's original scripts first." {
+	if s.State != Needed || len(s.Todo) != 1 || s.Todo[0] != "Press Enter to run a build. It backs up the game's original scripts first." {
 		t.Errorf("stock: %d %v", s.State, s.Todo)
 	}
 }
@@ -304,3 +304,106 @@ func fixtureVDF(t *testing.T) string {
 }
 
 func plainTheme() ui.Theme { return ui.Plain(80) }
+
+func TestActionPerStep(t *testing.T) {
+	cases := []struct {
+		name    string
+		breakFn func(t *testing.T, p config.Paths, ud string)
+		key     string
+		want    string
+	}{
+		{"game blocked", func(t *testing.T, p config.Paths, _ string) {
+			if err := os.Remove(p.InfoPlist); err != nil {
+				t.Fatal(err)
+			}
+		}, "game", "find_game"},
+		{"redscript needed", func(t *testing.T, p config.Paths, _ string) {
+			if err := os.Remove(p.SCC); err != nil {
+				t.Fatal(err)
+			}
+		}, "redscript", "install_redscript"},
+		{"stock needed", func(t *testing.T, p config.Paths, _ string) {
+			if err := os.Remove(p.StockSHAFile); err != nil {
+				t.Fatal(err)
+			}
+		}, "stock", "build"},
+		{"launch option needed", func(t *testing.T, _ config.Paths, ud string) {
+			withLaunchConfig(t, ud, `"x" { "apps" { "1091500" { "LaunchOptions" "-noIntro" } } }`)
+		}, "steam_launch_option", "copy_launch_option"},
+		{"launch option unknown", func(*testing.T, config.Paths, string) {}, "steam_launch_option", "copy_launch_option"},
+		{"build needed", func(t *testing.T, p config.Paths, _ string) {
+			if err := os.Remove(p.StateFile); err != nil {
+				t.Fatal(err)
+			}
+		}, "build", "build"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			p, ud := fixtureGame(t)
+			c.breakFn(t, p, ud)
+			s := stepByKey(t, Steps(p, nil, ud), c.key)
+			if s.State == Done {
+				t.Fatalf("%s is Done; the case needs it open", c.key)
+			}
+			if s.Action != c.want {
+				t.Errorf("%s action = %q, want %q", c.key, s.Action, c.want)
+			}
+		})
+	}
+}
+
+func TestDoneStepsHaveNoAction(t *testing.T) {
+	p, ud := fixtureGame(t)
+	withLaunchConfig(t, ud, fixtureVDF(t))
+	for _, s := range Steps(p, nil, ud) {
+		if s.Key == "mods" {
+			continue
+		}
+		if s.State == Done && s.Action != "" {
+			t.Errorf("%s is Done with action %q", s.Key, s.Action)
+		}
+	}
+}
+
+func TestModsStepAlwaysDoneWithOpenAction(t *testing.T) {
+	p, ud := fixtureGame(t)
+	withLaunchConfig(t, ud, fixtureVDF(t))
+	s := stepByKey(t, Steps(p, nil, ud), "mods")
+	if s.State != Done || s.Action != "open_mods" || len(s.Todo) != 0 {
+		t.Errorf("mods: state %d action %q todo %v", s.State, s.Action, s.Todo)
+	}
+	if s.Detail != "0 of 0 on" {
+		t.Errorf("empty mods detail = %q", s.Detail)
+	}
+	writeMod(t, p.ModsDir, "gig_money", "Gig Money", true)
+	writeMod(t, p.ModsDir, "quiet_mode", "Quiet Mode", false)
+	writeMod(t, p.ModsDir, "fast_hack", "Fast Hack", true)
+	s = stepByKey(t, Steps(p, nil, ud), "mods")
+	if s.Detail != "2 of 3 on: Fast Hack, Gig Money" {
+		t.Errorf("mods detail = %q", s.Detail)
+	}
+	if s.State != Done || s.Action != "open_mods" {
+		t.Errorf("mods: state %d action %q", s.State, s.Action)
+	}
+}
+
+func writeMod(t *testing.T, modsDir, name, title string, enabled bool) {
+	t.Helper()
+	meta := `{"title": "` + title + `", "enabled": ` + map[bool]string{true: "true", false: "false"}[enabled] + `}`
+	write(t, filepath.Join(modsDir, name, name+".reds"), "public func Hello() {}\n")
+	write(t, filepath.Join(modsDir, name, "mod.json"), meta)
+}
+
+func TestUntestedVersionMakesVersionNeeded(t *testing.T) {
+	p, ud := fixtureGame(t)
+	write(t, p.InfoPlist, `<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict><key>CFBundleShortVersionString</key><string>2.6.1</string></dict></plist>
+`)
+	s := stepByKey(t, Steps(p, nil, ud), "version")
+	if s.State != Needed || s.Detail != "2.6.1 has not been tested with these mods" || s.Action != "" {
+		t.Errorf("version: %d %q action %q", s.State, s.Detail, s.Action)
+	}
+	if !reflect.DeepEqual(s.Todo, []string{"The mods may still work. If the game crashes, use Doctor > Crash."}) {
+		t.Errorf("version todo = %q", s.Todo)
+	}
+}

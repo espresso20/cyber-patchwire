@@ -5,12 +5,15 @@
 package setup
 
 import (
+	"fmt"
 	"os"
+	"strings"
 	"syscall"
 
 	"github.com/espresso20/cp2077/internal/build"
 	"github.com/espresso20/cp2077/internal/config"
 	"github.com/espresso20/cp2077/internal/doctor"
+	"github.com/espresso20/cp2077/internal/mods"
 	"github.com/espresso20/cp2077/internal/state"
 	"github.com/espresso20/cp2077/internal/ui"
 )
@@ -20,6 +23,10 @@ const LaunchOption = "-skipStartScreen"
 
 // LaunchKey is the Key of the launch option step.
 const LaunchKey = "steam_launch_option"
+
+// TestedVersions lists the game versions the mods have been tried on. Any
+// other version makes the version step Needed.
+var TestedVersions = []string{"2.5.0"}
 
 // State is the state of one setup step.
 type State int
@@ -36,13 +43,17 @@ const (
 // Step is one setup check. Detail is one line on what was found. What is one
 // line that says why the step matters; the TUI shows it under the title when
 // the step is not Done. Todo is the instruction list, shown when the step is
-// not Done; the caller numbers it.
+// not Done; the caller numbers it. Action names what Enter does on the step.
+// It is set when the step is not Done, except for the mods step, which always
+// has one. The values are "find_game", "install_redscript", "build",
+// "open_mods", "copy_launch_option" or "" for none.
 type Step struct {
 	Key, Title string
 	State      State
 	Detail     string
 	What       string
 	Todo       []string
+	Action     string
 }
 
 // Steps runs every setup check in order. steamUserdata is Steam's userdata
@@ -55,6 +66,7 @@ func Steps(p config.Paths, _ doctor.Runner, steamUserdata string) []Step {
 		redscriptStep(p),
 		stockStep(p),
 		launchOptionStep(steamUserdata),
+		modsStep(p),
 		buildStep(p),
 	}
 }
@@ -117,6 +129,7 @@ func gameStep(p config.Paths) Step {
 	s.State = Blocked
 	s.Detail = "not found: " + p.GameDir
 	s.Todo = []string{"Set game_dir in config.local.json or CP2077_GAME_DIR."}
+	s.Action = "find_game"
 	return s
 }
 
@@ -128,9 +141,24 @@ func versionStep(p config.Paths) Step {
 		s.Detail = "could not read CFBundleShortVersionString from Info.plist"
 		return s
 	}
+	if !isTested(version) {
+		s.State = Needed
+		s.Detail = version + " has not been tested with these mods"
+		s.Todo = []string{"The mods may still work. If the game crashes, use Doctor > Crash."}
+		return s
+	}
 	s.State = Done
 	s.Detail = version
 	return s
+}
+
+func isTested(version string) bool {
+	for _, v := range TestedVersions {
+		if v == version {
+			return true
+		}
+	}
+	return false
 }
 
 func redscriptStep(p config.Paths) Step {
@@ -152,6 +180,7 @@ func redscriptStep(p config.Paths) Step {
 	}
 	s.Todo = []string{"Download redscript 1.0.2 for macOS from github.com/jac3km4/redscript/releases, " +
 		"and unzip it into the game folder so engine/tools/scc exists."}
+	s.Action = "install_redscript"
 	return s
 }
 
@@ -169,7 +198,8 @@ func stockStep(p config.Paths) Step {
 		s.Detail = "present"
 		return s
 	}
-	s.Todo = []string{"Run Build once. It backs up the game's original scripts first."}
+	s.Todo = []string{"Press Enter to run a build. It backs up the game's original scripts first."}
+	s.Action = "build"
 	return s
 }
 
@@ -203,6 +233,27 @@ func launchOptionStep(steamUserdata string) Step {
 		s.Detail = detail
 	}
 	s.Todo = append([]string(nil), launchTodo...)
+	s.Action = "copy_launch_option"
+	return s
+}
+
+// modsStep is always Done. It lists the enabled mods by title, and its
+// Action opens the Mods screen.
+func modsStep(p config.Paths) Step {
+	s := Step{Key: "mods", Title: "Choose your mods", State: Done, Action: "open_mods"}
+	cat, err := mods.Discover(p.ModsDir, p.SettingsFile)
+	if err != nil {
+		s.Detail = err.Error()
+		return s
+	}
+	var titles []string
+	for _, m := range cat.Enabled() {
+		titles = append(titles, m.Title)
+	}
+	s.Detail = fmt.Sprintf("%d of %d on", len(titles), len(cat.Mods))
+	if len(titles) > 0 {
+		s.Detail += ": " + strings.Join(titles, ", ")
+	}
 	return s
 }
 
@@ -242,6 +293,7 @@ func buildStep(p config.Paths) Step {
 		return s
 	}
 	s.Todo = []string{"Run Build or Launch."}
+	s.Action = "build"
 	return s
 }
 
