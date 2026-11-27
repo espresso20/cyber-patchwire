@@ -31,9 +31,11 @@ no raw escapes.
   red `38;5;197` (error), green `38;5;48` (ok), amber `38;5;214` (warn),
   dim `38;5;244`, bold, reverse, reset. In plain mode every value is the
   empty string.
-- `banner() -> str`: a hand-drawn ASCII logotype reading CP2077, at most 6
-  lines and 60 columns, in yellow. Under it, the dim line
-  `MOD SYSTEM // macOS`. In plain mode, a single line `CP2077 MOD SYSTEM`.
+- `banner() -> str`: the PATCHWIRE splash, slanted ASCII art in bold yellow,
+  then the line `MOD SYSTEM FOR CYBERPUNK 2077 // macOS` (cyan, between dim
+  rules). Below 63x20 a single line; plain mode prints
+  `PATCHWIRE - MOD SYSTEM FOR CYBERPUNK 2077`. (Superseded by the Go
+  implementation in `internal/ui/splash.go`.)
 - `status_bar(info) -> str`: a single row inside a box:
   `GAME 2.5.0 │ REDSCRIPT 1.0.2 │ MODS 6/6 │ BUILD OK 11:12 │ CACHE built`.
   Each value is coloured by state (ok green, warn amber, fail red).
