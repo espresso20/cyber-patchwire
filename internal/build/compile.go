@@ -37,7 +37,7 @@ func (ExecCompiler) Compile(scc, scriptsRoot string, timeout time.Duration) (Com
 	cmd.Stderr = &stderr
 	err := cmd.Run()
 	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-		out := stdout.String() + fmt.Sprintf("\ncp2077: scc timed out after %d s\n", int(timeout.Seconds()))
+		out := stdout.String() + fmt.Sprintf("\npatchwire: scc timed out after %d s\n", int(timeout.Seconds()))
 		return CompileOutput{Output: out, ExitCode: -1, TimedOut: true}, nil
 	}
 	output := stdout.String() + stderr.String()

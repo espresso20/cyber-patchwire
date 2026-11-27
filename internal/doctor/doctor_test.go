@@ -592,7 +592,7 @@ func TestSafeRefusedDuringBisect(t *testing.T) {
 	}
 	env, lines, _, _ := g.env()
 	code, _ := Safe(g.p, env)
-	if code != 1 || !contains(*lines, "A bisect session is in progress. Stop it first: cp2077 doctor bisect --abort") {
+	if code != 1 || !contains(*lines, "A bisect session is in progress. Stop it first: patchwire doctor bisect --abort") {
 		t.Errorf("code %d lines %q", code, *lines)
 	}
 }

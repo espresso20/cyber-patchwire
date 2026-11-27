@@ -143,7 +143,7 @@ func TestResolveRepoEnvWins(t *testing.T) {
 		}
 		return "", false
 	}
-	got, err := ResolveRepo(env, filepath.Join(exeRepo, "bin", "cp2077"), cwdRepo)
+	got, err := ResolveRepo(env, filepath.Join(exeRepo, "bin", "patchwire"), cwdRepo)
 	if err != nil || got != "/elsewhere" {
 		t.Fatalf("got %q, %v; want the CP2077_REPO value", got, err)
 	}
@@ -171,7 +171,7 @@ func TestResolveRepoFollowsSymlinkedExecutable(t *testing.T) {
 	if err := os.MkdirAll(linkDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	link := filepath.Join(linkDir, "cp2077")
+	link := filepath.Join(linkDir, "patchwire")
 	if err := os.Symlink(target, link); err != nil {
 		t.Fatal(err)
 	}
@@ -201,7 +201,7 @@ func TestResolveRepoNeedsModsFolderForExecutable(t *testing.T) {
 func TestResolveRepoFallsBackToCwd(t *testing.T) {
 	root := t.TempDir()
 	cwdRepo := makeRepo(t, filepath.Join(root, "cwd"), true)
-	exe := filepath.Join(root, "loose", "cp2077")
+	exe := filepath.Join(root, "loose", "patchwire")
 	mustWriteFile(t, exe)
 	got, err := ResolveRepo(noEnv, exe, filepath.Join(cwdRepo, "sub"))
 	if err != nil || got != cwdRepo {

@@ -96,7 +96,7 @@ func Checks(p config.Paths, r Runner, steamUserdata string) ([]Check, error) {
 		rc, _, _ := r.Run([]string{"xattr", "-p", quarantineAttr, p.SCC}, 0)
 		if rc == 0 {
 			add("FAIL", "quarantine", fmt.Sprintf(
-				"%s is set on scc. To clear it, run (cp2077 does not run it): xattr -d %s \"%s\"",
+				"%s is set on scc. To clear it, run (patchwire does not run it): xattr -d %s \"%s\"",
 				quarantineAttr, quarantineAttr, p.SCC))
 		} else {
 			add("PASS", "quarantine", "not set on scc")

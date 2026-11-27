@@ -1,4 +1,4 @@
-// Package tui is the Bubble Tea app that runs when cp2077 is started with no
+// Package tui is the Bubble Tea app that runs when patchwire is started with no
 // arguments in a terminal. Every side effect goes through Backend.
 package tui
 
@@ -925,7 +925,7 @@ func (m *Model) launchResult(res game.LaunchResult) string {
 	}
 	return panel + "\n\n" + m.th.Bold(ui.Accent, "Jacking in"+m.th.Ellipsis()) + "\n" +
 		m.th.Paint(ui.Dim, m.be.SteamURL()) + "\n" +
-		"If the game crashes, run: cp2077 doctor crash"
+		"If the game crashes, run: patchwire doctor crash"
 }
 
 // mainFile is the mod's main .reds file, or its first .reds file.

@@ -259,7 +259,7 @@ func TestLaunchOpensSteamURL(t *testing.T) {
 	if len(h.opener.urls) != 1 || h.opener.urls[0] != "steam://rungameid/1091500" {
 		t.Fatalf("opened %v", h.opener.urls)
 	}
-	if !strings.Contains(out, "If the game crashes, run: cp2077 doctor crash") {
+	if !strings.Contains(out, "If the game crashes, run: patchwire doctor crash") {
 		t.Fatalf("missing crash hint: %s", out)
 	}
 }
@@ -291,7 +291,7 @@ func (r cliRunner) Run(argv []string, _ time.Duration) (int, string, string) {
 func TestDoctorWithoutActionPrintsUsageAndExits2(t *testing.T) {
 	h := newHarness(t, "")
 	code, out, _ := h.run("doctor")
-	if code != 2 || out != "usage: cp2077 doctor {check,logs,crash,safe,bisect}\n" {
+	if code != 2 || out != "usage: patchwire doctor {check,logs,crash,safe,bisect}\n" {
 		t.Fatalf("exit %d, output %q", code, out)
 	}
 }

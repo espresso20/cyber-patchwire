@@ -314,7 +314,7 @@ func TestDeployAddsRemovesAndGeneratesSettings(t *testing.T) {
 	modsDir, settingsFile := setup(t)
 	writeMod(t, modsDir, "gig_money", map[string]string{"gig_money.reds": "x", "mod.json": gigMoneyJSON})
 	writeMod(t, modsDir, "hello", map[string]string{"hello.reds": "y", "sub/extra.reds": "z"})
-	owned := filepath.Join(t.TempDir(), "cp2077")
+	owned := filepath.Join(t.TempDir(), "patchwire")
 	if err := os.MkdirAll(filepath.Join(owned, "stale_mod"), 0o755); err != nil {
 		t.Fatal(err)
 	}

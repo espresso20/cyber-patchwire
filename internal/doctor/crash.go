@@ -301,7 +301,7 @@ func paragraph(infos []CrashInfo, unparsed []string, win string, bundle string) 
 
 func summaryMD(in summaryInput) string {
 	out := []string{
-		"# cp2077 crash report",
+		"# patchwire crash report",
 		"",
 		"- Created: " + isoSeconds(in.Now),
 		fmt.Sprintf("- Game version: %s (stock recorded: %s)", orWord(in.Version, "unknown"), orWord(in.StockVersion, "none")),

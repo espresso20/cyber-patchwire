@@ -16,7 +16,7 @@ import (
 // wizardHint is printed after the checklist when --check is not given. Bare
 // setup in a terminal opens the wizard instead and never reaches this line
 // (see cmd/cp2077).
-const wizardHint = "Run cp2077 setup in a terminal for the interactive wizard."
+const wizardHint = "Run patchwire setup in a terminal for the interactive wizard."
 
 // setupCmd prints the setup checklist. --check exits 0 when every step is
 // Done and 1 otherwise. Without --check the output is the same, with the

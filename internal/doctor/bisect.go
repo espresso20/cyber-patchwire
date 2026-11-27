@@ -226,10 +226,10 @@ func Bisect(p config.Paths, env Env, abort bool) (int, error) {
 				return 0, err
 			}
 			if res.Status == "failed" {
-				notify("Build failed. Bisect is paused. Fix the mod errors, then run: cp2077 doctor bisect")
+				notify("Build failed. Bisect is paused. Fix the mod errors, then run: patchwire doctor bisect")
 				return 1, nil
 			}
-			notify("Launch the game (cp2077 launch, or start Steam), play until the problem shows, then quit the game.")
+			notify("Launch the game (patchwire launch, or start Steam), play until the problem shows, then quit the game.")
 		}
 
 		verdict, ok, err := askVerdict(env)
@@ -237,7 +237,7 @@ func Bisect(p config.Paths, env Env, abort bool) (int, error) {
 			return 0, err
 		}
 		if !ok {
-			notify("Paused. Continue with: cp2077 doctor bisect. Stop with: cp2077 doctor bisect --abort")
+			notify("Paused. Continue with: patchwire doctor bisect. Stop with: patchwire doctor bisect --abort")
 			return 0, nil
 		}
 		narrowed, err := BisectNarrow(candidates, strList(sess["tested"]), verdict)

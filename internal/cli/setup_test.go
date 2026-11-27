@@ -63,7 +63,7 @@ func TestSetupWithoutCheckPrintsChecklistAndWizardHintAndExitsZero(t *testing.T)
 	if !strings.Contains(out, "[TODO]  Stock script backup") {
 		t.Errorf("checklist missing from output:\n%s", out)
 	}
-	if !strings.HasSuffix(out, "\n\nRun cp2077 setup in a terminal for the interactive wizard.\n") {
+	if !strings.HasSuffix(out, "\n\nRun patchwire setup in a terminal for the interactive wizard.\n") {
 		t.Errorf("output does not end with the wizard hint:\n%s", out)
 	}
 	if strings.Contains(out, "not built yet") {

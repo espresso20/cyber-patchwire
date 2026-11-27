@@ -50,7 +50,7 @@ func Safe(p config.Paths, env Env) (int, error) {
 		return 0, err
 	}
 	if session(st) != nil {
-		env.Notify("A bisect session is in progress. Stop it first: cp2077 doctor bisect --abort")
+		env.Notify("A bisect session is in progress. Stop it first: patchwire doctor bisect --abort")
 		return 1, nil
 	}
 	env.Notify("Safe mode: building with zero mods. mod.json files are not changed.")

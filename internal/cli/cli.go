@@ -98,7 +98,7 @@ func (a *App) Run(args []string) int {
 
 func (a *App) root() *cobra.Command {
 	root := &cobra.Command{
-		Use:           "cp2077",
+		Use:           "patchwire",
 		Short:         "Build private redscript mods into Cyberpunk 2077 (macOS)",
 		Long:          "Build private redscript mods into Cyberpunk 2077 (macOS). Run a command below.",
 		SilenceUsage:  true,
@@ -134,7 +134,7 @@ func (a *App) doctorCmd() *cobra.Command {
 		Short: "diagnostics: check, logs, crash, safe mode, bisect",
 		Args:  cobra.NoArgs,
 		RunE: func(*cobra.Command, []string) error {
-			a.say("usage: cp2077 doctor {check,logs,crash,safe,bisect}")
+			a.say("usage: patchwire doctor {check,logs,crash,safe,bisect}")
 			return &exitError{code: 2}
 		},
 	}
@@ -273,7 +273,7 @@ func (a *App) launchCmd() *cobra.Command {
 			a.say("")
 			a.say(th.Bold(ui.Accent, "Jacking in"+th.Ellipsis()))
 			a.say(th.Paint(ui.Dim, a.Paths.SteamLaunchURL))
-			a.say("If the game crashes, run: cp2077 doctor crash")
+			a.say("If the game crashes, run: patchwire doctor crash")
 			return nil
 		},
 	}
@@ -283,7 +283,7 @@ func (a *App) resetCmd() *cobra.Command {
 	var uninstall, yes bool
 	c := &cobra.Command{
 		Use:   "reset",
-		Short: "restore the stock cache and remove cp2077 files from the game",
+		Short: "restore the stock cache and remove patchwire files from the game",
 		Args:  cobra.NoArgs,
 		RunE: func(*cobra.Command, []string) error {
 			if !uninstall {

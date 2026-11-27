@@ -436,7 +436,7 @@ func TestLaunchShowsJackingIn(t *testing.T) {
 	m := newModel(t, be)
 	press(t, m, "4")
 	drain(t, m)
-	for _, want := range []string{"Up to date", "Jacking in", "steam://rungameid/1091500", "cp2077 doctor crash"} {
+	for _, want := range []string{"Up to date", "Jacking in", "steam://rungameid/1091500", "patchwire doctor crash"} {
 		if !strings.Contains(m.run.result, want) {
 			t.Errorf("result missing %q: %q", want, m.run.result)
 		}
