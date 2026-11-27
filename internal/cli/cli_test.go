@@ -343,3 +343,64 @@ func TestPreflightErrorExitsTwo(t *testing.T) {
 		t.Fatalf("exit %d, err %q", code, errOut)
 	}
 }
+
+// notRunning answers pgrep with "no match", so the uninstall is not refused.
+type notRunning struct{}
+
+func (notRunning) Run([]string, time.Duration) (int, string, string) {
+	return 1, "", ""
+}
+
+// uninstallHarness adds a stock backup, so the restore has a source.
+func uninstallHarness(t *testing.T, input string) *harness {
+	h := newHarness(t, input)
+	h.app.Runner = notRunning{}
+	write(t, h.p.StockBackup, "stock")
+	write(t, filepath.Join(h.p.Repo, "config.local.json"), `{"game_dir": "/g"}`)
+	return h
+}
+
+func TestResetUninstallYesRemovesToolFilesAndKeepsMods(t *testing.T) {
+	h := uninstallHarness(t, "")
+	code, out, errOut := h.run("reset", "--uninstall", "--yes")
+	if code != 0 {
+		t.Fatalf("exit %d, stderr %s", code, errOut)
+	}
+	if !strings.Contains(out, "Restore the stock cache at ") || !strings.Contains(out, "Uninstalled. The game is back to stock.") {
+		t.Fatalf("output: %s", out)
+	}
+	if _, err := os.Stat(h.p.StockBackup); !os.IsNotExist(err) {
+		t.Error("stock backup still exists")
+	}
+	if _, err := os.Stat(filepath.Join(h.p.ModsDir, "hello", "hello.reds")); err != nil {
+		t.Error("mods were removed")
+	}
+}
+
+func TestResetUninstallCancelExitsZeroAndChangesNothing(t *testing.T) {
+	h := uninstallHarness(t, "n\n")
+	code, out, _ := h.run("reset", "--uninstall")
+	if code != 0 || !strings.Contains(out, "Uninstall cancelled.") {
+		t.Fatalf("exit %d, output %s", code, out)
+	}
+	if _, err := os.Stat(h.p.StockBackup); err != nil {
+		t.Error("stock backup was removed on cancel")
+	}
+}
+
+func TestResetUninstallRefusedWhileGameRunsExitsOne(t *testing.T) {
+	h := uninstallHarness(t, "")
+	h.app.Runner = cliRunner{}
+	code, _, errOut := h.run("reset", "--uninstall", "--yes")
+	if code != 1 || !strings.Contains(errOut, "Quit the game first.") {
+		t.Fatalf("exit %d, stderr %s", code, errOut)
+	}
+}
+
+func TestResetYesNeedsUninstall(t *testing.T) {
+	h := uninstallHarness(t, "")
+	code, _, errOut := h.run("reset", "--yes")
+	if code != 1 || !strings.Contains(errOut, "--yes needs --uninstall") {
+		t.Fatalf("exit %d, stderr %s", code, errOut)
+	}
+}

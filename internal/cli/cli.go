@@ -280,14 +280,35 @@ func (a *App) launchCmd() *cobra.Command {
 }
 
 func (a *App) resetCmd() *cobra.Command {
-	return &cobra.Command{
+	var uninstall, yes bool
+	c := &cobra.Command{
 		Use:   "reset",
 		Short: "restore the stock cache and remove cp2077 files from the game",
 		Args:  cobra.NoArgs,
 		RunE: func(*cobra.Command, []string) error {
-			return game.Reset(a.Paths, game.ResetOptions{Confirm: a.confirm, Notify: a.say})
+			if !uninstall {
+				if yes {
+					return errors.New("--yes needs --uninstall")
+				}
+				return game.Reset(a.Paths, game.ResetOptions{Confirm: a.confirm, Notify: a.say})
+			}
+			return a.uninstall(yes)
 		},
 	}
+	c.Flags().BoolVar(&uninstall, "uninstall", false, "put the game back exactly as it was and remove the tool's setup; mods and settings are kept")
+	c.Flags().BoolVar(&yes, "yes", false, "answer yes to the uninstall question")
+	return c
+}
+
+// uninstall prints what will go, then runs game.Uninstall. yes answers the
+// question for the user.
+func (a *App) uninstall(yes bool) error {
+	a.printLines(game.UninstallPreview(a.Paths))
+	confirm := a.confirm
+	if yes {
+		confirm = func(string) bool { return true }
+	}
+	return game.Uninstall(a.Paths, game.UninstallOptions{Confirm: confirm, Notify: a.say, Runner: a.Runner})
 }
 
 func (a *App) modsCmd() *cobra.Command {
