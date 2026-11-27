@@ -111,3 +111,50 @@ global `--no-color` flag.
 - `printf 'q\n' | cp2077` exits 0.
 - The README "Using the tool" section mentions the arrow-key menu,
   `--no-color` and `NO_COLOR`.
+
+## Mod settings (in scope for this pass)
+
+Mods declare tunables, and the tool edits them. Users don't edit code to
+change a number.
+
+- **Declaring settings.** `mod.json` gains an optional `"settings"` object:
+  `{"<key>": {"type": "float"|"int"|"bool", "default": <v>, "min": <v>, "max": <v>, "label": "<text>", "help": "<text>"}}`.
+  - Keys match `^[a-z][a-z0-9_]*$`.
+  - `min` and `max` are required for float and int, and not allowed for bool.
+- **Storing values.** User values go in `config/settings.json` at the repo
+  root, which is gitignored: `{"<mod>": {"<key>": <v>}}`. Mod folders are
+  never written for settings. A missing value falls back to the default.
+  Validate on load, then clamp to min/max and warn.
+- **Code generation.** At deploy, the tool writes
+  `owned_scripts/<mod>/zz_settings.reds` with `module CP2077.<PascalName>`
+  and one `public func Setting<PascalKey>() -> <Float|Int32|Bool> { return <literal>; }`
+  per setting. Floats are always written with a decimal point.
+  - The generated file is part of the mod's hash for skip-if-unchanged, so
+    changing a value triggers a rebuild.
+  - It is never written into `mods/`.
+- **Converting the current mods.** Each mod that has a hard-coded tunable
+  function now declares it as a setting, and its code calls the generated
+  function. Delete the hard-coded function. The defaults stay the same:
+  - `gig_money`: `multiplier`, float, 2.0, range 1.0 to 10.0
+  - `gig_xp`: `multiplier`, int, 2, range 1 to 10. Keep the existing type
+    (it is Int32 in the code).
+  - `carry_capacity`: `multiplier`, float, 2.0, range 1.0 to 10.0
+  - `cheap_crafting`: `cost_multiplier`, float, 0.5, range 0.05 to 1.0
+  - `weightless_junk`: `junk_weight`, float, 0.0, range 0.0 to 1.0. If the
+    mod's code has no weight constant, add one and use it.
+  - `hello`: no settings.
+
+  Read each mod's `.reds` file to find its constant function and every call
+  site. Don't change any hook logic.
+- **Mods screen actions:**
+  - `s` opens a settings panel for the highlighted mod. Each row shows the
+    label, value, default and range. Enter edits, `r` resets to default.
+  - `e` opens the mod's main `.reds` in `$VISUAL`, then `$EDITOR`, falling
+    back to `open -t`.
+  - `d` shows the diff from the defaults.
+- **Subcommands:** `cp2077 mods settings <mod>` lists the settings, and
+  `cp2077 mods set <mod> <key> <value>` sets one (validating type and
+  range). `cp2077 mods edit <mod>` opens the mod in the editor.
+- **Tests:** schema validation (good and bad), the generated file's exact
+  text for each type, clamping, and that changing a value changes the build
+  hash.
