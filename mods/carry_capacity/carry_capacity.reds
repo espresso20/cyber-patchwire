@@ -30,7 +30,7 @@ public func CarryCapacityMultiplier() -> Float {
 public let m_carryCapacityMod: ref<gameStatModifierData>;
 
 @addMethod(PlayerPuppet)
-public final func ApplyCarryCapacityMultiplier() -> Void {
+public final func ApplyCarryCapacityMultiplier() {
   let game = this.GetGame();
   let statsSystem = GameInstance.GetStatsSystem(game);
   let ownerID = Cast<StatsObjectID>(this.GetEntityID());

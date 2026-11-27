@@ -26,7 +26,7 @@ public func CraftingCostMultiplier() -> Float {
   return 0.5;
 }
 
-public func ScaleCost(quantity: Int32) -> Int32 {
+public func CheapCraftingScale(quantity: Int32) -> Int32 {
   if quantity <= 0 {
     return quantity;
   }
@@ -38,7 +38,7 @@ public const final func GetItemCraftingCost(record: wref<Item_Record>, const cra
   let result = wrappedMethod(record, craftingData);
   let i = 0;
   while i < ArraySize(result) {
-    result[i].quantity = ScaleCost(result[i].quantity);
+    result[i].quantity = CheapCraftingScale(result[i].quantity);
     i += 1;
   }
   return result;
@@ -49,7 +49,7 @@ public const final func GetItemFinalUpgradeCost(itemData: wref<gameItemData>) ->
   let result = wrappedMethod(itemData);
   let i = 0;
   while i < ArraySize(result) {
-    result[i].quantity = ScaleCost(result[i].quantity);
+    result[i].quantity = CheapCraftingScale(result[i].quantity);
     i += 1;
   }
   return result;
@@ -57,5 +57,5 @@ public const final func GetItemFinalUpgradeCost(itemData: wref<gameItemData>) ->
 
 @wrapMethod(RPGManager)
 public final static func GetCyberwareUpgradeCost(itemRecord: Item_Record) -> Int32 {
-  return ScaleCost(wrappedMethod(itemRecord));
+  return CheapCraftingScale(wrappedMethod(itemRecord));
 }
