@@ -1,8 +1,8 @@
-# cp2077 tool spec (v1)
+# PatchWire tool spec (v1)
 
 ## Goal
 
-`cp2077` is a single command for macOS that builds the private redscript mods
+`patchwire` is a single command for macOS that builds the private redscript mods
 in this repo into Cyberpunk 2077, launches the game, puts the install back to
 stock, and collects troubleshooting logs that the maintainer (Claude) can read
 after a crash. It has an interactive menu, and every menu item is also a
@@ -26,14 +26,14 @@ subcommand.
 
 `tool/cp2077/config.py` holds the defaults, which can be overridden by
 `config.local.json` at the repo root (gitignored) and by environment variables
-`CP2077_GAME_DIR` and `CP2077_SCC`.
+`PATCHWIRE_GAME_DIR` and `PATCHWIRE_SCC`.
 
 | Name | Default |
 |---|---|
 | game_dir | `~/Library/Application Support/Steam/steamapps/common/Cyberpunk 2077` |
 | scc | `<game_dir>/engine/tools/scc` |
 | scripts_root | `<game_dir>/r6/scripts` |
-| owned_scripts | `<game_dir>/r6/scripts/cp2077` |
+| owned_scripts | `<game_dir>/r6/scripts/patchwire` |
 | script_cache | `<game_dir>/r6/cache/final.redscripts` |
 | info_plist | `<game_dir>/Cyberpunk2077.app/Contents/Info.plist` |
 | user_data | `~/Library/Application Support/CD Projekt Red/Cyberpunk 2077` |
@@ -43,7 +43,7 @@ subcommand.
 | backups_dir | `<repo>/backups` (gitignored) |
 | state_file | `<repo>/state/state.json` (gitignored) |
 | reports_dir | `<repo>/reports` (gitignored) |
-| tool_log | `<repo>/logs/cp2077.log` (gitignored) |
+| tool_log | `<repo>/logs/patchwire.log` (gitignored) |
 | steam_launch_url | `steam://rungameid/1091500` |
 
 Add `/state/`, `/reports/`, `/logs/` and `config.local.json` to `.gitignore`.
@@ -73,7 +73,7 @@ from `backups_dir/final.redscripts.stock`.
   enabled set is deleted.
 - "New mod" asks for a name and description, then creates `mods/<name>/mod.json`
   and `mods/<name>/<name>.reds` from a template that has a header comment, a
-  `module CP2077.<PascalName>` line, and a commented-out `@wrapMethod` example.
+  `module PatchWire.<PascalName>` line, and a commented-out `@wrapMethod` example.
 
 ## State (`state/state.json`)
 
@@ -82,7 +82,7 @@ ok/failed, enabled mods with a sha256 of each mod's files, sha256 of the built
 cache, scc exit code, log path), and `last_launch` (time, build sha). Write it
 atomically: write a temp file, then `os.replace`.
 
-## Build (`cp2077 build`)
+## Build (`patchwire build`)
 
 1. Run the preflight: `scc` exists and is executable, and `game_dir` exists.
    On failure, print what is missing and how to fix it, and stop.
@@ -114,11 +114,11 @@ atomically: write a temp file, then `os.replace`.
 With zero enabled mods, "build" restores the stock cache, empties
 `owned_scripts`, and does not run scc.
 
-## Launch (`cp2077 launch`)
+## Launch (`patchwire launch`)
 
 Build (skipping if unchanged), stop if the build failed, record
 `last_launch`, then `open steam://rungameid/1091500`. Print the launch time
-and a hint: "If the game crashes, run: cp2077 doctor crash".
+and a hint: "If the game crashes, run: patchwire doctor crash".
 
 ## Doctor
 
@@ -158,13 +158,13 @@ and a hint: "If the game crashes, run: cp2077 doctor crash".
   original set. Progress lives in `state.json`, so the session survives
   quitting the tool. Add `doctor bisect --abort`.
 
-## Reset (`cp2077 reset`)
+## Reset (`patchwire reset`)
 
 Confirm first, then: restore the stock cache (verifying the hash), delete
 `owned_scripts`, and ask separately whether to also remove scc and the dylib
 from `engine/tools`. Mods in the repo are left alone.
 
-## Menu (`cp2077` with no arguments)
+## Menu (`patchwire` with no arguments)
 
 A numbered menu that redraws after each action, with a header line showing
 the game version, number of enabled mods, last build result, and cache state.
@@ -181,16 +181,16 @@ q  Quit
 
 Submenus use the same style, with `b` for back. Destructive actions ask
 `[y/N]`. Ctrl-C returns to the menu, or exits from the top level.
-`cp2077 status` prints the same data as menu item 1.
+`patchwire status` prints the same data as menu item 1.
 
 ## Logging
 
-Every action appends to `logs/cp2077.log`: an ISO timestamp, the action,
+Every action appends to `logs/patchwire.log`: an ISO timestamp, the action,
 the result, and the paths touched.
 
 ## Done means
 
-- `bin/cp2077 --help` lists the subcommands. `bin/cp2077` opens the menu.
+- `bin/patchwire --help` lists the subcommands. `bin/patchwire` opens the menu.
 - `python3 -m unittest discover tool/tests` passes. Tests cover: stock backup
   and update detection, deploy sync (adds, removes, deletes stale files),
   build failure restoring the stock cache, skip-if-unchanged, mod error

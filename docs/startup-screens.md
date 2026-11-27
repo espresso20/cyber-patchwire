@@ -28,7 +28,7 @@ Game 2.5.0 native macOS Steam, redscript 1.0.2. No mod written. Line numbers are
   side effects: the engagement screen is where additional-content data reload runs (it shows
   `OnAdditionalContentDataReloadProgress`).
 - To test: add `-skipStartScreen` in Steam > Properties > Launch Options (right-click the game, Properties,
-  General). `cp2077 launch` opens `steam://rungameid/1091500` and does not pass the flag. `cp2077 doctor check`
+  General). `patchwire launch` opens `steam://rungameid/1091500` and does not pass the flag. `patchwire doctor check`
   reports whether the flag is set in `localconfig.vdf`.
 
 ## Proposed mod design (feasible, low confidence)

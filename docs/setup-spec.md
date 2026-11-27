@@ -2,7 +2,7 @@
 
 ## Goal
 
-A first-run "Setup" menu item, also available as `cp2077 setup`, that takes a
+A first-run "Setup" menu item, also available as `patchwire setup`, that takes a
 new Mac user from a stock game to a modded game ready to play. The wizard can
 be re-run at any point. It skips steps that are already done, and it can
 undo itself through Reset.
@@ -32,7 +32,7 @@ undo itself through Reset.
 
 ## Also
 
-- `cp2077 setup --check`: report each step's state without changing anything.
+- `patchwire setup --check`: report each step's state without changing anything.
 - Each step is a pure-ish function that returns its state
   (done/needed/blocked) with a reason, so the wizard and `--check` share the
   logic, and so it can be tested with a fake game directory.

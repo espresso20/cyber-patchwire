@@ -1,4 +1,6 @@
-# cp2077
+# PatchWire
+
+Mod system for Cyberpunk 2077 on macOS. Not affiliated with CD PROJEKT RED.
 
 Private, local mod manager for Cyberpunk 2077 on macOS (native Steam build).
 Replaces Nexus/Vortex/MO2 for my own use.
@@ -28,7 +30,7 @@ Researched 2026-11-27 (game v2.5.0, Steam):
     (currently 19.3 MB, stock).
   - `.reds` files go in `r6/scripts/`, which doesn't exist yet.
   - The wiki's Steam method renames the binary inside the signed `.app`
-    and drops in a shell wrapper. We won't do that. `cp2077` will own the
+    and drops in a shell wrapper. We won't do that. `patchwire` will own the
     launch: compile, then start the game.
   - The wiki also runs `inputloader.pl`
     (risner/cyberpunk2077-input-loader-mac). Nobody has read what it does
@@ -48,15 +50,15 @@ Core tool and doctor implemented. Verified on game 2.5.0 with redscript 1.0.2.
 ## Using the tool
 
 Build the binary, then link it onto your PATH once with
-`ln -s "$PWD/bin/cp2077" ~/.local/bin/cp2077`:
+`ln -s "$PWD/bin/patchwire" ~/.local/bin/patchwire`:
 
 ```
-make build            # writes bin/cp2077
-cp2077                # in a terminal: opens the app (~/.local/bin/cp2077 links to bin/cp2077)
-cp2077 --help
+make build            # writes bin/patchwire
+patchwire                # in a terminal: opens the app (~/.local/bin/patchwire links to bin/patchwire)
+patchwire --help
 ```
 
-With no arguments in a terminal, `cp2077` opens the app. The main menu has
+With no arguments in a terminal, `patchwire` opens the app. The main menu has
 Status, Mods, Build, Launch (jack in), Doctor and Reset to stock, plus Quit.
 Use the arrow keys or `j`/`k` and Enter, or press the number. `esc` or `q`
 goes back. The mods screen toggles with `space`, opens the settings with `s`,
@@ -64,35 +66,35 @@ edits the mod in `$VISUAL`, `$EDITOR` or `open -t` with `e`, creates a mod with
 `n`, and shows the diff from defaults with `d`. The help line at the bottom
 lists the keys for each screen.
 
-Without a terminal (piped or redirected), `cp2077` prints the help text and
+Without a terminal (piped or redirected), `patchwire` prints the help text and
 exits 0.
 
 Every menu item is also a subcommand:
 
 ```
-cp2077 status                       # read-only: game version, cache, mods, last build
-cp2077 mods list
-cp2077 mods new <name> --description "..."
-cp2077 mods enable|disable|show|edit <name>
-cp2077 mods settings <mod>          # list a mod's settings
-cp2077 mods set <mod> <key> <value> # validated against type and range
-cp2077 build [--force] [--adopt-stock]
-cp2077 launch                       # build (if changed), then open the game through Steam
-cp2077 reset                        # restore stock, remove cp2077 files (asks first)
-cp2077 doctor check|logs|crash|safe|bisect [--abort]
+patchwire status                       # read-only: game version, cache, mods, last build
+patchwire mods list
+patchwire mods new <name> --description "..."
+patchwire mods enable|disable|show|edit <name>
+patchwire mods settings <mod>          # list a mod's settings
+patchwire mods set <mod> <key> <value> # validated against type and range
+patchwire build [--force] [--adopt-stock]
+patchwire launch                       # build (if changed), then open the game through Steam
+patchwire reset                        # restore stock, remove patchwire files (asks first)
+patchwire doctor check|logs|crash|safe|bisect [--abort]
 ```
 
 Output is plain (no colour, ASCII borders) when stdout is not a terminal, when
 `NO_COLOR` is set to any value, or with `--no-color`. For example,
-`cp2077 --no-color status` or `cp2077 status | cat`.
+`patchwire --no-color status` or `patchwire status | cat`.
 
 - Mods live in `mods/<name>/` as `.reds` files plus an optional `mod.json`.
-  Enabled mods are copied into `r6/scripts/cp2077/` on build.
+  Enabled mods are copied into `r6/scripts/patchwire/` on build.
 - Mod settings go in `config/settings.json`, which is gitignored. Mod folders
   are never changed for settings.
 - The stock cache is backed up to `backups/final.redscripts.stock` on first use.
   Build restores it before each compile, and restores it again after a failed compile.
 - Paths can be overridden with `config.local.json` (keys `game_dir`, `scc`) or the
-  environment variables `CP2077_GAME_DIR` and `CP2077_SCC`. Environment wins.
-- Logs: `logs/cp2077.log` (one line per action) and `logs/build-<timestamp>.log`
+  environment variables `PATCHWIRE_GAME_DIR` and `PATCHWIRE_SCC`. Environment wins. The old `CP2077_GAME_DIR`, `CP2077_SCC` and `CP2077_REPO` names still work when the new name is unset.
+- Logs: `logs/patchwire.log` (one line per action) and `logs/build-<timestamp>.log`
   (scc output). Build state is in `state/state.json`.

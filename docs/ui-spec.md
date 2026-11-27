@@ -1,4 +1,4 @@
-# cp2077 UI overhaul spec
+# PatchWire UI overhaul spec
 
 ## Goal
 
@@ -58,7 +58,7 @@ no raw escapes.
   - The terminal is restored on exit, on exception and on Ctrl-C
     (try/finally).
   - When stdin is not a TTY, it falls back to the current numbered prompt,
-    so `printf '5\n1\nb\nq\n' | cp2077` still works.
+    so `printf '5\n1\nb\nq\n' | patchwire` still works.
 
 ## Screens
 
@@ -108,9 +108,9 @@ global `--no-color` flag.
 ## Done means
 
 - The tests pass.
-- `cp2077 --no-color status` and `cp2077 status | cat` print clean
+- `patchwire --no-color status` and `patchwire status | cat` print clean
   ASCII-safe text.
-- `printf 'q\n' | cp2077` exits 0.
+- `printf 'q\n' | patchwire` exits 0.
 - The README "Using the tool" section mentions the arrow-key menu,
   `--no-color` and `NO_COLOR`.
 
@@ -128,7 +128,7 @@ change a number.
   never written for settings. A missing value falls back to the default.
   Validate on load, then clamp to min/max and warn.
 - **Code generation.** At deploy, the tool writes
-  `owned_scripts/<mod>/zz_settings.reds` with `module CP2077.<PascalName>`
+  `owned_scripts/<mod>/zz_settings.reds` with `module PatchWire.<PascalName>`
   and one `public func Setting<PascalKey>() -> <Float|Int32|Bool> { return <literal>; }`
   per setting. Floats are always written with a decimal point.
   - The generated file is part of the mod's hash for skip-if-unchanged, so
@@ -154,9 +154,9 @@ change a number.
   - `e` opens the mod's main `.reds` in `$VISUAL`, then `$EDITOR`, falling
     back to `open -t`.
   - `d` shows the diff from the defaults.
-- **Subcommands:** `cp2077 mods settings <mod>` lists the settings, and
-  `cp2077 mods set <mod> <key> <value>` sets one (validating type and
-  range). `cp2077 mods edit <mod>` opens the mod in the editor.
+- **Subcommands:** `patchwire mods settings <mod>` lists the settings, and
+  `patchwire mods set <mod> <key> <value>` sets one (validating type and
+  range). `patchwire mods edit <mod>` opens the mod in the editor.
 - **Tests:** schema validation (good and bad), the generated file's exact
   text for each type, clamping, and that changing a value changes the build
   hash.
