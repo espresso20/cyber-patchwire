@@ -1,5 +1,5 @@
 GO ?= go
-BIN := bin/cp2077-go
+BIN := bin/cp2077
 
 .PHONY: build test lint fmt fmt-check run check
 
