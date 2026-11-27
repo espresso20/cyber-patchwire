@@ -144,3 +144,8 @@ Candidate list: DoctorPresto/Cyberpunk-File-Types `bk2.txt` (745 paths, prefixed
 ## Verified
 
 - 2026-11-27, game 2.5.0: `-skipStartScreen` in the Steam launch options skips the "press any key" screen on Mac. The flag is set in Steam > Properties > Launch Options, and `cp2077 launch` opens `steam://rungameid/1091500`.
+
+## Override test results (2026-11-27, game 2.5.0)
+
+- `archive/Mac/content/basegame_99_cp2077.archive`: no effect. Nothing was overridden.
+- `archive/Mac/patch/patch_99_cp2077.archive`: **override works.** The globe donor appeared during the startup sequence, with the original content still visible behind it, so some screens are layered (a video plus UI or another video). The test archive has been removed again.
