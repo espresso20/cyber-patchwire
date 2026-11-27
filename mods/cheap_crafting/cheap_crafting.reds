@@ -22,15 +22,11 @@
 
 module CP2077.CheapCrafting
 
-public func CraftingCostMultiplier() -> Float {
-  return 0.5;
-}
-
 public func CheapCraftingScale(quantity: Int32) -> Int32 {
   if quantity <= 0 {
     return quantity;
   }
-  return Max(1, CeilF(Cast<Float>(quantity) * CraftingCostMultiplier()));
+  return Max(1, CeilF(Cast<Float>(quantity) * SettingCostMultiplier()));
 }
 
 @wrapMethod(CraftingSystem)

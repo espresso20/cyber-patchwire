@@ -17,10 +17,6 @@
 
 module CP2077.GigXp
 
-public func GigXpMultiplier() -> Int32 {
-  return 2;
-}
-
 public func IsGigReward(rewardID: TweakDBID) -> Bool {
   let record = TweakDBInterface.GetRewardBaseRecord(rewardID);
   if !IsDefined(record) {
@@ -84,7 +80,7 @@ public final static func GiveReward(gi: GameInstance, rewardID: TweakDBID, amoun
 @wrapMethod(PlayerPuppet)
 protected cb func OnExperienceGained(evt: ExperiencePointsEvent) -> Bool {
   if !evt.isDebug && evt.amount > 0 && this.CP2077ConsumeGigXp(evt.type) {
-    evt.amount *= GigXpMultiplier();
+    evt.amount *= SettingMultiplier();
   }
   return wrappedMethod(evt);
 }

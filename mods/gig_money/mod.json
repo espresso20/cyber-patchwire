@@ -1,4 +1,14 @@
 {
   "description": "Doubles money paid by fixer gig rewards (sts_ reward records)",
-  "enabled": true
+  "enabled": true,
+  "settings": {
+    "multiplier": {
+      "type": "float",
+      "default": 2.0,
+      "min": 1.0,
+      "max": 10.0,
+      "label": "Money multiplier",
+      "help": "Scales money paid by fixer gig rewards."
+    }
+  }
 }

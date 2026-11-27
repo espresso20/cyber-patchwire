@@ -22,10 +22,6 @@
 
 module CP2077.CarryCapacity
 
-public func CarryCapacityMultiplier() -> Float {
-  return 2.0;
-}
-
 @addField(PlayerPuppet)
 public let m_carryCapacityMod: ref<gameStatModifierData>;
 
@@ -37,7 +33,7 @@ public final func ApplyCarryCapacityMultiplier() {
   if IsDefined(this.m_carryCapacityMod) {
     statsSystem.RemoveModifier(ownerID, this.m_carryCapacityMod);
   }
-  this.m_carryCapacityMod = RPGManager.CreateStatModifier(gamedataStatType.CarryCapacity, gameStatModifierType.Multiplier, CarryCapacityMultiplier());
+  this.m_carryCapacityMod = RPGManager.CreateStatModifier(gamedataStatType.CarryCapacity, gameStatModifierType.Multiplier, SettingMultiplier());
   statsSystem.AddModifier(ownerID, this.m_carryCapacityMod);
   GameInstance
     .GetBlackboardSystem(game)

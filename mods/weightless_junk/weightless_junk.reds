@@ -20,10 +20,6 @@
 
 module CP2077.WeightlessJunk
 
-public func JunkWeight() -> Float {
-  return 0.0;
-}
-
 public func IsJunkItem(itemData: wref<gameItemData>) -> Bool {
   if !IsDefined(itemData) {
     return false;
@@ -34,7 +30,7 @@ public func IsJunkItem(itemData: wref<gameItemData>) -> Bool {
 @wrapMethod(RPGManager)
 public final static func GetItemWeight(itemData: gameItemData) -> Float {
   if IsJunkItem(itemData) {
-    return JunkWeight();
+    return SettingJunkWeight();
   }
   return wrappedMethod(itemData);
 }
@@ -42,7 +38,7 @@ public final static func GetItemWeight(itemData: gameItemData) -> Float {
 @wrapMethod(UIInventoryItem)
 public final func GetWeight() -> Float {
   if IsJunkItem(this.m_itemData) {
-    return JunkWeight();
+    return SettingJunkWeight();
   }
   return wrappedMethod();
 }
@@ -51,7 +47,7 @@ public final func GetWeight() -> Float {
 public final static func FromInventoryTooltipData(tooltipData: InventoryTooltipData) -> MinimalItemTooltipData {
   let result = wrappedMethod(tooltipData);
   if IsDefined(result) && IsJunkItem(result.itemData) {
-    result.weight = JunkWeight();
+    result.weight = SettingJunkWeight();
   }
   return result;
 }

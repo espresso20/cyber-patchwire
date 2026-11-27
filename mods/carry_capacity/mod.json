@@ -1,4 +1,14 @@
 {
   "description": "Carrying capacity x2",
-  "enabled": true
+  "enabled": true,
+  "settings": {
+    "multiplier": {
+      "type": "float",
+      "default": 2.0,
+      "min": 1.0,
+      "max": 10.0,
+      "label": "Carry capacity multiplier",
+      "help": "Scales the player's carrying capacity."
+    }
+  }
 }

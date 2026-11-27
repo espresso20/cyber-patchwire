@@ -14,10 +14,6 @@
 
 module CP2077.GigMoney
 
-public func GigMoneyMultiplier() -> Float {
-  return 2.0;
-}
-
 public func IsGigReward(rewardID: TweakDBID) -> Bool {
   let record = TweakDBInterface.GetRewardBaseRecord(rewardID);
   if !IsDefined(record) {
@@ -33,7 +29,7 @@ public final static func GiveReward(gi: GameInstance, rewardID: TweakDBID, amoun
     if mult <= 0.0 {
       mult = 1.0;
     }
-    mult *= GigMoneyMultiplier();
+    mult *= SettingMultiplier();
   }
   wrappedMethod(gi, rewardID, amount, target, mult);
 }
