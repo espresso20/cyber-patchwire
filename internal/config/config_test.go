@@ -23,7 +23,7 @@ func TestDefaultsFollowTheSpecPaths(t *testing.T) {
 		"StockBackup":           {p.StockBackup, "/repo/backups/final.redscripts.stock"},
 		"StockSHAFile":          {p.StockSHAFile, "/repo/backups/final.redscripts.stock.sha256"},
 		"StateFile":             {p.StateFile, "/repo/state/state.json"},
-		"ToolLog":               {p.ToolLog, "/repo/logs/cp2077.log"},
+		"ToolLog":               {p.ToolLog, "/repo/logs/patchwire.log"},
 		"SettingsFile":          {p.SettingsFile, "/repo/config/settings.json"},
 		"ModsDir":               {p.ModsDir, "/repo/mods"},
 		"UserData":              {p.UserData, "/ud"},

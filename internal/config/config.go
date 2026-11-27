@@ -118,7 +118,7 @@ func Build(repo, gameDir, scc, userData, crashReports string) Paths {
 		StateDir:              state,
 		ReportsDir:            filepath.Join(repo, "reports"),
 		LogsDir:               logs,
-		ToolLog:               filepath.Join(logs, "cp2077.log"),
+		ToolLog:               filepath.Join(logs, "patchwire.log"),
 		SteamLaunchURL:        SteamLaunchURL,
 	}
 }
