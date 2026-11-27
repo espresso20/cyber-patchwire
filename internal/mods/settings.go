@@ -382,7 +382,7 @@ func (s Setting) FuncName() string {
 // written in key order, separated by blank lines.
 func SettingsSource(modName string, settings []Setting, values map[string]Value) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "module CP2077.%s\n", PascalName(modName))
+	fmt.Fprintf(&b, "module PatchWire.%s\n", PascalName(modName))
 	for _, s := range settings {
 		v, ok := values[s.Key]
 		if !ok {

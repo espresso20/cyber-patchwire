@@ -20,7 +20,7 @@
 // The weight bar may show the old maximum until the first inventory event if the UI
 // blackboard is not refreshed; we also set it here as vanilla does on perk purchase.
 
-module CP2077.CarryCapacity
+module PatchWire.CarryCapacity
 
 @addField(PlayerPuppet)
 public let m_carryCapacityMod: ref<gameStatModifierData>;

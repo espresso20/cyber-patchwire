@@ -215,7 +215,7 @@ func TestGeneratedTextForEachType(t *testing.T) {
 		{Key: "on", Kind: KindBool, Default: true},
 	}
 	got := SettingsSource("weightless_junk", settings, map[string]Value{"junk_weight": 0.25})
-	want := "module CP2077.WeightlessJunk\n" +
+	want := "module PatchWire.WeightlessJunk\n" +
 		"\npublic func SettingJunkWeight() -> Float {\n  return 0.25;\n}\n" +
 		"\npublic func SettingCount() -> Int32 {\n  return 2;\n}\n" +
 		"\npublic func SettingOn() -> Bool {\n  return true;\n}\n"
@@ -261,7 +261,7 @@ func TestModWithoutSettingsHashesOnlyItsRedsFiles(t *testing.T) {
 	h := m.SHA256
 	writeMod(t, modsDir, "hello", map[string]string{"hello.reds": "print"})
 	cat, _ = Discover(modsDir, settings)
-	if cat.Mods[0].SHA256 != h || m.SettingsReds() != "module CP2077.Hello\n" {
+	if cat.Mods[0].SHA256 != h || m.SettingsReds() != "module PatchWire.Hello\n" {
 		t.Fatalf("unexpected hash change")
 	}
 }
@@ -363,7 +363,7 @@ func TestNewModTemplate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(src), "module CP2077.M2fastCars\n") || !strings.HasPrefix(string(src), "// Fast cars\n// Mod: 2fast-cars\n") {
+	if !strings.Contains(string(src), "module PatchWire.M2fastCars\n") || !strings.HasPrefix(string(src), "// Fast cars\n// Mod: 2fast-cars\n") {
 		t.Errorf("template:\n%s", src)
 	}
 	if _, err := New(modsDir, "2fast-cars", ""); err == nil {
@@ -383,3 +383,10 @@ func TestPascalName(t *testing.T) {
 }
 
 func ptr(v float64) *float64 { return &v }
+
+func TestSettingsSourceModuleIsPatchWire(t *testing.T) {
+	got := SettingsSource("gig_xp", nil, nil)
+	if !strings.HasPrefix(got, "module PatchWire.GigXp\n") {
+		t.Fatalf("zz_settings.reds starts %q, want the PatchWire module", got)
+	}
+}

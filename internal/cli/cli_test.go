@@ -73,7 +73,7 @@ func newHarness(t *testing.T, input string) *harness {
 <plist version="1.0"><dict><key>CFBundleShortVersionString</key><string>2.5.0</string></dict></plist>
 `)
 	write(t, p.ScriptCache, "stock")
-	write(t, filepath.Join(p.ModsDir, "gig_money", "gig_money.reds"), "module CP2077.GigMoney\n")
+	write(t, filepath.Join(p.ModsDir, "gig_money", "gig_money.reds"), "module PatchWire.GigMoney\n")
 	write(t, filepath.Join(p.ModsDir, "gig_money", "mod.json"), `{
   "title": "Gig Money",
   "summary": "Pays {value} times the usual",
@@ -83,7 +83,7 @@ func newHarness(t *testing.T, input string) *harness {
     "multiplier": {"type": "float", "default": 2.0, "min": 1.0, "max": 10.0, "label": "Money multiplier", "unit": "x"}
   }
 }`)
-	write(t, filepath.Join(p.ModsDir, "hello", "hello.reds"), "module CP2077.Hello\n")
+	write(t, filepath.Join(p.ModsDir, "hello", "hello.reds"), "module PatchWire.Hello\n")
 	write(t, filepath.Join(p.ModsDir, "hello", "mod.json"), `{"description": "Smoke test", "enabled": false}`)
 
 	out := &bytes.Buffer{}

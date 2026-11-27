@@ -20,7 +20,7 @@
 // Not verified: that wrapMethod resolves the GetItemCraftingCost overload by its
 // signature (the one with the script_ref array parameter).
 
-module CP2077.CheapCrafting
+module PatchWire.CheapCrafting
 
 public func CheapCraftingScale(quantity: Int32) -> Int32 {
   if quantity <= 0 {

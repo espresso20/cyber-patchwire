@@ -12,7 +12,7 @@
 // looted cash, vendor sales, NCPD hustles ("ma_"), side quests or main quests.
 // Not verified in game: that every gig reward record is named "sts_*".
 
-module CP2077.GigMoney
+module PatchWire.GigMoney
 
 public func IsGigReward(rewardID: TweakDBID) -> Bool {
   let record = TweakDBInterface.GetRewardBaseRecord(rewardID);

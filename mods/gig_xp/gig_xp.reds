@@ -15,7 +15,7 @@
 // per-gig XP budget (CalculateStreetStoryReward), so it bypasses that budget.
 // Not verified in game: that every gig reward record is named "sts_*".
 
-module CP2077.GigXp
+module PatchWire.GigXp
 
 public func IsGigReward(rewardID: TweakDBID) -> Bool {
   let record = TweakDBInterface.GetRewardBaseRecord(rewardID);
@@ -26,28 +26,28 @@ public func IsGigReward(rewardID: TweakDBID) -> Bool {
 }
 
 @addField(PlayerPuppet)
-public let m_cp2077GigXpStamp: Float;
+public let m_patchwireGigXpStamp: Float;
 
 @addField(PlayerPuppet)
-public let m_cp2077GigLevelPending: Bool;
+public let m_patchwireGigLevelPending: Bool;
 
 @addField(PlayerPuppet)
-public let m_cp2077GigStreetCredPending: Bool;
+public let m_patchwireGigStreetCredPending: Bool;
 
 @addMethod(PlayerPuppet)
-public func CP2077ConsumeGigXp(type: gamedataProficiencyType) -> Bool {
-  let age = GameInstance.GetTimeSystem(this.GetGame()).GetGameTimeStamp() - this.m_cp2077GigXpStamp;
+public func PatchWireConsumeGigXp(type: gamedataProficiencyType) -> Bool {
+  let age = GameInstance.GetTimeSystem(this.GetGame()).GetGameTimeStamp() - this.m_patchwireGigXpStamp;
   if age < 0.0 || age > 1.0 {
-    this.m_cp2077GigLevelPending = false;
-    this.m_cp2077GigStreetCredPending = false;
+    this.m_patchwireGigLevelPending = false;
+    this.m_patchwireGigStreetCredPending = false;
     return false;
   }
-  if Equals(type, gamedataProficiencyType.Level) && this.m_cp2077GigLevelPending {
-    this.m_cp2077GigLevelPending = false;
+  if Equals(type, gamedataProficiencyType.Level) && this.m_patchwireGigLevelPending {
+    this.m_patchwireGigLevelPending = false;
     return true;
   }
-  if Equals(type, gamedataProficiencyType.StreetCred) && this.m_cp2077GigStreetCredPending {
-    this.m_cp2077GigStreetCredPending = false;
+  if Equals(type, gamedataProficiencyType.StreetCred) && this.m_patchwireGigStreetCredPending {
+    this.m_patchwireGigStreetCredPending = false;
     return true;
   }
   return false;
@@ -64,11 +64,11 @@ public final static func GiveReward(gi: GameInstance, rewardID: TweakDBID, amoun
       while i < ArraySize(expArr) {
         let expType = expArr[i].Type().Type();
         if Equals(expType, gamedataProficiencyType.Level) {
-          player.m_cp2077GigLevelPending = true;
-          player.m_cp2077GigXpStamp = GameInstance.GetTimeSystem(gi).GetGameTimeStamp();
+          player.m_patchwireGigLevelPending = true;
+          player.m_patchwireGigXpStamp = GameInstance.GetTimeSystem(gi).GetGameTimeStamp();
         } else if Equals(expType, gamedataProficiencyType.StreetCred) {
-          player.m_cp2077GigStreetCredPending = true;
-          player.m_cp2077GigXpStamp = GameInstance.GetTimeSystem(gi).GetGameTimeStamp();
+          player.m_patchwireGigStreetCredPending = true;
+          player.m_patchwireGigXpStamp = GameInstance.GetTimeSystem(gi).GetGameTimeStamp();
         }
         i += 1;
       }
@@ -79,7 +79,7 @@ public final static func GiveReward(gi: GameInstance, rewardID: TweakDBID, amoun
 
 @wrapMethod(PlayerPuppet)
 protected cb func OnExperienceGained(evt: ExperiencePointsEvent) -> Bool {
-  if !evt.isDebug && evt.amount > 0 && this.CP2077ConsumeGigXp(evt.type) {
+  if !evt.isDebug && evt.amount > 0 && this.PatchWireConsumeGigXp(evt.type) {
     evt.amount *= SettingMultiplier();
   }
   return wrappedMethod(evt);

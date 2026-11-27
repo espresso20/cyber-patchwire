@@ -18,7 +18,7 @@
 // counting after the next load.
 // Also catches any non-junk item that carries the "Junk" tag.
 
-module CP2077.WeightlessJunk
+module PatchWire.WeightlessJunk
 
 public func IsJunkItem(itemData: wref<gameItemData>) -> Bool {
   if !IsDefined(itemData) {

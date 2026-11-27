@@ -642,7 +642,7 @@ func upperFirst(s string) string {
 const template = `// %s
 // Mod: %s
 
-module CP2077.%s
+module PatchWire.%s
 
 // Example, uncomment and edit:
 // @wrapMethod(PlayerPuppet)
