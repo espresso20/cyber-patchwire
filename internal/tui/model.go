@@ -20,6 +20,7 @@ import (
 	"github.com/espresso20/cp2077/internal/doctor"
 	"github.com/espresso20/cp2077/internal/game"
 	"github.com/espresso20/cp2077/internal/mods"
+	"github.com/espresso20/cp2077/internal/setup"
 	"github.com/espresso20/cp2077/internal/ui"
 )
 
@@ -38,6 +39,7 @@ const (
 	screenLogs
 	screenRun
 	screenReset
+	screenSetup
 )
 
 type opKind int
@@ -71,6 +73,7 @@ type menuItem struct {
 }
 
 var mainMenu = []menuItem{
+	{"0", "Setup"},
 	{"1", "Status"},
 	{"2", "Mods"},
 	{"3", "Build"},
@@ -128,6 +131,9 @@ type Model struct {
 	checkCode int
 	logs      viewport.Model
 	lines     []string
+
+	// steps is the setup checklist, re-run by reloadSetup.
+	steps []setup.Step
 
 	run   *runState
 	spin  spinner.Model
@@ -248,6 +254,7 @@ func (m *Model) reload() {
 	} else {
 		m.problem = "Mods: " + err.Error()
 	}
+	m.reloadSetup()
 }
 
 func (m *Model) goTo(s screen) {
@@ -297,6 +304,8 @@ func (m *Model) key(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m.keyRun(k)
 	case screenReset:
 		return m.keyReset(k)
+	case screenSetup:
+		return m.keySetup(k)
 	}
 	return m, nil
 }
@@ -309,7 +318,7 @@ func (m *Model) keyMenu(k string) (tea.Model, tea.Cmd) {
 		m.cursor = (m.cursor + 1) % len(mainMenu)
 	case "enter":
 		return m.activate(mainMenu[m.cursor].key)
-	case "1", "2", "3", "4", "5", "6", "q":
+	case "0", "1", "2", "3", "4", "5", "6", "q":
 		return m.activate(k)
 	}
 	return m, nil
@@ -317,6 +326,8 @@ func (m *Model) keyMenu(k string) (tea.Model, tea.Cmd) {
 
 func (m *Model) activate(k string) (tea.Model, tea.Cmd) {
 	switch k {
+	case "0":
+		m.openSetup()
 	case "1":
 		m.openStatus()
 	case "2":

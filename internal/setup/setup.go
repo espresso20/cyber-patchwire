@@ -18,6 +18,9 @@ import (
 // LaunchOption is the Steam launch option this package explains and copies.
 const LaunchOption = "-skipStartScreen"
 
+// LaunchKey is the Key of the launch option step.
+const LaunchKey = "steam_launch_option"
+
 // State is the state of one setup step.
 type State int
 
@@ -185,7 +188,7 @@ const launchWhat = "What it does: skips the 'press any key' breach screen, so th
 	"The intro videos before it still play."
 
 func launchOptionStep(steamUserdata string) Step {
-	s := Step{Key: "steam_launch_option", Title: "Skip the 'press any key' screen", What: launchWhat}
+	s := Step{Key: LaunchKey, Title: "Skip the 'press any key' screen", What: launchWhat}
 	status, detail := doctor.LaunchOptionsCheck(steamUserdata)
 	switch status {
 	case "PASS":

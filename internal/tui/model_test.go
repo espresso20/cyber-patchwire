@@ -17,6 +17,7 @@ import (
 	"github.com/espresso20/cp2077/internal/doctor"
 	"github.com/espresso20/cp2077/internal/game"
 	"github.com/espresso20/cp2077/internal/mods"
+	"github.com/espresso20/cp2077/internal/setup"
 	"github.com/espresso20/cp2077/internal/ui"
 )
 
@@ -40,6 +41,9 @@ type fakeBackend struct {
 	resetNeed bool
 	pending   bool
 	launched  int
+	steps     []setup.Step
+	copied    []string
+	copyErr   error
 }
 
 func (f *fakeBackend) Status() (game.Snapshot, error) {
@@ -148,6 +152,13 @@ func (f *fakeBackend) Pending() bool { return f.pending }
 
 func (f *fakeBackend) SteamURL() string { return "steam://rungameid/1091500" }
 
+func (f *fakeBackend) Setup() []setup.Step { return f.steps }
+
+func (f *fakeBackend) CopyText(text string) error {
+	f.copied = append(f.copied, text)
+	return f.copyErr
+}
+
 func sample() *fakeBackend {
 	return &fakeBackend{
 		mods: []mods.Mod{
@@ -253,7 +264,7 @@ func TestMenuArrowsAndEnterChooseEntry(t *testing.T) {
 	if m.cursor != 0 {
 		t.Fatalf("cursor = %d after moving back to the top", m.cursor)
 	}
-	press(t, m, "down", "enter")
+	press(t, m, "down", "down", "enter")
 	if m.screen != screenMods {
 		t.Fatalf("enter on row 2 opened %v", m.screen)
 	}
@@ -462,7 +473,7 @@ func TestMenuViewShowsEntriesAndHelp(t *testing.T) {
 	m := newModel(t, sample())
 	_, _ = m.Update(tea.WindowSizeMsg{Width: 80, Height: 40})
 	view := m.render()
-	for _, want := range []string{"PATCHWIRE - MOD SYSTEM FOR CYBERPUNK 2077", "1   Status", "4   Launch (jack in)", "6   Reset to stock", "q   Quit", "quit"} {
+	for _, want := range []string{"PATCHWIRE - MOD SYSTEM FOR CYBERPUNK 2077", "0   Setup", "1   Status", "4   Launch (jack in)", "6   Reset to stock", "q   Quit", "quit"} {
 		if !strings.Contains(view, want) {
 			t.Errorf("menu view missing %q:\n%s", want, view)
 		}

@@ -32,7 +32,7 @@ func (m *Model) render() string {
 		bar.Build, bar.BuildLevel = "PENDING", ui.LWarn
 	}
 	parts = append(parts, m.th.StatusBar(bar), "")
-	if m.screen != screenMenu && m.screen != screenMods && m.screen != screenSettings {
+	if m.screen != screenMenu && m.screen != screenMods && m.screen != screenSettings && m.screen != screenSetup {
 		parts = append(parts, m.th.Bold(ui.Primary, "// "+m.title()), "")
 	}
 	parts = append(parts, m.body())
@@ -89,7 +89,13 @@ func (m *Model) title() string {
 func (m *Model) body() string {
 	switch m.screen {
 	case screenMenu:
-		return m.menuBody(mainMenu)
+		out := m.menuBody(mainMenu)
+		if hint := m.setupHint(); hint != "" {
+			out += "\n\n" + hint
+		}
+		return out
+	case screenSetup:
+		return m.setupBody()
 	case screenStatus:
 		if len(m.snap.Fields) == 0 {
 			return "No status yet. Press r to reload."
@@ -430,6 +436,8 @@ func (m *Model) bindings() []key.Binding {
 		return []key.Binding{back}
 	case screenReset:
 		return []key.Binding{h("y", "reset"), h("n", "cancel")}
+	case screenSetup:
+		return m.setupKeys()
 	}
 	return []key.Binding{back}
 }

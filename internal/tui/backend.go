@@ -1,7 +1,9 @@
 package tui
 
 import (
+	"os/exec"
 	"path/filepath"
+	"strings"
 
 	"github.com/espresso20/cp2077/internal/actionlog"
 	"github.com/espresso20/cp2077/internal/build"
@@ -9,6 +11,7 @@ import (
 	"github.com/espresso20/cp2077/internal/doctor"
 	"github.com/espresso20/cp2077/internal/game"
 	"github.com/espresso20/cp2077/internal/mods"
+	"github.com/espresso20/cp2077/internal/setup"
 	"github.com/espresso20/cp2077/internal/state"
 )
 
@@ -40,6 +43,10 @@ type Backend interface {
 	SteamURL() string
 	// Pending reports whether the next build would rebuild.
 	Pending() bool
+	// Setup runs the setup checklist. It writes nothing.
+	Setup() []setup.Step
+	// CopyText puts text on the clipboard.
+	CopyText(text string) error
 }
 
 // Real is the Backend that works on the real repo and game.
@@ -179,4 +186,20 @@ func (r Real) Pending() bool {
 		return true
 	}
 	return would
+}
+
+// Setup implements Backend. It runs the setup checks with the real runner.
+func (r Real) Setup() []setup.Step {
+	runner := r.Runner
+	if runner == nil {
+		runner = doctor.ExecRunner{}
+	}
+	return setup.Steps(r.P, runner, r.userdata())
+}
+
+// CopyText implements Backend by piping text to pbcopy.
+func (r Real) CopyText(text string) error {
+	cmd := exec.Command("pbcopy") //nolint:gosec // fixed command, text goes on stdin
+	cmd.Stdin = strings.NewReader(text)
+	return cmd.Run()
 }
