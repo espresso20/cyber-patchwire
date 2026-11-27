@@ -10,3 +10,4 @@
 /reports/
 /logs/
 config.local.json
+__pycache__/
