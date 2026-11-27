@@ -128,7 +128,7 @@ func gameStep(p config.Paths) Step {
 	}
 	s.State = Blocked
 	s.Detail = "not found: " + p.GameDir
-	s.Todo = []string{"Set game_dir in config.local.json or CP2077_GAME_DIR."}
+	s.Todo = []string{"Set game_dir in config.local.json or PATCHWIRE_GAME_DIR."}
 	s.Action = "find_game"
 	return s
 }

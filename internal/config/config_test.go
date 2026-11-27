@@ -50,9 +50,9 @@ func TestLoadUsesLocalConfigThenEnvironment(t *testing.T) {
 	}
 	env := func(k string) (string, bool) {
 		switch k {
-		case "CP2077_GAME_DIR":
+		case "PATCHWIRE_GAME_DIR":
 			return "/from/env", true
-		case "CP2077_SCC":
+		case "PATCHWIRE_SCC":
 			return "/env/scc", true
 		}
 		return "", false
@@ -109,7 +109,7 @@ func TestFindRepoWalksUpToGoMod(t *testing.T) {
 
 func TestFindRepoFailsOutsideTheRepo(t *testing.T) {
 	_, err := FindRepo(t.TempDir())
-	if err == nil || !strings.Contains(err.Error(), "CP2077_REPO") {
+	if err == nil || !strings.Contains(err.Error(), "PATCHWIRE_REPO") {
 		t.Fatalf("expected a clear error, got %v", err)
 	}
 }
@@ -138,14 +138,14 @@ func TestResolveRepoEnvWins(t *testing.T) {
 	exeRepo := makeRepo(t, filepath.Join(root, "exe"), true)
 	cwdRepo := makeRepo(t, filepath.Join(root, "cwd"), true)
 	env := func(k string) (string, bool) {
-		if k == "CP2077_REPO" {
+		if k == "PATCHWIRE_REPO" {
 			return "/elsewhere", true
 		}
 		return "", false
 	}
 	got, err := ResolveRepo(env, filepath.Join(exeRepo, "bin", "patchwire"), cwdRepo)
 	if err != nil || got != "/elsewhere" {
-		t.Fatalf("got %q, %v; want the CP2077_REPO value", got, err)
+		t.Fatalf("got %q, %v; want the PATCHWIRE_REPO value", got, err)
 	}
 }
 
@@ -222,5 +222,69 @@ func mustWriteFile(t *testing.T, p string) {
 	}
 	if err := os.WriteFile(p, []byte("bin"), 0o755); err != nil { //nolint:gosec // test binary stand-in
 		t.Fatal(err)
+	}
+}
+
+func TestLegacyEnvNamesFallBack(t *testing.T) {
+	repo := t.TempDir()
+	legacyOnly := func(k string) (string, bool) {
+		switch k {
+		case "CP2077_GAME_DIR":
+			return "/legacy/game", true
+		case "CP2077_SCC":
+			return "/legacy/scc", true
+		}
+		return "", false
+	}
+	p, err := Load(repo, legacyOnly)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.GameDir != "/legacy/game" || p.SCC != "/legacy/scc" {
+		t.Fatalf("legacy names not used when the new ones are unset: %+v", p)
+	}
+	both := func(k string) (string, bool) {
+		if v, ok := legacyOnly(k); ok {
+			return v, ok
+		}
+		switch k {
+		case "PATCHWIRE_GAME_DIR":
+			return "/new/game", true
+		case "PATCHWIRE_SCC":
+			return "/new/scc", true
+		}
+		return "", false
+	}
+	p, err = Load(repo, both)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.GameDir != "/new/game" || p.SCC != "/new/scc" {
+		t.Fatalf("PATCHWIRE_* should win over CP2077_*: %+v", p)
+	}
+}
+
+func TestLegacyRepoEnvFallsBack(t *testing.T) {
+	root := t.TempDir()
+	cwdRepo := makeRepo(t, filepath.Join(root, "cwd"), true)
+	legacy := func(k string) (string, bool) {
+		if k == "CP2077_REPO" {
+			return "/legacy-repo", true
+		}
+		return "", false
+	}
+	got, err := ResolveRepo(legacy, "", cwdRepo)
+	if err != nil || got != "/legacy-repo" {
+		t.Fatalf("got %q, %v; want the CP2077_REPO value", got, err)
+	}
+	both := func(k string) (string, bool) {
+		if k == "PATCHWIRE_REPO" {
+			return "/new-repo", true
+		}
+		return legacy(k)
+	}
+	got, err = ResolveRepo(both, "", cwdRepo)
+	if err != nil || got != "/new-repo" {
+		t.Fatalf("got %q, %v; want the PATCHWIRE_REPO value", got, err)
 	}
 }

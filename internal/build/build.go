@@ -61,13 +61,13 @@ func Preflight(p config.Paths) error {
 	var problems []string
 	if !isDir(p.GameDir) {
 		problems = append(problems, fmt.Sprintf(
-			"game folder not found: %s. Install the game through Steam, or set game_dir in config.local.json or CP2077_GAME_DIR.", p.GameDir))
+			"game folder not found: %s. Install the game through Steam, or set game_dir in config.local.json or PATCHWIRE_GAME_DIR.", p.GameDir))
 	}
 	info, err := os.Stat(p.SCC)
 	switch {
 	case err != nil || !info.Mode().IsRegular():
 		problems = append(problems, fmt.Sprintf(
-			"scc not found: %s. Install redscript for macOS, or set scc in config.local.json or CP2077_SCC.", p.SCC))
+			"scc not found: %s. Install redscript for macOS, or set scc in config.local.json or PATCHWIRE_SCC.", p.SCC))
 	case info.Mode().Perm()&0o111 == 0:
 		problems = append(problems, fmt.Sprintf("scc is not executable: %s. Run: chmod +x \"%s\"", p.SCC, p.SCC))
 	}

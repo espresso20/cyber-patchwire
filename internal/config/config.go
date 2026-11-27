@@ -1,7 +1,8 @@
 // Package config resolves the repo, game and tool paths.
 //
-// Precedence, highest first: environment variables (CP2077_GAME_DIR,
-// CP2077_SCC), then config.local.json at the repo root, then the defaults.
+// Precedence, highest first: environment variables (PATCHWIRE_GAME_DIR,
+// PATCHWIRE_SCC, or the legacy CP2077_GAME_DIR and CP2077_SCC when the new
+// name is unset), then config.local.json at the repo root, then the defaults.
 package config
 
 import (
@@ -54,6 +55,17 @@ type Paths struct {
 
 // Env is the subset of the process environment that config reads.
 type Env func(key string) (string, bool)
+
+// envNamed returns the first of names that is set. The PATCHWIRE_* name comes
+// first, so it wins when both it and the legacy CP2077_* name are set.
+func envNamed(env Env, names ...string) (string, bool) {
+	for _, k := range names {
+		if v, ok := env(k); ok {
+			return v, true
+		}
+	}
+	return "", false
+}
 
 // OSEnv reads the real process environment.
 func OSEnv(key string) (string, bool) {
@@ -134,10 +146,10 @@ func Load(repo string, env Env) (Paths, error) {
 		return Paths{}, fmt.Errorf("read config.local.json: %w", err)
 	}
 
-	if v, ok := env("CP2077_GAME_DIR"); ok {
+	if v, ok := envNamed(env, "PATCHWIRE_GAME_DIR", "CP2077_GAME_DIR"); ok {
 		gameDir = v
 	}
-	if v, ok := env("CP2077_SCC"); ok {
+	if v, ok := envNamed(env, "PATCHWIRE_SCC", "CP2077_SCC"); ok {
 		scc = v
 	}
 	gameDir = ExpandHome(gameDir)
@@ -170,16 +182,17 @@ func FindRepo(start string) (string, error) {
 		}
 		parent := filepath.Dir(dir)
 		if parent == dir {
-			return "", errors.New("repo not found: run cp2077 from inside the cp2077 repo, or set CP2077_REPO")
+			return "", errors.New("repo not found: run patchwire from inside the repo, or set PATCHWIRE_REPO")
 		}
 		dir = parent
 	}
 }
 
-// ResolveRepo picks the repo, in this order: CP2077_REPO when set, the repo
+// ResolveRepo picks the repo, in this order: PATCHWIRE_REPO (or the legacy
+// CP2077_REPO when the new name is unset) when set, the repo
 // that holds the executable (symlinks resolved), then the working directory.
 func ResolveRepo(env Env, executable, cwd string) (string, error) {
-	if v, ok := env("CP2077_REPO"); ok && v != "" {
+	if v, ok := envNamed(env, "PATCHWIRE_REPO", "CP2077_REPO"); ok && v != "" {
 		return v, nil
 	}
 	if executable != "" {
@@ -194,7 +207,7 @@ func ResolveRepo(env Env, executable, cwd string) (string, error) {
 			return repo, nil
 		}
 	}
-	return "", errors.New("repo not found: run cp2077 from inside the cp2077 repo, or set CP2077_REPO")
+	return "", errors.New("repo not found: run patchwire from inside the repo, or set PATCHWIRE_REPO")
 }
 
 // walkUpForRepo walks up from start to the first folder that holds the repo's

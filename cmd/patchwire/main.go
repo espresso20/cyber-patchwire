@@ -91,7 +91,7 @@ func isTerminal(f *os.File) bool {
 	return term.IsTerminal(int(f.Fd()))
 }
 
-// findRepo picks the repo: CP2077_REPO, then the executable's repo, then the
+// findRepo picks the repo: PATCHWIRE_REPO, then the executable's repo, then the
 // working directory's repo. See config.ResolveRepo.
 func findRepo() (string, error) {
 	exe, _ := os.Executable()
