@@ -230,6 +230,9 @@ func buildStep(p config.Paths) Step {
 	case last == nil:
 		s.State = Needed
 		s.Detail = "never built"
+	case last.Result != "ok":
+		s.State = Needed
+		s.Detail = "last build failed: see Doctor > Logs"
 	case would:
 		s.State = Needed
 		s.Detail = "Changes waiting: launch or build to apply them"

@@ -410,7 +410,7 @@ func (m *Model) bindings() []key.Binding {
 	move := key.NewBinding(key.WithKeys("up", "down"), key.WithHelp("↑/↓", "move"))
 	switch m.screen {
 	case screenMenu:
-		return []key.Binding{move, h("enter", "select"), h("1-6", "pick"), h("q", "quit")}
+		return []key.Binding{move, h("enter", "select"), h("0-6", "pick"), h("q", "quit")}
 	case screenStatus:
 		return []key.Binding{h("r", "reload"), back}
 	case screenMods:
