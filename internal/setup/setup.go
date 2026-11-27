@@ -1,0 +1,250 @@
+// Package setup lists what a new player still has to do before the game runs
+// with the mods. It reads only: no file is written, no command is run except
+// through the doctor Runner, and no Steam file is touched. The interactive
+// wizard will reuse these step functions.
+package setup
+
+import (
+	"os"
+	"syscall"
+
+	"github.com/espresso20/cp2077/internal/build"
+	"github.com/espresso20/cp2077/internal/config"
+	"github.com/espresso20/cp2077/internal/doctor"
+	"github.com/espresso20/cp2077/internal/state"
+	"github.com/espresso20/cp2077/internal/ui"
+)
+
+// LaunchOption is the Steam launch option this package explains and copies.
+const LaunchOption = "-skipStartScreen"
+
+// State is the state of one setup step.
+type State int
+
+// States. Done needs nothing. Needed has a todo list. Blocked stops the
+// other steps from working. Unknown means the check could not be made.
+const (
+	Done State = iota
+	Needed
+	Blocked
+	Unknown
+)
+
+// Step is one setup check. Detail is one line on what was found. What is one
+// line that says why the step matters; the TUI shows it under the title when
+// the step is not Done. Todo is the instruction list, shown when the step is
+// not Done; the caller numbers it.
+type Step struct {
+	Key, Title string
+	State      State
+	Detail     string
+	What       string
+	Todo       []string
+}
+
+// Steps runs every setup check in order. steamUserdata is Steam's userdata
+// folder, as doctor.LaunchOptionsCheck takes it. The runner is part of the
+// signature for the wizard; no step runs a command yet.
+func Steps(p config.Paths, _ doctor.Runner, steamUserdata string) []Step {
+	return []Step{
+		gameStep(p),
+		versionStep(p),
+		redscriptStep(p),
+		stockStep(p),
+		launchOptionStep(steamUserdata),
+		buildStep(p),
+	}
+}
+
+// Open counts the steps that are not Done.
+func Open(steps []Step) int {
+	n := 0
+	for _, s := range steps {
+		if s.State != Done {
+			n++
+		}
+	}
+	return n
+}
+
+// Waiting counts the steps that are Needed or Blocked, the ones the menu
+// hint reports.
+func Waiting(steps []Step) int {
+	n := 0
+	for _, s := range steps {
+		if s.State == Needed || s.State == Blocked {
+			n++
+		}
+	}
+	return n
+}
+
+// FirstOpen returns the index of the first step that is not Done, or 0 when
+// every step is Done.
+func FirstOpen(steps []Step) int {
+	for i, s := range steps {
+		if s.State != Done {
+			return i
+		}
+	}
+	return 0
+}
+
+// Badge is the fixed-width state label: [ OK ] green, [TODO] amber, [FAIL]
+// red, [ ?? ] dim. Plain themes get the text only.
+func Badge(t ui.Theme, s State) string {
+	switch s {
+	case Done:
+		return t.Bold(ui.OK, "[ OK ]")
+	case Needed:
+		return t.Bold(ui.Warn, "[TODO]")
+	case Blocked:
+		return t.Bold(ui.Fail, "[FAIL]")
+	}
+	return t.Paint(ui.Dim, "[ ?? ]")
+}
+
+func gameStep(p config.Paths) Step {
+	s := Step{Key: "game", Title: "Game found"}
+	if isDir(p.GameDir) && isFile(p.InfoPlist) {
+		s.State = Done
+		s.Detail = p.GameDir
+		return s
+	}
+	s.State = Blocked
+	s.Detail = "not found: " + p.GameDir
+	s.Todo = []string{"Set game_dir in config.local.json or CP2077_GAME_DIR."}
+	return s
+}
+
+func versionStep(p config.Paths) Step {
+	s := Step{Key: "version", Title: "Game version"}
+	version := build.GameVersion(p)
+	if version == "" {
+		s.State = Unknown
+		s.Detail = "could not read CFBundleShortVersionString from Info.plist"
+		return s
+	}
+	s.State = Done
+	s.Detail = version
+	return s
+}
+
+func redscriptStep(p config.Paths) Step {
+	s := Step{Key: "redscript", Title: "redscript compiler"}
+	switch {
+	case !isFile(p.SCC):
+		s.State = Needed
+		s.Detail = "missing: " + p.SCC
+	case syscall.Access(p.SCC, 1) != nil:
+		s.State = Needed
+		s.Detail = "not executable: " + p.SCC
+	case !isFile(p.Dylib):
+		s.State = Needed
+		s.Detail = "missing: " + p.Dylib
+	default:
+		s.State = Done
+		s.Detail = "present"
+		return s
+	}
+	s.Todo = []string{"Download redscript 1.0.2 for macOS from github.com/jac3km4/redscript/releases, " +
+		"and unzip it into the game folder so engine/tools/scc exists."}
+	return s
+}
+
+func stockStep(p config.Paths) Step {
+	s := Step{Key: "stock", Title: "Stock script backup"}
+	switch {
+	case !isFile(p.StockBackup):
+		s.State = Needed
+		s.Detail = "missing: " + p.StockBackup
+	case !isFile(p.StockSHAFile):
+		s.State = Needed
+		s.Detail = "missing: " + p.StockSHAFile
+	default:
+		s.State = Done
+		s.Detail = "present"
+		return s
+	}
+	s.Todo = []string{"Run Build once. It backs up the game's original scripts first."}
+	return s
+}
+
+// launchTodo is the instruction list for the launch option. The text is
+// shown as written; the caller adds the numbers.
+var launchTodo = []string{
+	"Open Steam and go to your Library.",
+	"Right-click Cyberpunk 2077 and choose Properties.",
+	"On the General tab, find Launch Options.",
+	"Type -skipStartScreen into the box. If there is already text there, add a space and put it at the end.",
+	"Close the Properties window. Steam saves it automatically.",
+	"If this still shows as not set, quit Steam completely (Steam menu > Quit Steam) and come back. Steam writes the setting to disk when it quits.",
+}
+
+const launchWhat = "What it does: skips the 'press any key' breach screen, so the game goes straight to the main menu. " +
+	"The intro videos before it still play."
+
+func launchOptionStep(steamUserdata string) Step {
+	s := Step{Key: "steam_launch_option", Title: "Skip the 'press any key' screen", What: launchWhat}
+	status, detail := doctor.LaunchOptionsCheck(steamUserdata)
+	switch status {
+	case "PASS":
+		s.State = Done
+		s.Detail = LaunchOption + " is set"
+		return s
+	case "WARN":
+		s.State = Needed
+		s.Detail = LaunchOption + " is not set"
+	default:
+		s.State = Unknown
+		s.Detail = detail
+	}
+	s.Todo = append([]string(nil), launchTodo...)
+	return s
+}
+
+func buildStep(p config.Paths) Step {
+	s := Step{Key: "build", Title: "Mods built"}
+	st, err := state.Load(p.StateFile)
+	if err != nil {
+		s.State = Unknown
+		s.Detail = err.Error()
+		return s
+	}
+	last, err := st.LastBuild()
+	if err != nil {
+		s.State = Unknown
+		s.Detail = err.Error()
+		return s
+	}
+	would, err := build.WouldRebuild(p, st)
+	if err != nil {
+		s.State = Unknown
+		s.Detail = err.Error()
+		return s
+	}
+	switch {
+	case last == nil:
+		s.State = Needed
+		s.Detail = "never built"
+	case would:
+		s.State = Needed
+		s.Detail = "Changes waiting: launch or build to apply them"
+	default:
+		s.State = Done
+		s.Detail = "up to date"
+		return s
+	}
+	s.Todo = []string{"Run Build or Launch."}
+	return s
+}
+
+func isFile(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && info.Mode().IsRegular()
+}
+
+func isDir(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && info.IsDir()
+}
