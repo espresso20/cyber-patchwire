@@ -17,3 +17,4 @@ __pycache__/
 /bin/patchwire
 /dist/
 /config/settings.json
+/bin/
