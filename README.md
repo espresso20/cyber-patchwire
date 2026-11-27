@@ -45,3 +45,29 @@ needs Codeware/ArchiveXL/TweakXL/CET/RED4ext is out.
 ## Status
 
 Scaffold only. Nothing is designed yet.
+
+## Using the tool
+
+`bin/cp2077` with no arguments opens a numbered menu. Every menu item is also a
+subcommand:
+
+```
+bin/cp2077 --help
+bin/cp2077 status                  # read-only: game version, cache state, mods, last build
+bin/cp2077 mods list
+bin/cp2077 mods new <name> --description "..."
+bin/cp2077 mods enable|disable|show <name>
+bin/cp2077 build [--force]         # restore stock cache, deploy enabled mods, run scc
+bin/cp2077 launch                  # build (if changed), then open the game through Steam
+bin/cp2077 reset                   # restore stock, remove cp2077 files (asks first)
+bin/cp2077 doctor ...              # not implemented yet
+```
+
+- Mods live in `mods/<name>/` as `.reds` files plus an optional `mod.json`.
+  Enabled mods are copied into `r6/scripts/cp2077/` on build.
+- The stock cache is backed up to `backups/final.redscripts.stock` on first use.
+  Build restores it before each compile, and restores it again after a failed compile.
+- Paths can be overridden with `config.local.json` (keys `game_dir`, `scc`) or the
+  environment variables `CP2077_GAME_DIR` and `CP2077_SCC`. Environment wins.
+- Logs: `logs/cp2077.log` (one line per action) and `logs/build-<timestamp>.log`
+  (scc output). Build state is in `state/state.json`.
