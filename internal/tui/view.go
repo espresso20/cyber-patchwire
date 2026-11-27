@@ -24,7 +24,7 @@ func (m *Model) View() tea.View {
 func (m *Model) render() string {
 	var parts []string
 	if m.screen == screenMenu {
-		parts = append(parts, m.th.Banner(), "")
+		parts = append(parts, m.splash(), "")
 	}
 	parts = append(parts, m.th.StatusBar(m.snap.Bar), "")
 	if m.screen != screenMenu {
@@ -39,6 +39,15 @@ func (m *Model) render() string {
 	}
 	parts = append(parts, "", m.help.ShortHelpView(m.bindings()))
 	return strings.Join(parts, "\n")
+}
+
+// splash is the menu banner: the small logotype until the first window size
+// arrives, then the full splash for that size.
+func (m *Model) splash() string {
+	if m.width == 0 {
+		return m.th.Banner()
+	}
+	return m.th.SplashFrame(m.width, m.height, m.splashFrame)
 }
 
 func (m *Model) title() string {

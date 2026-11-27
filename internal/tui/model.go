@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"charm.land/bubbles/v2/help"
 	"charm.land/bubbles/v2/spinner"
@@ -95,10 +96,15 @@ type Model struct {
 	getenv func(string) string
 
 	width, height int
-	screen        screen
-	back          screen
-	cursor        int
-	mod           string
+
+	// splashFrame is the splash frame on the menu: 0 to 3 glitch the red row
+	// on start, ui.SplashFinalFrame is the settled splash.
+	splashFrame int
+
+	screen screen
+	back   screen
+	cursor int
+	mod    string
 
 	snap    game.Snapshot
 	cat     mods.Catalog
@@ -156,8 +162,21 @@ func newHelp(th ui.Theme) help.Model {
 	return h
 }
 
-// Init implements tea.Model.
-func (m *Model) Init() tea.Cmd { return nil }
+// Init implements tea.Model. Plain output has no glitch, so it schedules no ticks.
+func (m *Model) Init() tea.Cmd {
+	if m.th.Plain {
+		return nil
+	}
+	return splashTick()
+}
+
+// splashTickMsg advances the splash glitch by one frame.
+type splashTickMsg struct{}
+
+// splashTick waits one splash frame (90ms) before the next glitch frame.
+func splashTick() tea.Cmd {
+	return tea.Tick(90*time.Millisecond, func(time.Time) tea.Msg { return splashTickMsg{} })
+}
 
 // editorDoneMsg reports that the external editor exited.
 type editorDoneMsg struct{ err error }
@@ -189,6 +208,15 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		var cmd tea.Cmd
 		m.spin, cmd = m.spin.Update(msg)
 		return m, cmd
+	case splashTickMsg:
+		if m.splashFrame >= ui.SplashFinalFrame {
+			return m, nil
+		}
+		m.splashFrame++
+		if m.splashFrame < ui.SplashFinalFrame {
+			return m, splashTick()
+		}
+		return m, nil
 	case editorDoneMsg:
 		if msg.err != nil {
 			m.problem = "The editor exited with an error: " + msg.err.Error()

@@ -426,11 +426,50 @@ func TestWindowResizeClampsWidth(t *testing.T) {
 
 func TestMenuViewShowsEntriesAndHelp(t *testing.T) {
 	m := newModel(t, sample())
+	_, _ = m.Update(tea.WindowSizeMsg{Width: 80, Height: 40})
 	view := m.render()
-	for _, want := range []string{"CP2077 MOD SYSTEM", "1   Status", "4   Launch (jack in)", "6   Reset to stock", "q   Quit", "quit"} {
+	for _, want := range []string{"CYBERPUNK 2077 MOD SYSTEM", "1   Status", "4   Launch (jack in)", "6   Reset to stock", "q   Quit", "quit"} {
 		if !strings.Contains(view, want) {
 			t.Errorf("menu view missing %q:\n%s", want, view)
 		}
+	}
+}
+
+func TestMenuBannerIsSmallUntilFirstSize(t *testing.T) {
+	m := New(sample(), ui.Styled(80), nil)
+	if got, want := m.splash(), m.th.Banner(); got != want {
+		t.Fatalf("before WindowSizeMsg the menu shows %q, want the small banner", got)
+	}
+	_, _ = m.Update(tea.WindowSizeMsg{Width: 80, Height: 40})
+	if got := m.splash(); !strings.Contains(got, "▄████") {
+		t.Fatalf("after WindowSizeMsg the menu does not show the splash:\n%s", got)
+	}
+}
+
+func TestSplashGlitchTicksStopAtFinalFrame(t *testing.T) {
+	m := New(sample(), ui.Styled(80), nil)
+	if m.Init() == nil {
+		t.Fatal("styled Init schedules no splash tick")
+	}
+	for i := 1; i <= 4; i++ {
+		_, cmd := m.Update(splashTickMsg{})
+		if (cmd == nil) != (i == 4) {
+			t.Fatalf("tick %d: cmd nil = %v, want %v", i, cmd == nil, i == 4)
+		}
+	}
+	if m.splashFrame != ui.SplashFinalFrame {
+		t.Fatalf("splash frame = %d, want %d", m.splashFrame, ui.SplashFinalFrame)
+	}
+	_, cmd := m.Update(splashTickMsg{})
+	if cmd != nil || m.splashFrame != ui.SplashFinalFrame {
+		t.Fatal("a tick after the final frame scheduled more ticks")
+	}
+}
+
+func TestPlainModeHasNoSplashTicks(t *testing.T) {
+	m := newModel(t, sample())
+	if m.Init() != nil {
+		t.Fatal("plain Init schedules a splash tick")
 	}
 }
 
