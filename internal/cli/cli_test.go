@@ -260,11 +260,64 @@ func TestResetCancelledByDefault(t *testing.T) {
 	}
 }
 
-func TestDoctorIsNotImplemented(t *testing.T) {
+// cliRunner stands in for xattr, pgrep and log show.
+type cliRunner struct{ quarantined bool }
+
+func (r cliRunner) Run(argv []string, _ time.Duration) (int, string, string) {
+	switch argv[0] {
+	case "xattr":
+		if r.quarantined {
+			return 0, "", ""
+		}
+		return 1, "", "No such xattr"
+	case "pgrep":
+		return 0, "", ""
+	}
+	return 127, "", "not faked"
+}
+
+func TestDoctorWithoutActionPrintsUsageAndExits2(t *testing.T) {
 	h := newHarness(t, "")
 	code, out, _ := h.run("doctor")
-	if code != 0 || out != "Not implemented yet.\n" {
+	if code != 2 || out != "usage: cp2077 doctor {check,logs,crash,safe,bisect}\n" {
 		t.Fatalf("exit %d, output %q", code, out)
+	}
+}
+
+func TestDoctorCheckRunsAndExitsOneOnFail(t *testing.T) {
+	h := newHarness(t, "")
+	h.app.Runner = cliRunner{}
+	h.app.SteamUserdata = filepath.Join(t.TempDir(), "userdata")
+	code, out, _ := h.run("doctor", "check")
+	// The harness has no stock backup, so the check fails and exits 1.
+	if code != 1 || !strings.Contains(out, "FAIL  stock backup: missing: ") {
+		t.Fatalf("exit %d, output %q", code, out)
+	}
+	if !strings.Contains(out, "PASS  quarantine: not set on scc") {
+		t.Errorf("quarantine line missing from %q", out)
+	}
+}
+
+func TestDoctorBisectAbortWithoutSession(t *testing.T) {
+	h := newHarness(t, "")
+	code, out, _ := h.run("doctor", "bisect", "--abort")
+	if code != 0 || out != "No bisect session in progress.\n" {
+		t.Fatalf("exit %d, output %q", code, out)
+	}
+}
+
+func TestDoctorBisectNeedsTwoEnabledMods(t *testing.T) {
+	h := newHarness(t, "")
+	code, out, _ := h.run("doctor", "bisect")
+	if code != 1 || out != "Bisect needs at least 2 enabled mods. Enabled now: 1.\n" {
+		t.Fatalf("exit %d, output %q", code, out)
+	}
+}
+
+func TestDoctorAbortFlagOnlyOnBisect(t *testing.T) {
+	h := newHarness(t, "")
+	if code, _, _ := h.run("doctor", "check", "--abort"); code == 0 {
+		t.Error("check accepted --abort")
 	}
 }
 

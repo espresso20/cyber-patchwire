@@ -17,6 +17,7 @@ import (
 	"github.com/espresso20/cp2077/internal/actionlog"
 	"github.com/espresso20/cp2077/internal/build"
 	"github.com/espresso20/cp2077/internal/config"
+	"github.com/espresso20/cp2077/internal/doctor"
 	"github.com/espresso20/cp2077/internal/game"
 	"github.com/espresso20/cp2077/internal/mods"
 )
@@ -30,6 +31,11 @@ type App struct {
 	Err      io.Writer
 	Compiler build.Compiler
 	Opener   game.Opener
+	// Runner runs xattr, pgrep and log show for doctor. Nil means the real commands.
+	Runner doctor.Runner
+	// SteamUserdata is Steam's userdata folder for the launch-options check.
+	// Empty means the default under ~/Library.
+	SteamUserdata string
 	// Editor runs an editor command with the file path. Nil means the real
 	// $VISUAL, $EDITOR or open -t fallback.
 	Editor func(args []string) error
@@ -98,13 +104,65 @@ func (a *App) statusCmd() *cobra.Command {
 }
 
 func (a *App) doctorCmd() *cobra.Command {
-	return &cobra.Command{
+	c := &cobra.Command{
 		Use:   "doctor",
-		Short: "diagnostics (not yet ported to Go)",
+		Short: "diagnostics: check, logs, crash, safe mode, bisect",
 		Args:  cobra.NoArgs,
 		RunE: func(*cobra.Command, []string) error {
-			a.say("Not implemented yet.")
+			a.say("usage: cp2077 doctor {check,logs,crash,safe,bisect}")
+			return &exitError{code: 2}
+		},
+	}
+	for _, name := range []string{"check", "logs", "crash", "safe"} {
+		c.AddCommand(a.doctorSubCmd(name, "doctor "+name, false))
+	}
+	c.AddCommand(a.doctorSubCmd("bisect", "guided search for the mod that crashes the game", true))
+	return c
+}
+
+func (a *App) doctorSubCmd(name, short string, bisect bool) *cobra.Command {
+	var abort bool
+	c := &cobra.Command{
+		Use:   name,
+		Short: short,
+		Args:  cobra.NoArgs,
+		RunE: func(*cobra.Command, []string) error {
+			code, err := doctor.Run(a.Paths, name, abort, a.doctorEnv())
+			if err != nil {
+				return err
+			}
+			if code != 0 {
+				return &exitError{code: code}
+			}
 			return nil
+		},
+	}
+	if bisect {
+		c.Flags().BoolVar(&abort, "abort", false, "abort a bisect session and restore the original mod set")
+	}
+	return c
+}
+
+// doctorEnv wires doctor to the app's runner, compiler and input. Without a
+// SteamUserdata the default Steam folder is used.
+func (a *App) doctorEnv() doctor.Env {
+	userdata := a.SteamUserdata
+	if userdata == "" {
+		home, _ := os.UserHomeDir()
+		userdata = filepath.Join(home, "Library", "Application Support", "Steam", "userdata")
+	}
+	return doctor.Env{
+		Runner:        a.Runner,
+		Compiler:      a.Compiler,
+		Notify:        a.say,
+		SteamUserdata: userdata,
+		Input: func(prompt string) (string, error) {
+			_, _ = fmt.Fprint(a.Out, prompt)
+			line, err := a.In.ReadString('\n')
+			if err != nil && line == "" {
+				return "", err
+			}
+			return strings.TrimRight(line, "\r\n"), nil
 		},
 	}
 }
