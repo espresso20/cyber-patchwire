@@ -6,6 +6,7 @@ import (
 
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 
 	"github.com/espresso20/cp2077/internal/mods"
 	"github.com/espresso20/cp2077/internal/ui"
@@ -37,7 +38,11 @@ func (m *Model) render() string {
 	if m.flash != "" {
 		parts = append(parts, "", m.th.Paint(ui.Dim, m.flash))
 	}
-	parts = append(parts, "", m.help.ShortHelpView(m.bindings()))
+	if m.screen == screenMods {
+		parts = append(parts, m.modsFooter())
+	} else {
+		parts = append(parts, "", m.help.ShortHelpView(m.bindings()))
+	}
 	return strings.Join(parts, "\n")
 }
 
@@ -128,18 +133,78 @@ func (m *Model) modsBody() string {
 	if len(m.cat.Mods) == 0 && len(m.cat.Invalid) == 0 {
 		return "No mods in " + m.th.Paint(ui.Dim, "mods/") + ". Press n to create one."
 	}
-	var rows [][]string
+	titleOf := func(mod mods.Mod) string {
+		if mod.Title != "" {
+			return mod.Title
+		}
+		return mod.Name
+	}
+	summaryOf := func(mod mods.Mod) string {
+		if mod.Summary != "" {
+			return mod.Summary
+		}
+		return mod.Description
+	}
+	// Row layout: 2 indent, cursor mark and space, [x], space, title, 2 gaps, summary.
+	const lead = 2 + 2 + 3 + 1
+	tw := 0
 	for _, mod := range m.cat.Mods {
-		rows = append(rows, []string{mod.Name, m.th.Toggle(mod.Enabled), mod.Description})
+		tw = max(tw, lipgloss.Width(titleOf(mod)))
+	}
+	tw = min(tw, max((m.th.Width-lead)/3, 8))
+	sw := max(m.th.Width-lead-tw-2, 0)
+
+	out := []string{"  " + m.th.Bold(ui.Primary, "MODS")}
+	for i, mod := range m.cat.Mods {
+		mark := "  "
+		if i == m.cursor {
+			mark = m.th.Bold(ui.Accent, m.th.Cursor()) + " "
+		}
+		title := m.th.Truncate(titleOf(mod), tw)
+		title += strings.Repeat(" ", max(tw-lipgloss.Width(title), 0))
+		summary := m.th.Truncate(summaryOf(mod), sw)
+		if !mod.Enabled {
+			summary = m.th.Paint(ui.Dim, summary)
+		}
+		out = append(out, "  "+mark+m.th.Toggle(mod.Enabled)+" "+title+"  "+summary)
 	}
 	for _, bad := range m.cat.Invalid {
-		rows = append(rows, []string{bad.Name, m.th.Paint(ui.Fail, "INVALID"), bad.Reason + " (skipped)"})
+		row := bad.Name + "  INVALID: " + bad.Reason + " (skipped)"
+		out = append(out, "      "+m.th.Paint(ui.Fail, m.th.Truncate(row, max(m.th.Width-6, 0))))
 	}
-	out := m.th.TableSelected([]string{"NAME", "STATE", "DESCRIPTION"}, rows, m.cursor)
+	if mod, ok := m.selectedMod(); ok {
+		out = append(out, m.th.Rule(),
+			"  "+m.th.Bold(ui.Primary, titleOf(mod))+"  "+m.th.Paint(ui.Dim, "("+mod.Name+")"),
+			"  "+m.th.Truncate(mod.Description, max(m.th.Width-2, 0)))
+		if m.noSettings {
+			out = append(out, "  "+m.th.Paint(ui.Warn, "This mod has no settings."))
+		}
+	}
 	for _, w := range m.cat.Warnings() {
-		out += "\n" + m.th.Paint(ui.Warn, "Warning: "+w)
+		out = append(out, m.th.Paint(ui.Warn, "Warning: "+w))
 	}
-	return out
+	return strings.Join(out, "\n")
+}
+
+// modsFooter is the separator and key line under the detail box.
+func (m *Model) modsFooter() string {
+	pairs := [][2]string{
+		{"space", "on/off"},
+		{"enter", "settings"},
+		{"e", "edit code"},
+		{"f", "files"},
+		{"n", "new mod"},
+		{"esc", "back"},
+	}
+	sep := " · "
+	if m.th.Plain {
+		sep = " | "
+	}
+	parts := make([]string, 0, len(pairs))
+	for _, p := range pairs {
+		parts = append(parts, m.th.Paint(ui.Accent, p[0])+" "+m.th.Paint(ui.Dim, p[1]))
+	}
+	return m.th.Rule() + "\n  " + strings.Join(parts, m.th.Paint(ui.Dim, sep))
 }
 
 func (m *Model) settingsBody() string {
@@ -236,7 +301,7 @@ func (m *Model) bindings() []key.Binding {
 	case screenStatus:
 		return []key.Binding{h("r", "reload"), back}
 	case screenMods:
-		return []key.Binding{move, h("space", "toggle"), h("s", "settings"), h("e", "edit"), h("n", "new mod"), h("d", "diff"), h("enter", "files"), back}
+		return []key.Binding{move, h("space", "toggle"), h("enter", "settings"), h("e", "edit"), h("n", "new mod"), h("d", "diff"), h("f", "files"), back}
 	case screenSettings:
 		if m.editing {
 			return []key.Binding{h("enter", "save"), h("esc", "cancel")}

@@ -189,6 +189,14 @@ func (t Theme) TableSelected(headers []string, rows [][]string, selected int) st
 	return strings.TrimRight(b.String(), "\n")
 }
 
+// Truncate shortens plain text to w display columns, ending with the ellipsis.
+func (t Theme) Truncate(s string, w int) string { return t.cut(s, w) }
+
+// Rule returns a full-width separator line in the dim tone.
+func (t Theme) Rule() string {
+	return t.Paint(Dim, strings.Repeat(t.Glyphs().h, t.Width))
+}
+
 // cut shortens a plain cell to w columns, ending with the ellipsis.
 func (t Theme) cut(s string, w int) string {
 	if lipgloss.Width(s) <= w {

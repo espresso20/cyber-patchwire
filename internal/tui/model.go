@@ -106,6 +106,9 @@ type Model struct {
 	cursor int
 	mod    string
 
+	// noSettings is set when enter was pressed on a mod without settings.
+	noSettings bool
+
 	snap    game.Snapshot
 	cat     mods.Catalog
 	flash   string
@@ -355,8 +358,15 @@ func (m *Model) selectedMod() (mods.Mod, bool) {
 	return list[m.cursor], true
 }
 
+// openSettings opens the settings screen for a mod.
+func (m *Model) openSettings(mod mods.Mod) {
+	m.mod = mod.Name
+	m.goTo(screenSettings)
+}
+
 func (m *Model) keyMods(k string) (tea.Model, tea.Cmd) {
 	list := m.validMods()
+	m.noSettings = false
 	switch k {
 	case "esc", "q", "b":
 		m.goTo(screenMenu)
@@ -379,8 +389,7 @@ func (m *Model) keyMods(k string) (tea.Model, tea.Cmd) {
 		if !ok {
 			return m, nil
 		}
-		m.mod = mod.Name
-		m.goTo(screenSettings)
+		m.openSettings(mod)
 	case "e":
 		mod, ok := m.selectedMod()
 		if !ok {
@@ -396,6 +405,16 @@ func (m *Model) keyMods(k string) (tea.Model, tea.Cmd) {
 		m.goTo(screenNewMod)
 		return m, m.input.Focus()
 	case "enter":
+		mod, ok := m.selectedMod()
+		if !ok {
+			return m, nil
+		}
+		if len(mod.Settings) == 0 {
+			m.noSettings = true
+			return m, nil
+		}
+		m.openSettings(mod)
+	case "f":
 		mod, ok := m.selectedMod()
 		if !ok {
 			return m, nil

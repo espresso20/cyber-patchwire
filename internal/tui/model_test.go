@@ -5,8 +5,11 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
+
+	"charm.land/lipgloss/v2"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -521,3 +524,94 @@ func TestBackendErrorsShowAsProblems(t *testing.T) {
 }
 
 func intPtr(v int) *int { return &v }
+
+var ansiRE = regexp.MustCompile(`\x1b\[[0-9;?]*[a-zA-Z]`)
+
+func stripANSI(s string) string { return ansiRE.ReplaceAllString(s, "") }
+
+// styledMods returns a styled model at 80x40 on the mods screen.
+func styledMods(t *testing.T, be Backend) *Model {
+	t.Helper()
+	m := New(be, ui.Styled(80), func(string) string { return "" })
+	_, _ = m.Update(tea.WindowSizeMsg{Width: 80, Height: 40})
+	press(t, m, "2")
+	return m
+}
+
+func titled() *fakeBackend {
+	be := sample()
+	be.mods[0].Title = "Gig payouts"
+	be.mods[0].Summary = "2.0× money from gigs"
+	be.mods[1].Title = "Test message"
+	be.mods[1].Summary = strings.Repeat("a very long summary ", 8)
+	return be
+}
+
+func TestModsEnterOpensSettings(t *testing.T) {
+	m := newModel(t, sample())
+	press(t, m, "2", "enter")
+	if m.screen != screenSettings || m.mod != "gig_money" {
+		t.Fatalf("screen %v mod %q, want settings for gig_money", m.screen, m.mod)
+	}
+}
+
+func TestModsEnterWithoutSettingsStays(t *testing.T) {
+	m := newModel(t, sample())
+	press(t, m, "2", "down", "enter")
+	if m.screen != screenMods {
+		t.Fatalf("enter on a mod without settings moved to %v", m.screen)
+	}
+	if !strings.Contains(m.View().Content, "This mod has no settings.") {
+		t.Fatal("message missing from the frame")
+	}
+	press(t, m, "up")
+	if strings.Contains(m.View().Content, "This mod has no settings.") {
+		t.Fatal("message still shown after the highlight moved")
+	}
+}
+
+func TestModsFOpensFiles(t *testing.T) {
+	m := newModel(t, sample())
+	press(t, m, "2", "f")
+	if m.screen != screenModFiles {
+		t.Fatalf("f opened %v, want the file list", m.screen)
+	}
+}
+
+func TestModsFrameFirstRowAndTruncation(t *testing.T) {
+	m := styledMods(t, titled())
+	frame := stripANSI(m.View().Content)
+	lines := strings.Split(frame, "\n")
+	var rows []string
+	for _, l := range lines {
+		if strings.Contains(l, "[") && (strings.Contains(l, "Gig payouts") || strings.Contains(l, "Test message")) {
+			rows = append(rows, l)
+		}
+	}
+	if len(rows) != 2 {
+		t.Fatalf("want 2 mod rows, got %d in:\n%s", len(rows), frame)
+	}
+	for _, want := range []string{"▶", "[■]", "Gig payouts", "2.0× money from gigs"} {
+		if !strings.Contains(rows[0], want) {
+			t.Fatalf("first row %q lacks %q", rows[0], want)
+		}
+	}
+	if !strings.Contains(rows[1], "[ ]") || !strings.HasSuffix(strings.TrimRight(rows[1], " "), "…") {
+		t.Fatalf("second row %q should be unchecked and end with an ellipsis", rows[1])
+	}
+	for _, want := range []string{"Gig payouts  (gig_money)", "Doubles money", "space on/off · enter settings · e edit code · f files · n new mod · esc back"} {
+		if !strings.Contains(frame, want) {
+			t.Fatalf("frame lacks %q:\n%s", want, frame)
+		}
+	}
+	t.Log("\n" + frame)
+}
+
+func TestModsListFitsEightyColumns(t *testing.T) {
+	m := styledMods(t, titled())
+	for _, l := range strings.Split(stripANSI(m.View().Content), "\n") {
+		if w := lipgloss.Width(l); w > 80 {
+			t.Fatalf("line is %d columns: %q", w, l)
+		}
+	}
+}

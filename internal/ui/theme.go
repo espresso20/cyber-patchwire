@@ -180,6 +180,9 @@ func (t Theme) Glyphs() GlyphSet {
 	return unicodeGlyphs
 }
 
+// Cursor returns the mark for the highlighted row: ▶, or > in plain mode.
+func (t Theme) Cursor() string { return t.Glyphs().cursor }
+
 // Toggle returns the enabled or disabled mark for a mod: [■] in green, or a
 // dim [ ]. Plain uses [x] and [ ].
 func (t Theme) Toggle(on bool) string {
