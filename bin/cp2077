@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
 # cp2077 entry point. Runs the Python package in tool/ with the system python3.
 set -euo pipefail
-here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+here="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
 PYTHONPATH="$here/../tool${PYTHONPATH:+:$PYTHONPATH}" exec python3 -m cp2077 "$@"
