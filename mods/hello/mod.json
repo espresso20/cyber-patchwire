@@ -1,4 +1,6 @@
 {
   "description": "Smoke test: on-screen message 5 s after a save loads",
+  "title": "Test message",
+  "summary": "shows a message 5 seconds after a save loads",
   "enabled": true
 }

@@ -1,5 +1,7 @@
 {
   "description": "Junk items (Gen_Junk or tag Junk) weigh 0",
+  "title": "Weightless junk",
+  "summary": "junk weighs {value}",
   "enabled": true,
   "settings": {
     "junk_weight": {
@@ -7,6 +9,7 @@
       "default": 0.0,
       "min": 0.0,
       "max": 1.0,
+      "step": 0.1,
       "label": "Junk weight",
       "help": "Weight of junk items. 0 makes them weightless."
     }

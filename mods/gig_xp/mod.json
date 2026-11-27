@@ -1,5 +1,7 @@
 {
   "description": "Doubles Level XP and Street Cred from fixer gig rewards (sts_ reward records)",
+  "title": "Gig XP & Street Cred",
+  "summary": "{value} XP and Street Cred from gigs",
   "enabled": true,
   "settings": {
     "multiplier": {
@@ -7,6 +9,8 @@
       "default": 2,
       "min": 1,
       "max": 10,
+      "step": 1,
+      "unit": "×",
       "label": "XP multiplier",
       "help": "Scales Level XP and Street Cred from fixer gig rewards."
     }
