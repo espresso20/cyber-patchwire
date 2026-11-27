@@ -6,6 +6,7 @@ replace them. The default runner returns (returncode, stdout, stderr).
 
 import json
 import os
+import re
 import shutil
 import subprocess
 from dataclasses import dataclass, field
@@ -23,6 +24,14 @@ TOP_FRAMES = 15
 CRASH_WINDOW = timedelta(hours=24)
 CRASH_PATTERNS = ("Cyberpunk2077*.ips", "Cyberpunk2077*.crash")
 QUARANTINE_ATTR = "com.apple.quarantine"
+STEAM_APP_ID = "1091500"
+STEAM_USERDATA = Path.home() / "Library/Application Support/Steam/userdata"
+LAUNCH_FLAG = "-skipStartScreen"
+LAUNCH_OPTIONS_HOWTO = (
+    "Add -skipStartScreen in Steam: right-click Cyberpunk 2077, Properties, "
+    "General, Launch Options. Keep any other text already there."
+)
+VDF_TOKEN_RE = re.compile(r'"((?:[^"\\]|\\.)*)"|([{}])')
 
 
 def default_runner(argv, timeout=None):
@@ -45,7 +54,62 @@ class Check:
     extra: list = field(default_factory=list)
 
 
-def run_checks(paths, runner=default_runner):
+def app_launch_options(vdf_text, appid=STEAM_APP_ID):
+    """LaunchOptions of one app block in a Steam localconfig.vdf.
+
+    Returns (block_found, options). options is "" when the block has no LaunchOptions key.
+    A plain scan: quoted strings and braces, with a stack of open block names.
+    """
+    tokens = []
+    for m in VDF_TOKEN_RE.finditer(vdf_text):
+        tokens.append(("s", m.group(1)) if m.group(1) is not None else ("b", m.group(2)))
+    stack, found, options = [], False, ""
+    i = 0
+    while i < len(tokens):
+        kind, value = tokens[i]
+        if kind == "b" and value == "}":
+            if stack:
+                stack.pop()
+            i += 1
+            continue
+        if kind == "b":  # stray "{" without a key
+            stack.append(None)
+            i += 1
+            continue
+        nxt = tokens[i + 1] if i + 1 < len(tokens) else None
+        if nxt == ("b", "{"):
+            stack.append(value)
+            if value == appid and "apps" in stack[:-1]:
+                found = True
+            i += 2
+            continue
+        if nxt is not None and nxt[0] == "s" and stack and stack[-1] == appid and value == "LaunchOptions":
+            options = nxt[1]
+        i += 2 if nxt is not None and nxt[0] == "s" else 1
+    return found, options
+
+
+def steam_launch_options_check(userdata_dir):
+    """Read-only check of the -skipStartScreen launch option. Returns (status, detail)."""
+    files = sorted(Path(userdata_dir).glob("*/config/localconfig.vdf")) if Path(userdata_dir).is_dir() else []
+    if not files:
+        return "INFO", f"localconfig.vdf not found under {userdata_dir}. Set the option by hand: {LAUNCH_OPTIONS_HOWTO}"
+    seen_block = False
+    for path in files:
+        try:
+            text = path.read_text(encoding="utf-8", errors="replace")
+        except OSError as exc:
+            return "INFO", f"could not read {path}: {exc}"
+        found, options = app_launch_options(text)
+        seen_block = seen_block or found
+        if LAUNCH_FLAG in options.split():
+            return "PASS", f"{LAUNCH_FLAG} is in the launch options"
+    if seen_block:
+        return "WARN", f"{LAUNCH_FLAG} is not in the launch options. {LAUNCH_OPTIONS_HOWTO}"
+    return "WARN", f"no launch options for app {STEAM_APP_ID} in localconfig.vdf. {LAUNCH_OPTIONS_HOWTO}"
+
+
+def run_checks(paths, runner=default_runner, steam_userdata=STEAM_USERDATA):
     st = statefile.load_state(paths)
     out = []
 
@@ -165,6 +229,9 @@ def run_checks(paths, runner=default_runner):
         add("PASS", "Steam", "running")
     else:
         add("WARN", "Steam", "not running (steam_osx). Start Steam before launching the game")
+
+    status, detail = steam_launch_options_check(steam_userdata)
+    add(status, "steam launch options", detail)
     return out
 
 

@@ -27,8 +27,9 @@ Game 2.5.0 native macOS Steam, redscript 1.0.2. No mod written. Line numbers are
 - The `skipStartScreenDataReload` / `skipUserInitialization` siblings suggest skipping the screen has
   side effects: the engagement screen is where additional-content data reload runs (it shows
   `OnAdditionalContentDataReloadProgress`).
-- To test: add `-skipStartScreen` to the Steam launch options by hand, or have `cp2077 launch` pass it
-  as an argument. Not done here.
+- To test: add `-skipStartScreen` in Steam > Properties > Launch Options (right-click the game, Properties,
+  General). `cp2077 launch` opens `steam://rungameid/1091500` and does not pass the flag. `cp2077 doctor check`
+  reports whether the flag is set in `localconfig.vdf`.
 
 ## Proposed mod design (feasible, low confidence)
 
@@ -142,4 +143,4 @@ Candidate list: DoctorPresto/Cyberpunk-File-Types `bk2.txt` (745 paths, prefixed
 
 ## Verified
 
-- 2026-11-27, game 2.5.0: `-skipStartScreen` passed through `steam://run/1091500//-skipStartScreen/` skips the "press any key" screen on Mac. `cp2077 launch` uses it.
+- 2026-11-27, game 2.5.0: `-skipStartScreen` in the Steam launch options skips the "press any key" screen on Mac. The flag is set in Steam > Properties > Launch Options, and `cp2077 launch` opens `steam://rungameid/1091500`.

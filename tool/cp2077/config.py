@@ -13,7 +13,7 @@ REPO = Path(__file__).resolve().parent.parent.parent
 DEFAULT_GAME_DIR = Path.home() / "Library/Application Support/Steam/steamapps/common/Cyberpunk 2077"
 DEFAULT_USER_DATA = Path.home() / "Library/Application Support/CD Projekt Red/Cyberpunk 2077"
 DEFAULT_CRASH_REPORTS = Path.home() / "Library/Logs/DiagnosticReports"
-STEAM_LAUNCH_URL = "steam://run/1091500//-skipStartScreen/"  # text after "//" is passed to the game as arguments
+STEAM_LAUNCH_URL = "steam://rungameid/1091500"  # launch options (-skipStartScreen) are set in Steam, not passed here
 BUILD_TIMEOUT_S = 180
 MIN_FREE_BYTES = 2 * 1024 ** 3
 

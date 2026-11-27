@@ -137,6 +137,55 @@ class DoctorCheckTest(FakeGameTest):
         self.assertEqual(checks["foreign scripts"].extra, ["othermod/x.reds"])
 
 
+STEAM_VDF = TESTS_DIR / "fixtures" / "steam_localconfig.vdf"
+
+
+class SteamLaunchOptionsTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="cp2077-steam-"))
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+
+    def userdata(self, text, account="12345"):
+        cfg = self.tmp / account / "config"
+        cfg.mkdir(parents=True)
+        (cfg / "localconfig.vdf").write_text(text, encoding="utf-8")
+        return self.tmp
+
+    def test_parser_reads_only_the_1091500_block(self):
+        found, options = doctor.app_launch_options(STEAM_VDF.read_text(encoding="utf-8"))
+        self.assertTrue(found)
+        self.assertEqual(options, "-skipStartScreen -noIntro")
+
+    def test_block_without_launch_options_is_found_but_empty(self):
+        text = '"apps" { "1091500" { "LastPlayed" "1" } }'
+        self.assertEqual(doctor.app_launch_options(text), (True, ""))
+
+    def test_no_block_means_not_found(self):
+        self.assertEqual(doctor.app_launch_options('"apps" { "730" { "LaunchOptions" "-x" } }'), (False, ""))
+
+    def test_flag_present_passes(self):
+        status, detail = doctor.steam_launch_options_check(self.userdata(STEAM_VDF.read_text(encoding="utf-8")))
+        self.assertEqual(status, "PASS")
+        self.assertIn("-skipStartScreen", detail)
+
+    def test_flag_missing_warns_with_how_to(self):
+        text = '"apps" { "1091500" { "LaunchOptions" "-noIntro" } }'
+        status, detail = doctor.steam_launch_options_check(self.userdata(text))
+        self.assertEqual(status, "WARN")
+        self.assertIn("Launch Options", detail)
+
+    def test_no_localconfig_is_info(self):
+        status, _ = doctor.steam_launch_options_check(self.tmp / "absent")
+        self.assertEqual(status, "INFO")
+
+    def test_file_is_never_written(self):
+        root = self.userdata(STEAM_VDF.read_text(encoding="utf-8"))
+        target = root / "12345" / "config" / "localconfig.vdf"
+        before = target.read_bytes()
+        doctor.steam_launch_options_check(root)
+        self.assertEqual(target.read_bytes(), before)
+
+
 class DoctorLogsTest(FakeGameTest):
     def test_logs_prints_last_80_lines(self):
         log = self.paths.logs_dir / "build-20261127-010000.log"
