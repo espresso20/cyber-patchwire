@@ -38,7 +38,7 @@ func StatusLines(p config.Paths) ([]string, error) {
 		return nil, err
 	}
 	version := build.GameVersion(p)
-	stockSHA, stockVersion, stockNote, err := effectiveStock(p, st)
+	stockSHA, stockVersion, stockNote, err := EffectiveStock(p, st)
 	if err != nil {
 		return nil, err
 	}
@@ -124,9 +124,9 @@ func StatusLines(p config.Paths) ([]string, error) {
 	return lines, nil
 }
 
-// effectiveStock reads the stock record without writing. A backup that state
+// EffectiveStock reads the stock record without writing. A backup that state
 // does not know yet is reported with the hash the next build would record.
-func effectiveStock(p config.Paths, st *state.State) (string, string, string, error) {
+func EffectiveStock(p config.Paths, st *state.State) (string, string, string, error) {
 	if rec := st.StockSHA256(); rec != "" {
 		return rec, st.StockGameVersion(), "recorded in state", nil
 	}

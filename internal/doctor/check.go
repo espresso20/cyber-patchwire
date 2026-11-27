@@ -1,0 +1,419 @@
+package doctor
+
+import (
+	"bufio"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"syscall"
+
+	"github.com/espresso20/cp2077/internal/actionlog"
+	"github.com/espresso20/cp2077/internal/build"
+	"github.com/espresso20/cp2077/internal/config"
+	"github.com/espresso20/cp2077/internal/game"
+	"github.com/espresso20/cp2077/internal/mods"
+	"github.com/espresso20/cp2077/internal/state"
+	"github.com/espresso20/cp2077/internal/steam"
+)
+
+const (
+	quarantineAttr     = "com.apple.quarantine"
+	launchFlag         = "-skipStartScreen"
+	launchOptionsHowTo = "Add -skipStartScreen in Steam: right-click Cyberpunk 2077, Properties, " +
+		"General, Launch Options. Keep any other text already there."
+	xOK = 1 // X_OK for syscall.Access
+)
+
+// Check is one line of doctor check output, with optional indented items.
+type Check struct {
+	Status string // PASS, WARN, FAIL or INFO
+	Label  string
+	Detail string
+	Extra  []string
+}
+
+// Lines formats the check as doctor check prints it.
+func (c Check) Lines() []string {
+	lines := []string{fmt.Sprintf("%-4s  %s: %s", c.Status, c.Label, c.Detail)}
+	for _, item := range c.Extra {
+		lines = append(lines, "        "+item)
+	}
+	return lines
+}
+
+// Checks runs every doctor check. steamUserdata is Steam's userdata folder.
+func Checks(p config.Paths, r Runner, steamUserdata string) ([]Check, error) {
+	st, err := state.Load(p.StateFile)
+	if err != nil {
+		return nil, err
+	}
+	var out []Check
+	add := func(status, label, detail string, extra ...string) {
+		out = append(out, Check{Status: status, Label: label, Detail: detail, Extra: extra})
+	}
+
+	if isDir(p.GameDir) {
+		add("PASS", "game folder", p.GameDir)
+	} else {
+		add("FAIL", "game folder", "not found: "+p.GameDir)
+	}
+
+	version := build.GameVersion(p)
+	_, stockVersion, _, err := game.EffectiveStock(p, st)
+	if err != nil {
+		return nil, err
+	}
+	switch {
+	case version == "":
+		add("WARN", "game version", "could not read CFBundleShortVersionString from Info.plist")
+	case stockVersion == "":
+		add("WARN", "game version", version+", no stock version recorded")
+	case version != stockVersion:
+		add("WARN", "game version", fmt.Sprintf("%s differs from stock recorded %s", version, stockVersion))
+	default:
+		add("PASS", "game version", fmt.Sprintf("%s (matches stock)", version))
+	}
+
+	switch {
+	case !isFile(p.SCC):
+		add("FAIL", "scc", "missing: "+p.SCC)
+	case syscall.Access(p.SCC, xOK) != nil:
+		add("FAIL", "scc", "not executable: "+p.SCC)
+	default:
+		add("PASS", "scc", "present and executable: "+p.SCC)
+	}
+
+	if isFile(p.Dylib) {
+		add("PASS", "dylib", p.Dylib)
+	} else {
+		add("FAIL", "dylib", "missing: "+p.Dylib)
+	}
+
+	if isFile(p.SCC) {
+		rc, _, _ := r.Run([]string{"xattr", "-p", quarantineAttr, p.SCC}, 0)
+		if rc == 0 {
+			add("FAIL", "quarantine", fmt.Sprintf(
+				"%s is set on scc. To clear it, run (cp2077 does not run it): xattr -d %s \"%s\"",
+				quarantineAttr, quarantineAttr, p.SCC))
+		} else {
+			add("PASS", "quarantine", "not set on scc")
+		}
+	} else {
+		add("WARN", "quarantine", "not checked, scc is missing")
+	}
+
+	if !isFile(p.StockBackup) {
+		add("FAIL", "stock backup", "missing: "+p.StockBackup)
+	} else {
+		digest, err := build.Sha256File(p.StockBackup)
+		if err != nil {
+			return nil, err
+		}
+		recorded := st.StockSHA256()
+		shaFile := readShaFile(p.StockSHAFile)
+		switch {
+		case recorded != "" && digest != recorded:
+			add("FAIL", "stock backup", fmt.Sprintf("sha256 %s does not match stock_sha256 in state", digest[:12]))
+		case shaFile != "" && digest != shaFile:
+			add("FAIL", "stock backup", fmt.Sprintf("sha256 %s does not match %s", digest[:12], filepath.Base(p.StockSHAFile)))
+		case recorded == "":
+			add("WARN", "stock backup", "present, not yet recorded in state (the next build records it)")
+		default:
+			add("PASS", "stock backup", fmt.Sprintf("present, sha256 matches stock_sha256 (%s)", digest[:12]))
+		}
+	}
+
+	kind, _, err := build.CacheKind(p, st)
+	if err != nil {
+		return nil, err
+	}
+	switch kind {
+	case "missing":
+		add("FAIL", "script cache", "missing: "+p.ScriptCache)
+	case "stock", "last build":
+		add("PASS", "script cache", "matches "+kind)
+	default:
+		add("WARN", "script cache",
+			"unknown: matches neither the stock backup nor the last build (foreign or manual build)")
+	}
+
+	foreign, err := foreignScripts(p)
+	if err != nil {
+		return nil, err
+	}
+	if len(foreign) > 0 {
+		add("WARN", "foreign scripts", fmt.Sprintf("%d file(s) in r6/scripts outside cp2077/", len(foreign)), foreign...)
+	} else {
+		add("PASS", "foreign scripts", "none in r6/scripts outside cp2077/")
+	}
+
+	cat, err := mods.Discover(p.ModsDir, p.SettingsFile)
+	if err != nil {
+		return nil, err
+	}
+	enabled := cat.Enabled()
+	problems, err := syncProblems(p.OwnedScripts, enabled)
+	if err != nil {
+		return nil, err
+	}
+	if len(problems) > 0 {
+		add("WARN", "owned scripts", fmt.Sprintf("%d difference(s) from enabled mods (run build)", len(problems)), problems...)
+	} else {
+		add("PASS", "owned scripts", fmt.Sprintf("in sync with %d enabled mod(s)", len(enabled)))
+	}
+
+	if len(cat.Invalid) > 0 {
+		var items []string
+		for _, inv := range cat.Invalid {
+			items = append(items, inv.Name+": "+inv.Reason)
+		}
+		add("WARN", "mod folders", fmt.Sprintf("%d invalid, skipped", len(cat.Invalid)), items...)
+	} else {
+		add("PASS", "mod folders", fmt.Sprintf("%d valid, none invalid", len(cat.Mods)))
+	}
+
+	probe := p.GameDir
+	if !isDir(probe) {
+		home, _ := os.UserHomeDir()
+		probe = home
+	}
+	free, err := freeBytes(probe)
+	if err != nil {
+		return nil, err
+	}
+	freeGB := float64(free) / (1024 * 1024 * 1024)
+	if free < config.MinFreeBytes {
+		add("WARN", "free disk space", fmt.Sprintf("%.1f GB free on the game volume (under 2 GB)", freeGB))
+	} else {
+		add("PASS", "free disk space", fmt.Sprintf("%.1f GB free", freeGB))
+	}
+
+	if rc, _, _ := r.Run([]string{"pgrep", "-x", "steam_osx"}, 0); rc == 0 {
+		add("PASS", "Steam", "running")
+	} else {
+		add("WARN", "Steam", "not running (steam_osx). Start Steam before launching the game")
+	}
+
+	status, detail := LaunchOptionsCheck(steamUserdata)
+	add(status, "steam launch options", detail)
+	return out, nil
+}
+
+// LaunchOptionsCheck reads -skipStartScreen from the app's launch options in
+// every Steam localconfig.vdf under userdataDir. It never writes the file.
+func LaunchOptionsCheck(userdataDir string) (status, detail string) {
+	var files []string
+	if isDir(userdataDir) {
+		files, _ = filepath.Glob(filepath.Join(userdataDir, "*", "config", "localconfig.vdf"))
+		sort.Strings(files)
+	}
+	if len(files) == 0 {
+		return "INFO", fmt.Sprintf("localconfig.vdf not found under %s. Set the option by hand: %s",
+			userdataDir, launchOptionsHowTo)
+	}
+	seenBlock := false
+	for _, path := range files {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return "INFO", fmt.Sprintf("could not read %s: %v", path, err)
+		}
+		found, options := steam.AppLaunchOptions(string(data), steam.AppID)
+		seenBlock = seenBlock || found
+		for _, opt := range strings.Fields(options) {
+			if opt == launchFlag {
+				return "PASS", launchFlag + " is in the launch options"
+			}
+		}
+	}
+	if seenBlock {
+		return "WARN", fmt.Sprintf("%s is not in the launch options. %s", launchFlag, launchOptionsHowTo)
+	}
+	return "WARN", fmt.Sprintf("no launch options for app %s in localconfig.vdf. %s", steam.AppID, launchOptionsHowTo)
+}
+
+// foreignScripts lists files under r6/scripts that are outside cp2077/, in
+// the order Python's sorted(Path) gives: by path parts.
+func foreignScripts(p config.Paths) ([]string, error) {
+	if !isDir(p.ScriptsRoot) {
+		return nil, nil
+	}
+	var rels []string
+	err := filepath.WalkDir(p.ScriptsRoot, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() || strings.HasPrefix(d.Name(), ".") || !isFile(path) {
+			return nil
+		}
+		if strings.HasPrefix(path, p.OwnedScripts+string(filepath.Separator)) {
+			return nil
+		}
+		rel, err := filepath.Rel(p.ScriptsRoot, path)
+		if err != nil {
+			return err
+		}
+		rels = append(rels, filepath.ToSlash(rel))
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	sort.Slice(rels, func(i, j int) bool { return partsLess(rels[i], rels[j]) })
+	return rels, nil
+}
+
+// partsLess compares two slash paths part by part, as pathlib does.
+func partsLess(a, b string) bool {
+	pa, pb := strings.Split(a, "/"), strings.Split(b, "/")
+	for i := 0; i < len(pa) && i < len(pb); i++ {
+		if pa[i] != pb[i] {
+			return pa[i] < pb[i]
+		}
+	}
+	return len(pa) < len(pb)
+}
+
+// syncProblems compares cp2077/ with the enabled mods: extra entries, and for
+// each mod a missing, extra or changed file by sha256.
+func syncProblems(owned string, enabled []mods.Mod) ([]string, error) {
+	var problems []string
+	wanted := map[string]bool{}
+	for _, m := range enabled {
+		wanted[m.Name] = true
+	}
+	if isDir(owned) {
+		entries, err := os.ReadDir(owned)
+		if err != nil {
+			return nil, err
+		}
+		for _, e := range entries {
+			if !wanted[e.Name()] {
+				problems = append(problems, "extra entry: cp2077/"+e.Name())
+			}
+		}
+	}
+	for _, m := range enabled {
+		dst := filepath.Join(owned, m.Name)
+		if !isDir(dst) {
+			problems = append(problems, "missing folder: cp2077/"+m.Name+"/")
+			continue
+		}
+		expected := map[string]string{}
+		for _, rel := range m.RedsFiles {
+			sum, err := build.Sha256File(filepath.Join(m.Path, filepath.FromSlash(rel)))
+			if err != nil {
+				return nil, err
+			}
+			expected[rel] = sum
+		}
+		actual := map[string]string{}
+		err := filepath.WalkDir(dst, func(path string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if d.IsDir() || !isFile(path) {
+				return nil
+			}
+			rel, err := filepath.Rel(dst, path)
+			if err != nil {
+				return err
+			}
+			sum, err := build.Sha256File(path)
+			if err != nil {
+				return err
+			}
+			actual[filepath.ToSlash(rel)] = sum
+			return nil
+		})
+		if err != nil {
+			return nil, err
+		}
+		keys := map[string]bool{}
+		for k := range expected {
+			keys[k] = true
+		}
+		for k := range actual {
+			keys[k] = true
+		}
+		sorted := make([]string, 0, len(keys))
+		for k := range keys {
+			sorted = append(sorted, k)
+		}
+		sort.Strings(sorted)
+		for _, rel := range sorted {
+			switch {
+			case actual[rel] == "" && expected[rel] != "":
+				problems = append(problems, "missing: cp2077/"+m.Name+"/"+rel)
+			case expected[rel] == "" && actual[rel] != "":
+				problems = append(problems, "extra: cp2077/"+m.Name+"/"+rel)
+			case actual[rel] != expected[rel]:
+				problems = append(problems, "changed: cp2077/"+m.Name+"/"+rel)
+			}
+		}
+	}
+	return problems, nil
+}
+
+// RunCheck prints every check line through notify, records the action and
+// returns 1 when any check failed, else 0.
+func RunCheck(p config.Paths, r Runner, steamUserdata string, notify func(string)) (int, error) {
+	checks, err := Checks(p, r, steamUserdata)
+	if err != nil {
+		return 0, err
+	}
+	failed := false
+	for _, c := range checks {
+		for _, line := range c.Lines() {
+			notify(line)
+		}
+		if c.Status == "FAIL" {
+			failed = true
+		}
+	}
+	if err := actionlog.Record(p.ToolLog, "doctor check", "ok", nil); err != nil {
+		return 0, err
+	}
+	if failed {
+		return 1, nil
+	}
+	return 0, nil
+}
+
+// readShaFile returns the first hash in a shasum-format file, or "".
+func readShaFile(path string) string {
+	f, err := os.Open(path)
+	if err != nil {
+		return ""
+	}
+	defer func() { _ = f.Close() }()
+	sc := bufio.NewScanner(f)
+	for sc.Scan() {
+		if fields := strings.Fields(sc.Text()); len(fields) > 0 {
+			return fields[0]
+		}
+	}
+	return ""
+}
+
+func isFile(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && info.Mode().IsRegular()
+}
+
+func isDir(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && info.IsDir()
+}
+
+// freeBytes is the space available to unprivileged users, as Python's
+// shutil.disk_usage(...).free reports it.
+func freeBytes(path string) (uint64, error) {
+	var st syscall.Statfs_t
+	if err := syscall.Statfs(path, &st); err != nil {
+		return 0, err
+	}
+	return st.Bavail * uint64(st.Bsize), nil
+}
