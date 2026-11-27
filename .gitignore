@@ -16,3 +16,4 @@ __pycache__/
 # Go tool
 /bin/cp2077-go
 /dist/
+/config/settings.json

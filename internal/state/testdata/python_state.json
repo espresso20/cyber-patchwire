@@ -1,0 +1,27 @@
+{
+  "last_build": {
+    "cache_sha256": "f7a5af4c1488ecb26eacc280a4c51548177d4963b6994353e57f893c82c51896",
+    "compilation_successful": true,
+    "errors": 0,
+    "log_path": null,
+    "mods": {
+      "carry_capacity": "16e6039f2ee64e62786883fb7756e52ecd775a6f4d840547ccfe65e687f28ef5",
+      "cheap_crafting": "9c91c541b482ddeebe56a7dd48e9486b723e8b873a3ff1679b052e554a2310fd",
+      "gig_money": "b0729549eba3f69117220abd0affe282ee8a4909fc821c88aee117a44842c46f",
+      "gig_xp": "1a8140b8f3f542b07b3545c1050cba0b962c5bd92a8f4af0ce7333836dae75af",
+      "hello": "612f4d08add37f75c0c3fe764201919027bc5cd16873e0d59bf606a14cb7d87b",
+      "weightless_junk": "28da15fc414aac9bd1953a0b9e21767c776133cccd3ba6d5abb62909dd8a74c8"
+    },
+    "notes": [],
+    "result": "ok",
+    "scc_exit_code": 0,
+    "time": "2026-11-27T11:12:54-06:00",
+    "warnings": 0
+  },
+  "last_launch": {
+    "build_sha256": "f7a5af4c1488ecb26eacc280a4c51548177d4963b6994353e57f893c82c51896",
+    "time": "2026-11-27T11:29:36-06:00"
+  },
+  "stock_game_version": "2.5.0",
+  "stock_sha256": "7a5a798fe88c5e4afd64b91e265deccd091c2c5c94241003a11abbd70fb6785c"
+}

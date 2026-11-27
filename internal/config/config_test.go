@@ -1,0 +1,116 @@
+package config
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func noEnv(string) (string, bool) { return "", false }
+
+func TestDefaultsFollowTheSpecPaths(t *testing.T) {
+	p := Build("/repo", "/game", "", "/ud", "/crash")
+	checks := map[string][2]string{
+		"ScriptsRoot":   {p.ScriptsRoot, "/game/r6/scripts"},
+		"OwnedScripts":  {p.OwnedScripts, "/game/r6/scripts/cp2077"},
+		"ScriptCache":   {p.ScriptCache, "/game/r6/cache/final.redscripts"},
+		"ScriptCacheBK": {p.ScriptCacheBK, "/game/r6/cache/final.redscripts.bk"},
+		"SCC":           {p.SCC, "/game/engine/tools/scc"},
+		"Dylib":         {p.Dylib, "/game/engine/tools/libscc_lib.dylib"},
+		"InfoPlist":     {p.InfoPlist, "/game/Cyberpunk2077.app/Contents/Info.plist"},
+		"StockBackup":   {p.StockBackup, "/repo/backups/final.redscripts.stock"},
+		"StockSHAFile":  {p.StockSHAFile, "/repo/backups/final.redscripts.stock.sha256"},
+		"StateFile":     {p.StateFile, "/repo/state/state.json"},
+		"ToolLog":       {p.ToolLog, "/repo/logs/cp2077.log"},
+		"SettingsFile":  {p.SettingsFile, "/repo/config/settings.json"},
+		"ModsDir":       {p.ModsDir, "/repo/mods"},
+		"UserData":      {p.UserData, "/ud"},
+		"CrashReports":  {p.CrashReports, "/crash"},
+		"Steam":         {p.SteamLaunchURL, "steam://rungameid/1091500"},
+	}
+	for name, c := range checks {
+		if c[0] != c[1] {
+			t.Errorf("%s = %q, want %q", name, c[0], c[1])
+		}
+	}
+}
+
+func TestLoadUsesLocalConfigThenEnvironment(t *testing.T) {
+	repo := t.TempDir()
+	cfg := `{"game_dir": "/from/file", "scc": "/file/scc"}`
+	if err := os.WriteFile(filepath.Join(repo, "config.local.json"), []byte(cfg), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	p, err := Load(repo, noEnv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.GameDir != "/from/file" || p.SCC != "/file/scc" {
+		t.Fatalf("local config not applied: %+v", p)
+	}
+	env := func(k string) (string, bool) {
+		switch k {
+		case "CP2077_GAME_DIR":
+			return "/from/env", true
+		case "CP2077_SCC":
+			return "/env/scc", true
+		}
+		return "", false
+	}
+	p, err = Load(repo, env)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.GameDir != "/from/env" || p.SCC != "/env/scc" {
+		t.Fatalf("environment should win: %+v", p)
+	}
+}
+
+func TestLoadRejectsBadLocalConfig(t *testing.T) {
+	repo := t.TempDir()
+	if err := os.WriteFile(filepath.Join(repo, "config.local.json"), []byte("{nope"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Load(repo, noEnv); err == nil {
+		t.Fatal("expected an error for invalid JSON")
+	}
+}
+
+func TestExpandHome(t *testing.T) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		t.Skip("no home directory")
+	}
+	if got := ExpandHome("~/x/y"); got != filepath.Join(home, "x", "y") {
+		t.Errorf("ExpandHome = %q", got)
+	}
+	if got := ExpandHome("/abs/~x"); got != "/abs/~x" {
+		t.Errorf("ExpandHome changed an absolute path: %q", got)
+	}
+}
+
+func TestFindRepoWalksUpToGoMod(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "go.mod"), []byte("module github.com/espresso20/cp2077\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	deep := filepath.Join(root, "a", "b")
+	if err := os.MkdirAll(deep, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	got, err := FindRepo(deep)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != root {
+		t.Fatalf("FindRepo = %q, want %q", got, root)
+	}
+}
+
+func TestFindRepoFailsOutsideTheRepo(t *testing.T) {
+	_, err := FindRepo(t.TempDir())
+	if err == nil || !strings.Contains(err.Error(), "CP2077_REPO") {
+		t.Fatalf("expected a clear error, got %v", err)
+	}
+}

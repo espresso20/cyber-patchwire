@@ -1,0 +1,175 @@
+// Package config resolves the repo, game and tool paths.
+//
+// Precedence, highest first: environment variables (CP2077_GAME_DIR,
+// CP2077_SCC), then config.local.json at the repo root, then the defaults.
+package config
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+// SteamLaunchURL starts the game through Steam. Launch options such as
+// -skipStartScreen are set in Steam, not passed here.
+const SteamLaunchURL = "steam://rungameid/1091500"
+
+// BuildTimeoutSeconds bounds one scc run.
+const BuildTimeoutSeconds = 180
+
+// MinFreeBytes is the free disk space below which doctor warns.
+const MinFreeBytes = 2 * 1024 * 1024 * 1024
+
+// Paths holds every file and folder the tool reads or writes.
+type Paths struct {
+	Repo           string
+	GameDir        string
+	SCC            string
+	ScriptsRoot    string
+	OwnedScripts   string
+	ScriptCache    string
+	ScriptCacheBK  string
+	Dylib          string
+	InfoPlist      string
+	UserData       string
+	CrashReports   string
+	ModsDir        string
+	ConfigDir      string
+	SettingsFile   string
+	BackupsDir     string
+	StockBackup    string
+	StockSHAFile   string
+	StateFile      string
+	StateDir       string
+	ReportsDir     string
+	LogsDir        string
+	ToolLog        string
+	SteamLaunchURL string
+}
+
+// Env is the subset of the process environment that config reads.
+type Env func(key string) (string, bool)
+
+// OSEnv reads the real process environment.
+func OSEnv(key string) (string, bool) {
+	return os.LookupEnv(key)
+}
+
+// Build derives every path from the repo and game folders. It does no I/O.
+// An empty scc, userData or crashReports takes the default location.
+func Build(repo, gameDir, scc, userData, crashReports string) Paths {
+	home, _ := os.UserHomeDir()
+	if userData == "" {
+		userData = filepath.Join(home, "Library", "Application Support", "CD Projekt Red", "Cyberpunk 2077")
+	}
+	if crashReports == "" {
+		crashReports = filepath.Join(home, "Library", "Logs", "DiagnosticReports")
+	}
+	if scc == "" {
+		scc = filepath.Join(gameDir, "engine", "tools", "scc")
+	}
+	scriptsRoot := filepath.Join(gameDir, "r6", "scripts")
+	cacheDir := filepath.Join(gameDir, "r6", "cache")
+	backups := filepath.Join(repo, "backups")
+	stock := filepath.Join(backups, "final.redscripts.stock")
+	state := filepath.Join(repo, "state")
+	logs := filepath.Join(repo, "logs")
+	return Paths{
+		Repo:           repo,
+		GameDir:        gameDir,
+		SCC:            scc,
+		ScriptsRoot:    scriptsRoot,
+		OwnedScripts:   filepath.Join(scriptsRoot, "cp2077"),
+		ScriptCache:    filepath.Join(cacheDir, "final.redscripts"),
+		ScriptCacheBK:  filepath.Join(cacheDir, "final.redscripts.bk"),
+		Dylib:          filepath.Join(gameDir, "engine", "tools", "libscc_lib.dylib"),
+		InfoPlist:      filepath.Join(gameDir, "Cyberpunk2077.app", "Contents", "Info.plist"),
+		UserData:       userData,
+		CrashReports:   crashReports,
+		ModsDir:        filepath.Join(repo, "mods"),
+		ConfigDir:      filepath.Join(repo, "config"),
+		SettingsFile:   filepath.Join(repo, "config", "settings.json"),
+		BackupsDir:     backups,
+		StockBackup:    stock,
+		StockSHAFile:   stock + ".sha256",
+		StateFile:      filepath.Join(state, "state.json"),
+		StateDir:       state,
+		ReportsDir:     filepath.Join(repo, "reports"),
+		LogsDir:        logs,
+		ToolLog:        filepath.Join(logs, "cp2077.log"),
+		SteamLaunchURL: SteamLaunchURL,
+	}
+}
+
+type localConfig struct {
+	GameDir string `json:"game_dir"`
+	SCC     string `json:"scc"`
+}
+
+// Load resolves the paths for the repo at repo. It reads config.local.json
+// when present and applies the environment overrides.
+func Load(repo string, env Env) (Paths, error) {
+	home, _ := os.UserHomeDir()
+	gameDir := filepath.Join(home, "Library", "Application Support", "Steam", "steamapps", "common", "Cyberpunk 2077")
+	var scc string
+
+	data, err := os.ReadFile(filepath.Join(repo, "config.local.json"))
+	switch {
+	case err == nil:
+		var cfg localConfig
+		if err := json.Unmarshal(data, &cfg); err != nil {
+			return Paths{}, fmt.Errorf("config.local.json is not valid JSON: %w", err)
+		}
+		if cfg.GameDir != "" {
+			gameDir = cfg.GameDir
+		}
+		scc = cfg.SCC
+	case !errors.Is(err, fs.ErrNotExist):
+		return Paths{}, fmt.Errorf("read config.local.json: %w", err)
+	}
+
+	if v, ok := env("CP2077_GAME_DIR"); ok {
+		gameDir = v
+	}
+	if v, ok := env("CP2077_SCC"); ok {
+		scc = v
+	}
+	gameDir = ExpandHome(gameDir)
+	if scc != "" {
+		scc = ExpandHome(scc)
+	}
+	return Build(repo, gameDir, scc, "", ""), nil
+}
+
+// ExpandHome replaces a leading "~/" with the home directory.
+func ExpandHome(p string) string {
+	if p != "~" && !strings.HasPrefix(p, "~/") {
+		return p
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return p
+	}
+	return filepath.Join(home, strings.TrimPrefix(p, "~"))
+}
+
+// FindRepo walks up from start looking for the repo's go.mod. It returns the
+// directory holding it.
+func FindRepo(start string) (string, error) {
+	dir := start
+	for {
+		data, err := os.ReadFile(filepath.Join(dir, "go.mod"))
+		if err == nil && strings.Contains(string(data), "module github.com/espresso20/cp2077") {
+			return dir, nil
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return "", errors.New("repo not found: run cp2077 from inside the cp2077 repo, or set CP2077_REPO")
+		}
+		dir = parent
+	}
+}
