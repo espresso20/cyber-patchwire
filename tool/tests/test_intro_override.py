@@ -1,4 +1,4 @@
-"""Test the intro override builder against a synthetic game folder."""
+"""Test the diagnostic intro override builder against a synthetic game folder."""
 
 import sys
 import tempfile
@@ -14,29 +14,36 @@ from cp2077.experiments import intro_override as io  # noqa: E402
 
 
 class BuildTest(unittest.TestCase):
-    def test_every_target_points_at_donor(self):
+    def test_each_group_gets_its_own_donor(self):
         with tempfile.TemporaryDirectory() as tmp:
-            content = Path(tmp) / "game" / "archive" / "Mac" / "content"
+            game = Path(tmp) / "game"
+            content = game / "archive" / "Mac" / "content"
             content.mkdir(parents=True)
-            donor = b"KB2j" + b"\x07" * 300
-            eng = {io.DONOR: donor}
-            vid = {}
-            for i, t in enumerate(io.TARGETS):
-                (vid if "_kr" in t or "_zht" in t else eng)[t] = b"KB2jorig%d" % i
+            eng = {}
+            donors = {}
+            for gid, (_d, dpath, _t) in io.GROUPS.items():
+                donors[gid] = b"KB2j" + gid.encode() * 50
+                eng[dpath] = donors[gid]
+            for gid, (_d, _p, targets) in io.GROUPS.items():
+                for i, t in enumerate(targets):
+                    eng[t] = b"KB2jorig%s%d" % (gid.encode(), i)
             archive.write_archive(str(content / io.ARCHIVES[0]), eng)
-            archive.write_archive(str(content / io.ARCHIVES[1]), vid or {"base\\unused.bk2": b"x"})
-            out_dir = Path(tmp) / "out"
-            arc, sizes, dsize, sha, out = io.build(Path(tmp) / "game", out_dir)
-            self.assertEqual(len(arc.records), len(io.TARGETS))
-            self.assertEqual(dsize, len(donor))
-            for t in io.TARGETS:
-                self.assertEqual(arc.read_raw(archive.fnv1a64(t)), donor)
+            archive.write_archive(str(content / io.ARCHIVES[1]), {"base\\unused.bk2": b"x"})
+            arc, report, sha, out = io.build(game, Path(tmp) / "out")
+            total = sum(len(t) for _d, _p, t in io.GROUPS.values())
+            self.assertEqual(len(arc.records), total)
+            for gid, (_d, _p, targets) in io.GROUPS.items():
+                for t in targets:
+                    self.assertEqual(arc.read_raw(io._hash(t)), donors[gid])
+            self.assertEqual(len({donors[g] for g in io.GROUPS}), len(io.GROUPS))
             self.assertTrue(archive.read_archive(str(out)).crc_ok)
-            self.assertEqual(out.name, "basegame_99_cp2077.archive")
+            self.assertEqual(out.name, "patch_99_cp2077.archive")
 
-    def test_target_list_has_no_duplicates(self):
-        self.assertEqual(len(io.TARGETS), len(set(io.TARGETS)))
-        self.assertEqual(len(io.TARGETS), 29)
+    def test_no_target_listed_twice(self):
+        hs = [io._hash(t) for _d, _p, ts in io.GROUPS.values() for t in ts]
+        self.assertEqual(len(hs), len(set(hs)))
+        donors = [io.GROUPS[g][1] for g in io.GROUPS]
+        self.assertEqual(len(donors), len(set(donors)))
 
 
 if __name__ == "__main__":

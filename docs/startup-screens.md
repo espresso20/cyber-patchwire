@@ -151,3 +151,31 @@ Candidate list: DoctorPresto/Cyberpunk-File-Types `bk2.txt` (745 paths, prefixed
 - `archive/Mac/patch/patch_99_cp2077.archive`: **override works.** The globe donor appeared during the startup sequence, with the original content still visible behind it, so some screens are layered (a video plus UI or another video). The test archive has been removed again.
 - What the user saw with the patch/ test: the globe played over the CDPR logo, the partner/studio logos, the photosensitivity warning and the content warning, and the original video kept running behind it on each. Then came "press space to continue" (the Night City loop) and the "Good evening, Night City" intro, both unchanged.
 - Working theory: each startup screen is two layers. One is a file we swapped (an overlay or alpha layer, or one of the game_intro variants). The other is a background video we did not swap. Next step: one launch with a distinct donor per group, to tell which group feeds which layer, plus a search for the unswapped background file and the files for the Night City loop and intro.
+
+## Startup screen layers: diagnostic archive (2026-11-27)
+
+Files found beyond the first test (hash-matched against the Mac indexes; nothing was decoded, no game launch):
+
+- `base\movies\fullscreen\common\intro_after_splash_screens.bk2` (engine archive, 146 MB). Skippable news clip in the Windows mod pages. Probably the "Good evening, Night City" intro. It was not swapped in the first test and played unchanged, which fits.
+- `base\movies\misc\main_menu_splash_screen-solid.bk2` and `-alpha.bk2` (video archive, 10.5 and 11.6 MB). A solid and an alpha pair, same names as a background plus an overlay. Candidate for the "press space" Night City loop. `EngagementScreenGameController` (final.reds 331310) has `m_backgroundVideo: inkVideoRef`, so that screen's video path lives in an ink widget file, not script. Not read: ink widget resources are Oodle-compressed.
+- `base\movies\fullscreen\e3_2020_loading\{splash_clean,splash_logo,transition_glitch}.bk2`: loading or breach backdrop candidates.
+- 14 Bink 2 files in `basegame_1_engine.archive` whose paths are not in any list I found (1.2 to 15.7 MB each). The engine archive holds the startup videos, so a hidden background could be one of these. 87 Bink 2 files are in the engine archive, 499 in the video archive, 82 in `ep1_2_gamedata`. Three are Bink 1 (`BIKi`) and none is startup related as far as the names say.
+- The scripts name no class or widget for the logos, the warning or the disclaimer. The only on-screen hook is `initLoadingScreenLogoLoopVideo` in `base\gameplay\gui\cp_2077.inkgamesettings`, which holds `cyberpunk2077_game_intro_message_en.bk2` (group C below).
+- Which `cyberpunk2077_game_intro*` variant a Mac Steam build picks: unknown. `_rtx` is NVIDIA, `_wb` and `_namco` are publisher logos for regions, `_stadia` is Stadia. The default file without a suffix is the likeliest on Mac. The diagnostic archive swaps the default and the four variants with different donors, so the launch tells which one plays.
+
+### Legend (build `build/intro_override/patch_99_cp2077.archive`, install as `archive/Mac/patch/patch_99_cp2077.archive`)
+
+Each group's target files are replaced with its own donor clip. The donors are real clips from the game, described by their path (I cannot decode Bink here, so the looks are inferred from the names).
+
+| Group | What is swapped | Donor (what you should see) |
+|---|---|---|
+| A | `logo_splashscreen\*` (cp_bg_alpha_faded, cp_logo_intro_{en,kr,zhs,zht}) | Nettech globe logo (the one seen last time) |
+| B | `cyberpunk2077_game_intro.bk2` (default) | red static / noise (`generic_noise_red`) |
+| H | `cyberpunk2077_game_intro_{rtx,wb,namco,stadia}` | All World Insurance ad (`ad_all_world_insurance_01`) |
+| C | `cyberpunk2077_game_intro_message_<lang>` (19) | Caliente ad (`ad_caliente_01`) |
+| D | `intro_after_splash_screens` | paperdoll anatomy scan of a woman's hand (`woman_hand`) |
+| E | `main_menu_splash_screen-solid` and `-alpha` | Chromanticore ad (`ad_chromanticore_01`) |
+| F | `e3_2020_loading\*` (3 files) | breach minigame outro (`minigame_outro`) |
+| G | 14 unnamed engine-archive videos | breach minigame intro (`minigame_intro`) |
+
+Reading the result: "if you see X, group Y feeds that layer". Globe: A. Red static: B (the default intro is the one used). All World Insurance: H (a partner variant is used instead of the default). Caliente: C. Hand scan: D. Chromanticore: E. Breach minigame outro: F. Breach minigame intro: G (a hidden background). If a layer still shows the original after all this, it is not in these 49 files. A screen that goes black or hangs points at the file group it came from. The archive is 168 MB, 49 records, one stored segment per record (the donor is stored once per target, since real archives never share segments). Build with `PYTHONPATH=tool python3 -m cp2077.experiments.intro_override`.
