@@ -3,10 +3,9 @@ package doctor
 import (
 	"io/fs"
 	"os"
-	"path/filepath"
-	"sort"
 
 	"github.com/espresso20/cp2077/internal/actionlog"
+	"github.com/espresso20/cp2077/internal/build"
 	"github.com/espresso20/cp2077/internal/config"
 	"github.com/espresso20/cp2077/internal/state"
 )
@@ -14,27 +13,9 @@ import (
 // LogTailLines is how many lines of the last build log doctor logs prints.
 const LogTailLines = 80
 
-// LastBuildLog returns the last build's log: the path in state when it
-// exists, else the newest logs/build-*.log. It returns "" when there is none.
+// LastBuildLog returns the last build's log path. See build.LastBuildLog.
 func LastBuildLog(p config.Paths, st *state.State) (string, error) {
-	last, err := st.LastBuild()
-	if err != nil {
-		return "", err
-	}
-	if last != nil && last.LogPath != nil && *last.LogPath != "" && isFile(*last.LogPath) {
-		return *last.LogPath, nil
-	}
-	if isDir(p.LogsDir) {
-		logs, err := filepath.Glob(filepath.Join(p.LogsDir, "build-*.log"))
-		if err != nil {
-			return "", err
-		}
-		if len(logs) > 0 {
-			sort.Strings(logs)
-			return logs[len(logs)-1], nil
-		}
-	}
-	return "", nil
+	return build.LastBuildLog(p, st)
 }
 
 // Logs prints the last build log's final lines. It returns 1 when there is no

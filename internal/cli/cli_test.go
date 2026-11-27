@@ -123,8 +123,10 @@ func TestModsListFormat(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("exit %d", code)
 	}
-	want := "gig_money                enabled   Doubles money\n" +
-		"hello                    disabled  Smoke test\n"
+	want := "NAME       STATE  DESCRIPTION\n" +
+		"---------  -----  -------------\n" +
+		"gig_money  [x]    Doubles money\n" +
+		"hello      [ ]    Smoke test\n"
 	if out != want {
 		t.Fatalf("output:\n%q\nwant:\n%q", out, want)
 	}
@@ -134,7 +136,7 @@ func TestModsListReportsInvalidFolders(t *testing.T) {
 	h := newHarness(t, "")
 	write(t, filepath.Join(h.p.ModsDir, "Bad Name", "x.reds"), "")
 	_, out, _ := h.run("mods", "list")
-	if !strings.Contains(out, "INVALID   name does not match") || !strings.Contains(out, "(skipped)") {
+	if !strings.Contains(out, "INVALID") || !strings.Contains(out, "name does not match") || !strings.Contains(out, "(skipped)") {
 		t.Fatalf("output: %s", out)
 	}
 }
@@ -224,7 +226,7 @@ func TestBuildAndStatusRun(t *testing.T) {
 		t.Fatalf("build exit %d, output %s", code, out)
 	}
 	code, out, _ = h.run("status")
-	if code != 0 || !strings.Contains(out, "Last build:       ok at") {
+	if code != 0 || !strings.Contains(out, "Last build") || !strings.Contains(out, "ok at") {
 		t.Fatalf("status exit %d, output %s", code, out)
 	}
 }
@@ -290,10 +292,10 @@ func TestDoctorCheckRunsAndExitsOneOnFail(t *testing.T) {
 	h.app.SteamUserdata = filepath.Join(t.TempDir(), "userdata")
 	code, out, _ := h.run("doctor", "check")
 	// The harness has no stock backup, so the check fails and exits 1.
-	if code != 1 || !strings.Contains(out, "FAIL  stock backup: missing: ") {
+	if code != 1 || !strings.Contains(out, "[FAIL]  stock backup") || !strings.Contains(out, "missing: ") {
 		t.Fatalf("exit %d, output %q", code, out)
 	}
-	if !strings.Contains(out, "PASS  quarantine: not set on scc") {
+	if !strings.Contains(out, "[ OK ]  quarantine") || !strings.Contains(out, "not set on scc") {
 		t.Errorf("quarantine line missing from %q", out)
 	}
 }

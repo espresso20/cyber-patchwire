@@ -10,6 +10,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -20,6 +22,7 @@ import (
 	"github.com/espresso20/cp2077/internal/doctor"
 	"github.com/espresso20/cp2077/internal/game"
 	"github.com/espresso20/cp2077/internal/mods"
+	"github.com/espresso20/cp2077/internal/ui"
 )
 
 // App holds the paths and the side-effect boundaries. Tests replace the
@@ -41,6 +44,13 @@ type App struct {
 	Editor func(args []string) error
 	// Getenv reads environment variables for the editor choice.
 	Getenv func(string) string
+	// noColor is the --no-color flag.
+	noColor bool
+}
+
+// theme picks plain or styled output for Out. See ui.Detect.
+func (a *App) theme() ui.Theme {
+	return ui.Detect(a.Out, a.noColor)
 }
 
 // exitError carries a process exit code through cobra without printing.
@@ -83,6 +93,7 @@ func (a *App) root() *cobra.Command {
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}
+	root.PersistentFlags().BoolVar(&a.noColor, "no-color", false, "plain output: no colour, ASCII borders (also NO_COLOR)")
 	root.AddCommand(a.statusCmd(), a.modsCmd(), a.buildCmd(), a.launchCmd(), a.resetCmd(), a.doctorCmd())
 	return root
 }
@@ -93,11 +104,14 @@ func (a *App) statusCmd() *cobra.Command {
 		Short: "show game version, cache state, mods and last build",
 		Args:  cobra.NoArgs,
 		RunE: func(*cobra.Command, []string) error {
-			lines, err := game.StatusLines(a.Paths)
+			snap, err := game.Status(a.Paths)
 			if err != nil {
 				return err
 			}
-			a.printLines(lines)
+			th := a.theme()
+			a.say(th.StatusBar(snap.Bar))
+			a.say("")
+			a.say(th.Panel("Status", th.FieldLines(snap.Fields), ui.Primary))
 			return nil
 		},
 	}
@@ -127,6 +141,9 @@ func (a *App) doctorSubCmd(name, short string, bisect bool) *cobra.Command {
 		Short: short,
 		Args:  cobra.NoArgs,
 		RunE: func(*cobra.Command, []string) error {
+			if name == "check" {
+				return a.doctorCheck()
+			}
 			code, err := doctor.Run(a.Paths, name, abort, a.doctorEnv())
 			if err != nil {
 				return err
@@ -141,6 +158,32 @@ func (a *App) doctorSubCmd(name, short string, bisect bool) *cobra.Command {
 		c.Flags().BoolVar(&abort, "abort", false, "abort a bisect session and restore the original mod set")
 	}
 	return c
+}
+
+// doctorCheck prints the checks as a table of badge, item and detail.
+func (a *App) doctorCheck() error {
+	env := a.doctorEnv()
+	runner := env.Runner
+	if runner == nil {
+		runner = doctor.ExecRunner{}
+	}
+	checks, code, err := doctor.CheckReport(a.Paths, runner, env.SteamUserdata)
+	if err != nil {
+		return err
+	}
+	var rows [][]string
+	th := a.theme()
+	for _, c := range checks {
+		rows = append(rows, []string{th.Badge(ui.LevelOf(c.Status)), c.Label, c.Detail})
+		for _, item := range c.Extra {
+			rows = append(rows, []string{"", "  " + item, ""})
+		}
+	}
+	a.say(th.Table([]string{"STATUS", "ITEM", "DETAIL"}, rows))
+	if code != 0 {
+		return &exitError{code: code}
+	}
+	return nil
 }
 
 // doctorEnv wires doctor to the app's runner, compiler and input. Without a
@@ -178,6 +221,7 @@ func (a *App) buildCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			a.buildPanel(res)
 			if res.Status == "failed" {
 				return &exitError{code: 1}
 			}
@@ -209,11 +253,15 @@ func (a *App) launchCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			th := a.theme()
+			a.buildPanel(res.Build)
 			if res.Failed {
 				a.say("Build failed. The game was not launched.")
 				return &exitError{code: 1}
 			}
-			a.say(fmt.Sprintf("Launch requested at %s.", res.Time))
+			a.say("")
+			a.say(th.Bold(ui.Accent, "Jacking in…"))
+			a.say(th.Paint(ui.Dim, a.Paths.SteamLaunchURL))
 			a.say("If the game crashes, run: cp2077 doctor crash")
 			return nil
 		},
@@ -429,15 +477,16 @@ func (a *App) modsList() error {
 	if len(cat.Mods) == 0 && len(cat.Invalid) == 0 {
 		a.say(fmt.Sprintf("No mods in %s.", a.Paths.ModsDir))
 	}
+	th := a.theme()
+	var rows [][]string
 	for _, m := range cat.Mods {
-		flag := "disabled"
-		if m.Enabled {
-			flag = "enabled "
-		}
-		a.say(fmt.Sprintf("%-24s %s  %s", m.Name, flag, m.Description))
+		rows = append(rows, []string{m.Name, th.Toggle(m.Enabled), m.Description})
 	}
 	for _, i := range cat.Invalid {
-		a.say(fmt.Sprintf("%-24s INVALID   %s (skipped)", i.Name, i.Reason))
+		rows = append(rows, []string{i.Name, th.Paint(ui.Fail, "INVALID"), i.Reason + " (skipped)"})
+	}
+	if len(rows) > 0 {
+		a.say(th.Table([]string{"NAME", "STATE", "DESCRIPTION"}, rows))
 	}
 	a.warn(cat.Warnings())
 	return actionlog.Record(a.Paths.ToolLog, "mods list", "ok", []string{a.Paths.ModsDir})
@@ -469,6 +518,43 @@ func rangeDisplay(s mods.Setting) string {
 		return "-"
 	}
 	return s.BoundText(*s.Min) + " to " + s.BoundText(*s.Max)
+}
+
+// buildPanel shows the outcome of a build: green on success, cyan when the
+// build was skipped as unchanged, red when it failed.
+func (a *App) buildPanel(res build.Result) {
+	th := a.theme()
+	switch res.Status {
+	case "ok":
+		lines := []string{
+			fmt.Sprintf("%d mods compiled, %s warnings", len(res.Enabled), countText(res.Warnings)),
+			fmt.Sprintf("Duration %.1fs", res.Duration.Seconds()),
+		}
+		a.say(th.Panel("Build", lines, ui.OK))
+	case "skipped":
+		a.say(th.Panel("Build", []string{"Up to date"}, ui.Accent))
+	case "failed":
+		lines := []string{"Errors: " + countText(res.Errors)}
+		names := make([]string, 0, len(res.Attributed))
+		for name := range res.Attributed {
+			names = append(names, name)
+		}
+		sort.Strings(names)
+		for _, name := range names {
+			lines = append(lines, "Mod: "+name)
+		}
+		if res.LogPath != "" {
+			lines = append(lines, "Log: "+res.LogPath)
+		}
+		a.say(th.Panel("Build failed", lines, ui.Fail))
+	}
+}
+
+func countText(v *int) string {
+	if v == nil {
+		return "?"
+	}
+	return strconv.Itoa(*v)
 }
 
 func (a *App) say(line string) {

@@ -12,7 +12,6 @@ import (
 	"github.com/espresso20/cp2077/internal/actionlog"
 	"github.com/espresso20/cp2077/internal/build"
 	"github.com/espresso20/cp2077/internal/config"
-	"github.com/espresso20/cp2077/internal/mods"
 	"github.com/espresso20/cp2077/internal/state"
 )
 
@@ -28,100 +27,6 @@ type OpenCommand struct{}
 // Open runs the macOS open command.
 func (OpenCommand) Open(url string) error {
 	return exec.Command("open", url).Run()
-}
-
-// StatusLines is the read-only summary printed by "status". It writes nothing
-// except the action log line.
-func StatusLines(p config.Paths) ([]string, error) {
-	st, err := state.Load(p.StateFile)
-	if err != nil {
-		return nil, err
-	}
-	version := build.GameVersion(p)
-	stockSHA, stockVersion, stockNote, err := EffectiveStock(p, st)
-	if err != nil {
-		return nil, err
-	}
-	cacheKind, _, err := build.CacheKind(p, st)
-	if err != nil {
-		return nil, err
-	}
-	cat, err := mods.Discover(p.ModsDir, p.SettingsFile)
-	if err != nil {
-		return nil, err
-	}
-	var enabled []string
-	for _, m := range cat.Enabled() {
-		enabled = append(enabled, m.Name)
-	}
-	last, err := st.LastBuild()
-	if err != nil {
-		return nil, err
-	}
-	launch, err := st.LastLaunch()
-	if err != nil {
-		return nil, err
-	}
-
-	buildText := "none recorded"
-	if last != nil {
-		buildText = fmt.Sprintf("%s at %s", orNone(last.Result), orNone(last.Time))
-		if last.Errors != nil {
-			buildText += fmt.Sprintf(" (warnings %s, errors %s)", intText(last.Warnings), intText(last.Errors))
-		}
-	}
-
-	sccText := "missing"
-	if isFile(p.SCC) {
-		sccText = "present"
-		if info, err := os.Stat(p.SCC); err == nil && info.Mode().Perm()&0o111 == 0 {
-			sccText += " (not executable)"
-		}
-	}
-
-	stockRecord := stockNote
-	if stockSHA != "" {
-		stockRecord += " (sha256 " + stockSHA[:12] + ")"
-	}
-
-	enabledText := fmt.Sprint(len(enabled))
-	if len(enabled) > 0 {
-		enabledText += " (" + strings.Join(enabled, ", ") + ")"
-	}
-
-	launchText := "none recorded"
-	if launch != nil && launch.Time != "" {
-		launchText = launch.Time
-	}
-
-	lines := []string{
-		fmt.Sprintf("Game version:     %s (stock recorded: %s)", orUnknown(version), orNone2(stockVersion)),
-		fmt.Sprintf("Game folder:      %s (%s)", p.GameDir, presentOrMissing(isDir(p.GameDir))),
-		"scc:              " + sccText,
-		fmt.Sprintf("Stock backup:     %s (%s)", presentOrMissing(isFile(p.StockBackup)), p.StockBackup),
-		"Stock record:     " + stockRecord,
-		fmt.Sprintf("Cache state:      %s (%s)", cacheKind, filepath.Base(p.ScriptCache)),
-		fmt.Sprintf("Cache .bk file:   %s (%s)", presentOrAbsent(isFile(p.ScriptCacheBK)), filepath.Base(p.ScriptCacheBK)),
-		"Enabled mods:     " + enabledText,
-	}
-	if len(cat.Invalid) > 0 {
-		names := make([]string, 0, len(cat.Invalid))
-		for _, i := range cat.Invalid {
-			names = append(names, i.Name)
-		}
-		lines = append(lines, fmt.Sprintf("Invalid mod folders: %d (%s)", len(cat.Invalid), strings.Join(names, ", ")))
-	}
-	lines = append(lines,
-		"Last build:       "+buildText,
-		"Last launch:      "+launchText,
-	)
-	if cacheKind == "unknown" {
-		lines = append(lines, "Note: the live cache matches neither the stock backup nor the last build.")
-	}
-	if err := actionlog.Record(p.ToolLog, "status", "ok", []string{p.StateFile}); err != nil {
-		return nil, err
-	}
-	return lines, nil
 }
 
 // EffectiveStock reads the stock record without writing. A backup that state
@@ -163,6 +68,7 @@ type LaunchResult struct {
 	Built  bool
 	Failed bool
 	Time   string
+	Build  build.Result
 }
 
 // Launch builds (skipping when unchanged), stops if the build failed, records
@@ -173,7 +79,7 @@ func Launch(p config.Paths, opts build.Options, opener Opener) (LaunchResult, er
 		return LaunchResult{}, err
 	}
 	if res.Status == "failed" {
-		return LaunchResult{Failed: true}, nil
+		return LaunchResult{Failed: true, Build: res}, nil
 	}
 	st, err := state.Load(p.StateFile)
 	if err != nil {
@@ -196,7 +102,7 @@ func Launch(p config.Paths, opts build.Options, opener Opener) (LaunchResult, er
 	if err := actionlog.Record(p.ToolLog, "launch", "ok", nil); err != nil {
 		return LaunchResult{}, err
 	}
-	return LaunchResult{Built: true, Time: now}, nil
+	return LaunchResult{Built: true, Time: now, Build: res}, nil
 }
 
 // ResetOptions controls a reset.

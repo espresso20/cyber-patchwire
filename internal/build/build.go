@@ -53,6 +53,7 @@ type Result struct {
 	CacheSHA   string
 	Notes      []string
 	Compiled   bool
+	Duration   time.Duration
 }
 
 // Preflight checks that the game folder and scc exist and scc is executable.
@@ -77,7 +78,15 @@ func Preflight(p config.Paths) error {
 }
 
 // Run runs the full build.
+// Run builds, timing the whole run into Result.Duration.
 func Run(p config.Paths, opts Options) (Result, error) {
+	start := time.Now()
+	res, err := run(p, opts)
+	res.Duration = time.Since(start)
+	return res, err
+}
+
+func run(p config.Paths, opts Options) (Result, error) {
 	notify := opts.Notify
 	if notify == nil {
 		notify = func(string) {}
@@ -438,4 +447,27 @@ func sortedStrings(in []string) []string {
 	out := append([]string(nil), in...)
 	sort.Strings(out)
 	return out
+}
+
+// LastBuildLog returns the last build's log: the path in state when it
+// exists, else the newest logs/build-*.log. It returns "" when there is none.
+func LastBuildLog(p config.Paths, st *state.State) (string, error) {
+	last, err := st.LastBuild()
+	if err != nil {
+		return "", err
+	}
+	if last != nil && last.LogPath != nil && *last.LogPath != "" && isFile(*last.LogPath) {
+		return *last.LogPath, nil
+	}
+	if isDir(p.LogsDir) {
+		logs, err := filepath.Glob(filepath.Join(p.LogsDir, "build-*.log"))
+		if err != nil {
+			return "", err
+		}
+		if len(logs) > 0 {
+			sort.Strings(logs)
+			return logs[len(logs)-1], nil
+		}
+	}
+	return "", nil
 }

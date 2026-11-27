@@ -357,29 +357,38 @@ func syncProblems(owned string, enabled []mods.Mod) ([]string, error) {
 	return problems, nil
 }
 
+// CheckReport runs every check, records the action and returns the checks
+// with the exit code: 1 when any check failed, else 0.
+func CheckReport(p config.Paths, r Runner, steamUserdata string) ([]Check, int, error) {
+	checks, err := Checks(p, r, steamUserdata)
+	if err != nil {
+		return nil, 0, err
+	}
+	code := 0
+	for _, c := range checks {
+		if c.Status == "FAIL" {
+			code = 1
+		}
+	}
+	if err := actionlog.Record(p.ToolLog, "doctor check", "ok", nil); err != nil {
+		return nil, 0, err
+	}
+	return checks, code, nil
+}
+
 // RunCheck prints every check line through notify, records the action and
 // returns 1 when any check failed, else 0.
 func RunCheck(p config.Paths, r Runner, steamUserdata string, notify func(string)) (int, error) {
-	checks, err := Checks(p, r, steamUserdata)
+	checks, code, err := CheckReport(p, r, steamUserdata)
 	if err != nil {
 		return 0, err
 	}
-	failed := false
 	for _, c := range checks {
 		for _, line := range c.Lines() {
 			notify(line)
 		}
-		if c.Status == "FAIL" {
-			failed = true
-		}
 	}
-	if err := actionlog.Record(p.ToolLog, "doctor check", "ok", nil); err != nil {
-		return 0, err
-	}
-	if failed {
-		return 1, nil
-	}
-	return 0, nil
+	return code, nil
 }
 
 // readShaFile returns the first hash in a shasum-format file, or "".
