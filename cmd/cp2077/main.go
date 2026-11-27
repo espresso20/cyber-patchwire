@@ -38,14 +38,10 @@ func run() int {
 	return app.Run(os.Args[1:])
 }
 
-// findRepo uses CP2077_REPO when set, else the repo above the working directory.
+// findRepo picks the repo: CP2077_REPO, then the executable's repo, then the
+// working directory's repo. See config.ResolveRepo.
 func findRepo() (string, error) {
-	if v := os.Getenv("CP2077_REPO"); v != "" {
-		return v, nil
-	}
-	cwd, err := os.Getwd()
-	if err != nil {
-		return "", err
-	}
-	return config.FindRepo(cwd)
+	exe, _ := os.Executable()
+	cwd, _ := os.Getwd()
+	return config.ResolveRepo(config.OSEnv, exe, cwd)
 }

@@ -7,8 +7,6 @@ import (
 	"testing"
 )
 
-func noEnv(string) (string, bool) { return "", false }
-
 func TestDefaultsFollowTheSpecPaths(t *testing.T) {
 	p := Build("/repo", "/game", "", "/ud", "/crash")
 	checks := map[string][2]string{
@@ -112,5 +110,116 @@ func TestFindRepoFailsOutsideTheRepo(t *testing.T) {
 	_, err := FindRepo(t.TempDir())
 	if err == nil || !strings.Contains(err.Error(), "CP2077_REPO") {
 		t.Fatalf("expected a clear error, got %v", err)
+	}
+}
+
+// makeRepo writes a fake repo root: go.mod naming the module, and mods/ when withMods.
+func makeRepo(t *testing.T, dir string, withMods bool) string {
+	t.Helper()
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module github.com/espresso20/cp2077\n\ngo 1.26.0\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if withMods {
+		if err := os.MkdirAll(filepath.Join(dir, "mods"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return dir
+}
+
+func noEnv(string) (string, bool) { return "", false }
+
+func TestResolveRepoEnvWins(t *testing.T) {
+	root := t.TempDir()
+	exeRepo := makeRepo(t, filepath.Join(root, "exe"), true)
+	cwdRepo := makeRepo(t, filepath.Join(root, "cwd"), true)
+	env := func(k string) (string, bool) {
+		if k == "CP2077_REPO" {
+			return "/elsewhere", true
+		}
+		return "", false
+	}
+	got, err := ResolveRepo(env, filepath.Join(exeRepo, "bin", "cp2077"), cwdRepo)
+	if err != nil || got != "/elsewhere" {
+		t.Fatalf("got %q, %v; want the CP2077_REPO value", got, err)
+	}
+}
+
+func TestResolveRepoUsesExecutableBeforeCwd(t *testing.T) {
+	root := t.TempDir()
+	exeRepo := makeRepo(t, filepath.Join(root, "exe"), true)
+	cwdRepo := makeRepo(t, filepath.Join(root, "cwd"), true)
+	exe := filepath.Join(exeRepo, "bin", "cp2077-go")
+	mustWriteFile(t, exe)
+	want, _ := filepath.EvalSymlinks(exeRepo)
+	got, err := ResolveRepo(noEnv, exe, cwdRepo)
+	if err != nil || got != want {
+		t.Fatalf("got %q, %v; want %q", got, err, want)
+	}
+}
+
+func TestResolveRepoFollowsSymlinkedExecutable(t *testing.T) {
+	root := t.TempDir()
+	exeRepo := makeRepo(t, filepath.Join(root, "exe"), true)
+	target := filepath.Join(exeRepo, "bin", "cp2077-go")
+	mustWriteFile(t, target)
+	linkDir := filepath.Join(root, "home", ".local", "bin")
+	if err := os.MkdirAll(linkDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(linkDir, "cp2077")
+	if err := os.Symlink(target, link); err != nil {
+		t.Fatal(err)
+	}
+	cwdRepo := makeRepo(t, filepath.Join(root, "cwd"), true)
+	got, err := ResolveRepo(noEnv, link, cwdRepo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, _ := filepath.EvalSymlinks(exeRepo)
+	if got != want {
+		t.Fatalf("got %q, want the repo behind the link %q", got, want)
+	}
+}
+
+func TestResolveRepoNeedsModsFolderForExecutable(t *testing.T) {
+	root := t.TempDir()
+	noMods := makeRepo(t, filepath.Join(root, "exe"), false)
+	cwdRepo := makeRepo(t, filepath.Join(root, "cwd"), true)
+	exe := filepath.Join(noMods, "bin", "cp2077-go")
+	mustWriteFile(t, exe)
+	got, err := ResolveRepo(noEnv, exe, cwdRepo)
+	if err != nil || got != cwdRepo {
+		t.Fatalf("got %q, %v; want the working directory repo %q", got, err, cwdRepo)
+	}
+}
+
+func TestResolveRepoFallsBackToCwd(t *testing.T) {
+	root := t.TempDir()
+	cwdRepo := makeRepo(t, filepath.Join(root, "cwd"), true)
+	exe := filepath.Join(root, "loose", "cp2077")
+	mustWriteFile(t, exe)
+	got, err := ResolveRepo(noEnv, exe, filepath.Join(cwdRepo, "sub"))
+	if err != nil || got != cwdRepo {
+		t.Fatalf("got %q, %v; want %q", got, err, cwdRepo)
+	}
+}
+
+func TestResolveRepoFailsWhenNothingMatches(t *testing.T) {
+	if _, err := ResolveRepo(noEnv, "", t.TempDir()); err == nil {
+		t.Error("no error when no repo is found")
+	}
+}
+
+func mustWriteFile(t *testing.T, p string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(p, []byte("bin"), 0o755); err != nil { //nolint:gosec // test binary stand-in
+		t.Fatal(err)
 	}
 }

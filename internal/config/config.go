@@ -173,3 +173,49 @@ func FindRepo(start string) (string, error) {
 		dir = parent
 	}
 }
+
+// ResolveRepo picks the repo, in this order: CP2077_REPO when set, the repo
+// that holds the executable (symlinks resolved), then the working directory.
+func ResolveRepo(env Env, executable, cwd string) (string, error) {
+	if v, ok := env("CP2077_REPO"); ok && v != "" {
+		return v, nil
+	}
+	if executable != "" {
+		if resolved, err := filepath.EvalSymlinks(executable); err == nil {
+			if repo, ok := walkUpForRepo(filepath.Dir(resolved)); ok {
+				return repo, nil
+			}
+		}
+	}
+	if cwd != "" {
+		if repo, err := FindRepo(cwd); err == nil {
+			return repo, nil
+		}
+	}
+	return "", errors.New("repo not found: run cp2077 from inside the cp2077 repo, or set CP2077_REPO")
+}
+
+// walkUpForRepo walks up from start to the first folder that holds the repo's
+// go.mod and a mods/ folder.
+func walkUpForRepo(start string) (string, bool) {
+	dir := start
+	for {
+		if isRepoRoot(dir) {
+			return dir, true
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return "", false
+		}
+		dir = parent
+	}
+}
+
+func isRepoRoot(dir string) bool {
+	data, err := os.ReadFile(filepath.Join(dir, "go.mod"))
+	if err != nil || !strings.Contains(string(data), "module github.com/espresso20/cp2077") {
+		return false
+	}
+	info, err := os.Stat(filepath.Join(dir, "mods"))
+	return err == nil && info.IsDir()
+}
