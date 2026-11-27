@@ -53,18 +53,30 @@ func TestSetupCheckExitsZeroWhenAllDone(t *testing.T) {
 	}
 }
 
-func TestSetupWithoutCheckPrintsWizardLineAndExitsZero(t *testing.T) {
+func TestSetupWithoutCheckPrintsChecklistAndWizardHintAndExitsZero(t *testing.T) {
 	h := newHarness(t, "")
 	h.app.SteamUserdata = filepath.Join(t.TempDir(), "userdata")
 	code, out, _ := h.run("setup")
 	if code != 0 {
 		t.Fatalf("exit %d", code)
 	}
-	if !strings.HasPrefix(out, "The interactive setup wizard is not built yet.\n") {
-		t.Errorf("output does not start with the wizard line:\n%s", out)
-	}
 	if !strings.Contains(out, "[TODO]  Stock script backup") {
 		t.Errorf("checklist missing from output:\n%s", out)
+	}
+	if !strings.HasSuffix(out, "\n\nRun cp2077 setup in a terminal for the interactive wizard.\n") {
+		t.Errorf("output does not end with the wizard hint:\n%s", out)
+	}
+	if strings.Contains(out, "not built yet") {
+		t.Errorf("old wizard line still printed:\n%s", out)
+	}
+}
+
+func TestSetupCheckHasNoWizardHint(t *testing.T) {
+	h := newHarness(t, "")
+	h.app.SteamUserdata = filepath.Join(t.TempDir(), "userdata")
+	_, out, _ := h.run("setup", "--check")
+	if strings.Contains(out, "interactive wizard") {
+		t.Errorf("--check printed the wizard hint:\n%s", out)
 	}
 }
 

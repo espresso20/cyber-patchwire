@@ -21,6 +21,7 @@ import (
 	"github.com/espresso20/cp2077/internal/doctor"
 	"github.com/espresso20/cp2077/internal/game"
 	"github.com/espresso20/cp2077/internal/mods"
+	"github.com/espresso20/cp2077/internal/setup"
 	"github.com/espresso20/cp2077/internal/ui"
 )
 
@@ -43,6 +44,17 @@ type App struct {
 	Editor func(args []string) error
 	// Getenv reads environment variables for the editor choice.
 	Getenv func(string) string
+	// Home is the home folder for the game search and the Steam libraries.
+	// Empty means the real home folder.
+	Home string
+	// Applications is the /Applications folder for the game search. Empty
+	// means /Applications.
+	Applications string
+	// Downloader fetches the redscript release. Nil means the real GitHub download.
+	Downloader setup.Downloader
+	// Release is the redscript release to install. Zero means the pinned
+	// setup.DefaultRelease.
+	Release setup.Release
 	// noColor is the --no-color flag.
 	noColor bool
 }

@@ -2,17 +2,24 @@ package cli
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 
 	"github.com/spf13/cobra"
 
+	"github.com/espresso20/cp2077/internal/config"
 	"github.com/espresso20/cp2077/internal/doctor"
 	"github.com/espresso20/cp2077/internal/setup"
 	"github.com/espresso20/cp2077/internal/ui"
 )
 
+// wizardHint is printed after the checklist. The interactive wizard is not
+// wired yet, so this line says so in every case.
+const wizardHint = "Run cp2077 setup in a terminal for the interactive wizard."
+
 // setupCmd prints the setup checklist. --check exits 0 when every step is
-// Done and 1 otherwise. Without --check the output is the same, with a note
-// that the wizard is not built yet, and the exit code is 0.
+// Done and 1 otherwise. Without --check the output is the same, with the
+// wizard hint, and the exit code is 0. The subcommands do one setup job each.
 func (a *App) setupCmd() *cobra.Command {
 	var check bool
 	c := &cobra.Command{
@@ -24,22 +31,118 @@ func (a *App) setupCmd() *cobra.Command {
 		},
 	}
 	c.Flags().BoolVar(&check, "check", false, "print the checklist; exit 0 when all done, 1 otherwise")
+	c.AddCommand(a.setupFindGameCmd(), a.setupSetGameCmd(), a.setupInstallRedscriptCmd())
 	return c
+}
+
+func (a *App) setupFindGameCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "find-game",
+		Short: "look for the game in Steam, Applications and GOG folders",
+		Args:  cobra.NoArgs,
+		RunE: func(*cobra.Command, []string) error {
+			home := a.homeDir()
+			libs, err := setup.SteamLibraries(home)
+			if err != nil {
+				return err
+			}
+			found := setup.FindGamesIn(home, a.applicationsDir(), libs)
+			if len(found) == 0 {
+				_, _ = fmt.Fprintln(a.Err, "No game folder found.")
+				return &exitError{code: 1}
+			}
+			for _, c := range found {
+				a.say(fmt.Sprintf("%s  %s  %s", c.Path, c.Source, c.Version))
+			}
+			return nil
+		},
+	}
+}
+
+func (a *App) setupSetGameCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "set-game <dir>",
+		Short: "save the game folder to config.local.json",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(_ *cobra.Command, args []string) error {
+			dir, err := filepath.Abs(config.ExpandHome(args[0]))
+			if err != nil {
+				return err
+			}
+			if err := setup.ValidGameDir(dir); err != nil {
+				return err
+			}
+			if err := setup.SaveGameDir(a.Paths.Repo, dir); err != nil {
+				return err
+			}
+			a.say(dir)
+			return nil
+		},
+	}
+}
+
+func (a *App) setupInstallRedscriptCmd() *cobra.Command {
+	var yes bool
+	c := &cobra.Command{
+		Use:   "install-redscript",
+		Short: "download redscript 1.0.2 from GitHub and install it into the game",
+		Args:  cobra.NoArgs,
+		RunE: func(*cobra.Command, []string) error {
+			// The game folder must already be the game: the install would
+			// otherwise create engine/tools inside an empty folder.
+			if err := setup.ValidGameDir(a.Paths.GameDir); err != nil {
+				return err
+			}
+			rel := a.Release
+			if rel.URL == "" {
+				rel = setup.DefaultRelease
+			}
+			tools := filepath.Join(a.Paths.GameDir, "engine", "tools")
+			question := fmt.Sprintf("Download redscript %s from GitHub and install it into %s? [y/N] ", rel.Version, tools)
+			if !yes && !a.confirm(question) {
+				a.say("Nothing changed.")
+				return nil
+			}
+			dl := a.Downloader
+			if dl == nil {
+				dl = setup.HTTPDownloader{}
+			}
+			return setup.InstallRedscript(a.Paths, rel, dl, a.setupRunner(), a.say)
+		},
+	}
+	c.Flags().BoolVar(&yes, "yes", false, "install without asking")
+	return c
+}
+
+// setupRunner is the doctor Runner, the real one unless a test replaced it.
+func (a *App) setupRunner() doctor.Runner {
+	if a.Runner != nil {
+		return a.Runner
+	}
+	return doctor.ExecRunner{}
+}
+
+func (a *App) homeDir() string {
+	if a.Home != "" {
+		return a.Home
+	}
+	home, _ := os.UserHomeDir()
+	return home
+}
+
+func (a *App) applicationsDir() string {
+	if a.Applications != "" {
+		return a.Applications
+	}
+	return "/Applications"
 }
 
 // setupReport prints the steps as a table of badge, item and detail, then the
 // numbered todo list of every step that is not Done.
 func (a *App) setupReport(check bool) error {
 	env := a.doctorEnv()
-	runner := env.Runner
-	if runner == nil {
-		runner = doctor.ExecRunner{}
-	}
-	steps := setup.Steps(a.Paths, runner, env.SteamUserdata)
+	steps := setup.Steps(a.Paths, a.setupRunner(), env.SteamUserdata)
 	th := a.theme()
-	if !check {
-		a.say("The interactive setup wizard is not built yet.")
-	}
 	var rows [][]string
 	for _, s := range steps {
 		rows = append(rows, []string{setup.Badge(th, s.State), s.Title, s.Detail})
@@ -57,6 +160,10 @@ func (a *App) setupReport(check bool) error {
 		}
 	}
 
+	if !check {
+		a.say("")
+		a.say(wizardHint)
+	}
 	if check && setup.Open(steps) > 0 {
 		return &exitError{code: 1}
 	}
