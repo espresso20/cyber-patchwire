@@ -139,3 +139,7 @@ Candidate list: DoctorPresto/Cyberpunk-File-Types `bk2.txt` (745 paths, prefixed
 - Biggest risk: override precedence on Mac. Second: unknown blank-file tolerance. Third: the mapping from file to screen, in particular the warning.
 - Cheaper alternative still on the table: `-skipStartScreen` (above).
 - Note: a fetched TCRF page contained text addressed to automated agents (asking for file writes and money transfers). Ignored.
+
+## Verified
+
+- 2026-11-27, game 2.5.0: `-skipStartScreen` passed through `steam://run/1091500//-skipStartScreen/` skips the "press any key" screen on Mac. `cp2077 launch` uses it.
