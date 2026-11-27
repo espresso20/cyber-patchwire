@@ -615,3 +615,43 @@ func TestModsListFitsEightyColumns(t *testing.T) {
 		}
 	}
 }
+
+func TestModsDescriptionWrapsInFull(t *testing.T) {
+	const desc = "Doubles money paid by fixer gig rewards (sts_ reward records), and then keeps doubling every reward record the fixers hand out after that point in the game"
+	be := titled()
+	be.mods[0].Description = desc
+	m := styledMods(t, be)
+	frame := stripANSI(m.View().Content)
+	lines := strings.Split(frame, "\n")
+	start := -1
+	for i, l := range lines {
+		if strings.Contains(l, "(gig_money)") {
+			start = i + 1
+			break
+		}
+	}
+	if start < 0 {
+		t.Fatalf("detail box missing:\n%s", frame)
+	}
+	var detail []string
+	for _, l := range lines[start:] {
+		if strings.Trim(strings.TrimSpace(l), "─") == "" {
+			break
+		}
+		detail = append(detail, strings.TrimSpace(l))
+	}
+	if len(detail) < 2 {
+		t.Fatalf("description should wrap onto several lines, got %q", detail)
+	}
+	if got := strings.Join(detail, " "); got != desc {
+		t.Fatalf("description not shown in full:\n got %q\nwant %q", got, desc)
+	}
+	if strings.Contains(frame, "// MODS") {
+		t.Fatalf("the Mods screen should not show the // title line:\n%s", frame)
+	}
+	for _, l := range lines {
+		if w := lipgloss.Width(l); w > 80 {
+			t.Fatalf("line is %d columns: %q", w, l)
+		}
+	}
+}

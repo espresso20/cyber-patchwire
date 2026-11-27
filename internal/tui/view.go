@@ -28,7 +28,7 @@ func (m *Model) render() string {
 		parts = append(parts, m.splash(), "")
 	}
 	parts = append(parts, m.th.StatusBar(m.snap.Bar), "")
-	if m.screen != screenMenu {
+	if m.screen != screenMenu && m.screen != screenMods {
 		parts = append(parts, m.th.Bold(ui.Primary, "// "+m.title()), "")
 	}
 	parts = append(parts, m.body())
@@ -174,8 +174,10 @@ func (m *Model) modsBody() string {
 	}
 	if mod, ok := m.selectedMod(); ok {
 		out = append(out, m.th.Rule(),
-			"  "+m.th.Bold(ui.Primary, titleOf(mod))+"  "+m.th.Paint(ui.Dim, "("+mod.Name+")"),
-			"  "+m.th.Truncate(mod.Description, max(m.th.Width-2, 0)))
+			"  "+m.th.Bold(ui.Primary, titleOf(mod))+"  "+m.th.Paint(ui.Dim, "("+mod.Name+")"))
+		for _, line := range wrapText(mod.Description, max(m.th.Width-2, 1)) {
+			out = append(out, "  "+line)
+		}
 		if m.noSettings {
 			out = append(out, "  "+m.th.Paint(ui.Warn, "This mod has no settings."))
 		}
@@ -184,6 +186,45 @@ func (m *Model) modsBody() string {
 		out = append(out, m.th.Paint(ui.Warn, "Warning: "+w))
 	}
 	return strings.Join(out, "\n")
+}
+
+// wrapText breaks s into lines of at most w columns, at spaces. A word wider
+// than w is split across lines, so no text is dropped. Empty input gives one
+// empty line.
+func wrapText(s string, w int) []string {
+	w = max(w, 1)
+	var lines []string
+	line := ""
+	for _, word := range strings.Fields(s) {
+		if lipgloss.Width(word) > w {
+			if line != "" {
+				lines = append(lines, line)
+				line = ""
+			}
+			for lipgloss.Width(word) > w {
+				r := []rune(word)
+				n := len(r)
+				for n > 1 && lipgloss.Width(string(r[:n])) > w {
+					n--
+				}
+				lines = append(lines, string(r[:n]))
+				word = string(r[n:])
+			}
+		}
+		switch {
+		case line == "":
+			line = word
+		case lipgloss.Width(line)+1+lipgloss.Width(word) <= w:
+			line += " " + word
+		default:
+			lines = append(lines, line)
+			line = word
+		}
+	}
+	if line != "" || len(lines) == 0 {
+		lines = append(lines, line)
+	}
+	return lines
 }
 
 // modsFooter is the separator and key line under the detail box.
