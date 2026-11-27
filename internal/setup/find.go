@@ -1,0 +1,165 @@
+package setup
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/espresso20/cp2077/internal/build"
+	"github.com/espresso20/cp2077/internal/config"
+	"github.com/espresso20/cp2077/internal/steam"
+)
+
+// Candidate is a folder that looks like the game. Source says where it was
+// found: Steam, Other or GOG.
+type Candidate struct {
+	Path    string
+	Source  string
+	Version string
+}
+
+// applicationsDir is /Applications. It is a variable so tests can point the
+// search somewhere else.
+var applicationsDir = "/Applications"
+
+// gameFolderName is the game's folder name under a store or Applications.
+const gameFolderName = "Cyberpunk 2077"
+
+// DefaultSteamDir is Steam's support folder for a home directory.
+func DefaultSteamDir(home string) string {
+	return filepath.Join(home, "Library", "Application Support", "Steam")
+}
+
+// SteamLibraries returns the Steam library folders for home: the default
+// Steam folder itself plus every library listed in libraryfolders.vdf.
+func SteamLibraries(home string) ([]string, error) {
+	steamDir := DefaultSteamDir(home)
+	libs, err := steam.ReadLibraryFolders(steamDir)
+	if err != nil {
+		return nil, err
+	}
+	if len(libs) == 0 {
+		libs = []string{steamDir}
+	}
+	return libs, nil
+}
+
+// FindGames looks for the game in the Steam libraries given, then in
+// /Applications, ~/Applications and ~/GOG Games. Each folder is listed once.
+func FindGames(home string, steamLibraries []string) []Candidate {
+	return FindGamesIn(home, applicationsDir, steamLibraries)
+}
+
+// FindGamesIn is FindGames with the /Applications folder given.
+func FindGamesIn(home, applications string, steamLibraries []string) []Candidate {
+	type root struct{ dir, source string }
+	var roots []root
+	for _, lib := range steamLibraries {
+		roots = append(roots, root{filepath.Join(lib, "steamapps", "common", gameFolderName), "Steam"})
+	}
+	roots = append(roots,
+		root{filepath.Join(applications, gameFolderName), "Other"},
+		root{filepath.Join(home, "Applications", gameFolderName), "Other"},
+		root{filepath.Join(home, "GOG Games", gameFolderName), "GOG"},
+	)
+
+	seen := map[string]bool{}
+	var out []Candidate
+	for _, r := range roots {
+		dir := filepath.Clean(r.dir)
+		if seen[dir] {
+			continue
+		}
+		seen[dir] = true
+		if ValidGameDir(dir) != nil {
+			continue
+		}
+		out = append(out, Candidate{
+			Path:    dir,
+			Source:  r.source,
+			Version: build.GameVersion(config.Paths{InfoPlist: infoPlist(dir)}),
+		})
+	}
+	return out
+}
+
+// ValidGameDir returns nil when dir holds the game. Otherwise the error says
+// what is missing.
+func ValidGameDir(dir string) error {
+	info, err := os.Stat(dir)
+	if err != nil || !info.IsDir() {
+		return fmt.Errorf("%s is not a folder", dir)
+	}
+	var missing []string
+	if !isFile(infoPlist(dir)) {
+		missing = append(missing, "Cyberpunk2077.app (the game app, with Contents/Info.plist inside)")
+	}
+	if !isDir(filepath.Join(dir, "r6")) {
+		missing = append(missing, "the r6 folder (the game data)")
+	}
+	if len(missing) == 0 {
+		return nil
+	}
+	return fmt.Errorf("%s is not the game folder. Missing: %s", dir, strings.Join(missing, "; "))
+}
+
+// SaveGameDir writes game_dir into <repo>/config.local.json. Other keys are
+// kept. The file is created when missing and written atomically.
+func SaveGameDir(repo, dir string) error {
+	path := filepath.Join(repo, "config.local.json")
+	cfg := map[string]json.RawMessage{}
+	data, err := os.ReadFile(path)
+	switch {
+	case err == nil:
+		if err := json.Unmarshal(data, &cfg); err != nil {
+			return fmt.Errorf("config.local.json is not valid JSON: %w", err)
+		}
+		if cfg == nil {
+			cfg = map[string]json.RawMessage{}
+		}
+	case !errors.Is(err, fs.ErrNotExist):
+		return fmt.Errorf("read config.local.json: %w", err)
+	}
+	value, err := json.Marshal(dir)
+	if err != nil {
+		return err
+	}
+	cfg["game_dir"] = value
+	out, err := json.MarshalIndent(cfg, "", "  ")
+	if err != nil {
+		return err
+	}
+	return writeAtomic(path, append(out, '\n'), 0o644)
+}
+
+func infoPlist(dir string) string {
+	return filepath.Join(dir, "Cyberpunk2077.app", "Contents", "Info.plist")
+}
+
+// writeAtomic writes data to a temp file beside path, sets mode, and renames
+// it over path.
+func writeAtomic(path string, data []byte, mode fs.FileMode) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	tmp, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".*")
+	if err != nil {
+		return err
+	}
+	defer func() { _ = os.Remove(tmp.Name()) }()
+	if _, err := tmp.Write(data); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	if err := os.Chmod(tmp.Name(), mode); err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), path)
+}
