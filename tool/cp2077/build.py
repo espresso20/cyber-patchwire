@@ -152,6 +152,11 @@ def build(paths, force=False, notify=print, adopt_stock=False, input_fn=input, z
 
     cache.restore_stock(paths, st)
     copied, removed = mods.deploy(paths.owned_scripts, enabled)
+    for mod in enabled:
+        settings = mods.read_settings(mod.path)
+        if settings:
+            target = paths.owned_scripts / mod.name / mods.GENERATED
+            target.write_text(mods.settings_reds(mod.name, settings), encoding="utf-8")
     touched += [paths.owned_scripts]
     names = [m.name for m in enabled]
     notify(f"Deployed {len(enabled)} mod(s) to {paths.owned_scripts}.")

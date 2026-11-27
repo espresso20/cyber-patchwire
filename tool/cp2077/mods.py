@@ -49,8 +49,48 @@ def read_mod_json(mod_path):
 
 
 def write_mod_json(mod_path, description, enabled):
-    data = {"description": description, "enabled": enabled}
-    (mod_path / "mod.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    """Set description and enabled. Other keys (such as settings) are kept."""
+    meta = mod_path / "mod.json"
+    data = json.loads(meta.read_text(encoding="utf-8")) if meta.exists() else {}
+    data.update({"description": description, "enabled": enabled})
+    meta.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+
+
+GENERATED = "zz_settings.reds"
+SETTING_TYPES = {"float": "Float", "int": "Int32", "bool": "Bool"}
+
+
+def read_settings(mod_path):
+    """The "settings" object from mod.json, or {} when the mod declares none."""
+    meta = mod_path / "mod.json"
+    if not meta.exists():
+        return {}
+    data = json.loads(meta.read_text(encoding="utf-8"))
+    settings = data.get("settings") if isinstance(data, dict) else None
+    return settings if isinstance(settings, dict) else {}
+
+
+def _setting_literal(spec):
+    value = spec["default"]
+    if spec["type"] == "bool":
+        return "true" if value else "false"
+    if spec["type"] == "int":
+        return str(int(value))
+    text = repr(float(value))
+    return text if "." in text else text + ".0"
+
+
+def settings_reds(name, settings):
+    """Text of zz_settings.reds. Only the declared defaults are written, not the values in config/settings.json."""
+    text = f"module CP2077.{pascal_name(name)}\n"
+    for key in sorted(settings):
+        spec = settings[key]
+        func = "".join(part.capitalize() for part in key.split("_") if part)
+        text += (
+            f"\npublic func Setting{func}() -> {SETTING_TYPES[spec['type']]} {{\n"
+            f"  return {_setting_literal(spec)};\n}}\n"
+        )
+    return text
 
 
 def discover(mods_dir):
