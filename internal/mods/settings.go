@@ -35,6 +35,8 @@ type Setting struct {
 	Default Value
 	Min     *float64 // nil for bool
 	Max     *float64 // nil for bool
+	Step    float64  // 0.1 for float, 1 for int when absent, 0 for bool
+	Unit    string   // shown after the value, "" when absent
 	Label   string
 	Help    string
 }
@@ -44,23 +46,18 @@ var KeyRE = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
 
 // ParseSchema reads the "settings" object from mod.json. A missing key gives
 // no settings.
-func ParseSchema(meta ModJSON) ([]Setting, error) {
-	raw, ok := meta["settings"]
-	if !ok || raw == nil {
+func ParseSchema(meta *ModJSON) ([]Setting, error) {
+	raw := meta.field("settings")
+	if raw == nil {
 		return nil, nil
 	}
-	obj, ok := raw.(map[string]any)
+	obj, ok := raw.(*ModJSON)
 	if !ok {
 		return nil, errors.New("settings must be an object")
 	}
-	keys := make([]string, 0, len(obj))
-	for k := range obj {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	out := make([]Setting, 0, len(keys))
-	for _, key := range keys {
-		s, err := parseOne(key, obj[key])
+	out := make([]Setting, 0, len(obj.keys))
+	for _, key := range obj.keys {
+		s, err := parseOne(key, obj.vals[key])
 		if err != nil {
 			return nil, fmt.Errorf("setting '%s': %w", key, err)
 		}
@@ -73,34 +70,42 @@ func parseOne(key string, raw any) (Setting, error) {
 	if !KeyRE.MatchString(key) {
 		return Setting{}, errors.New("key must match ^[a-z][a-z0-9_]*$")
 	}
-	def, ok := raw.(map[string]any)
+	def, ok := raw.(*ModJSON)
 	if !ok {
 		return Setting{}, errors.New("must be an object")
 	}
-	typ, _ := def["type"].(string)
+	typ, _ := def.field("type").(string)
 	kind := Kind(typ)
 	switch kind {
 	case KindFloat, KindInt, KindBool:
 	default:
-		return Setting{}, fmt.Errorf("type must be float, int or bool, not %v", def["type"])
+		return Setting{}, fmt.Errorf("type must be float, int or bool, not %v", def.field("type"))
 	}
 	s := Setting{Key: key, Kind: kind, Label: key}
-	if l, ok := def["label"].(string); ok && l != "" {
+	if l, ok := def.field("label").(string); ok && l != "" {
 		s.Label = l
 	}
-	if h, ok := def["help"].(string); ok {
+	if h, ok := def.field("help").(string); ok {
 		s.Help = h
 	}
-	d, ok := def["default"]
-	if !ok {
+	unit, _, err := def.text("unit")
+	if err != nil {
+		return Setting{}, err
+	}
+	s.Unit = unit
+	if !def.has("default") {
 		return Setting{}, errors.New("default is required")
 	}
+	d := def.field("default")
 	if kind == KindBool {
-		if _, ok := def["min"]; ok {
+		if def.has("min") {
 			return Setting{}, errors.New("min is not allowed for bool")
 		}
-		if _, ok := def["max"]; ok {
+		if def.has("max") {
 			return Setting{}, errors.New("max is not allowed for bool")
+		}
+		if def.has("step") {
+			return Setting{}, errors.New("step is not allowed for bool")
 		}
 		b, ok := d.(bool)
 		if !ok {
@@ -109,6 +114,11 @@ func parseOne(key string, raw any) (Setting, error) {
 		s.Default = b
 		return s, nil
 	}
+	step, err := parseStep(def, kind)
+	if err != nil {
+		return Setting{}, err
+	}
+	s.Step = step
 	lo, okMin := numberField(def, "min")
 	hi, okMax := numberField(def, "max")
 	if !okMin || !okMax {
@@ -136,9 +146,25 @@ func parseOne(key string, raw any) (Setting, error) {
 	return s, nil
 }
 
-func numberField(def map[string]any, name string) (float64, bool) {
-	v, ok := def[name].(float64)
+func numberField(def *ModJSON, name string) (float64, bool) {
+	v, ok := def.field(name).(float64)
 	return v, ok && !math.IsNaN(v) && !math.IsInf(v, 0)
+}
+
+// parseStep reads the optional step. Absent, it is 0.1 for float and 1 for int.
+func parseStep(def *ModJSON, kind Kind) (float64, error) {
+	step := 0.1
+	if kind == KindInt {
+		step = 1
+	}
+	if !def.has("step") {
+		return step, nil
+	}
+	v, ok := def.field("step").(float64)
+	if !ok || v <= 0 {
+		return 0, errors.New("step must be a number greater than 0")
+	}
+	return v, nil
 }
 
 func isIntegralRange(v float64) bool {
@@ -277,6 +303,30 @@ func (s Setting) BoundText(v float64) string {
 // Changed reports whether v differs from the default.
 func (s Setting) Changed(v Value) bool {
 	return v != s.Default
+}
+
+// FormatValue is the player-facing text for v. Floats have two decimals with
+// trailing zeros trimmed, keeping one digit after the point. Ints are plain and
+// bools are on or off. The unit follows with no space.
+func FormatValue(s Setting, v Value) string {
+	var text string
+	switch x := v.(type) {
+	case bool:
+		text = "off"
+		if x {
+			text = "on"
+		}
+	case int64:
+		text = strconv.FormatInt(x, 10)
+	case float64:
+		text = strings.TrimRight(strconv.FormatFloat(x, 'f', 2, 64), "0")
+		if strings.HasSuffix(text, ".") {
+			text += "0"
+		}
+	default:
+		text = fmt.Sprint(v)
+	}
+	return text + s.Unit
 }
 
 // Literal is the redscript literal for v under this setting's type. Floats

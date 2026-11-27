@@ -9,11 +9,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -27,6 +29,8 @@ const GeneratedFile = "zz_settings.reds"
 type Mod struct {
 	Name        string
 	Path        string
+	Title       string // player-facing name, the id when mod.json has none
+	Summary     string // rendered summary, the description when mod.json has none
 	Description string
 	Enabled     bool
 	RedsFiles   []string // relative, slash-separated, sorted
@@ -119,15 +123,35 @@ func loadMod(dir, name string, saved map[string]any) (Mod, string) {
 	if err != nil {
 		return Mod{}, fmt.Sprintf("mod.json settings are invalid: %v", err)
 	}
+	title, _, err := meta.text("title")
+	if err != nil {
+		return Mod{}, fmt.Sprintf("mod.json title or summary is invalid: %v", err)
+	}
+	summary, hasSummary, err := meta.text("summary")
+	if err != nil {
+		return Mod{}, fmt.Sprintf("mod.json title or summary is invalid: %v", err)
+	}
 	mod := Mod{
 		Name:        name,
 		Path:        dir,
+		Title:       name,
 		Description: meta.Description(),
 		Enabled:     meta.Enabled(),
 		RedsFiles:   reds,
 		Settings:    settings,
 	}
+	if title != "" {
+		mod.Title = title
+	}
 	mod.Values, mod.Warnings = resolveAll(name, settings, saved)
+	mod.Summary = mod.Description
+	if hasSummary {
+		mod.Summary = summary
+		if len(settings) > 0 {
+			first := settings[0]
+			mod.Summary = strings.ReplaceAll(summary, "{value}", FormatValue(first, mod.Values[first.Key]))
+		}
+	}
 	if err := mod.computeHash(); err != nil {
 		return Mod{}, fmt.Sprintf("cannot hash files: %v", err)
 	}
@@ -190,33 +214,136 @@ func (m *Mod) computeHash() error {
 	return nil
 }
 
-// ModJSON is the mod.json document, kept as a map so that keys this package
-// does not write (such as settings) survive a rewrite.
-type ModJSON map[string]any
+// ModJSON is a JSON object that keeps its keys in file order. It is the
+// mod.json document, and the settings objects inside it use the same type.
+// Keys this package does not write survive a rewrite.
+type ModJSON struct {
+	keys []string
+	vals map[string]any
+}
+
+func newModJSON() *ModJSON {
+	return &ModJSON{vals: map[string]any{}}
+}
+
+// field returns the value for key, or nil when absent.
+func (j *ModJSON) field(key string) any {
+	if j == nil {
+		return nil
+	}
+	return j.vals[key]
+}
+
+func (j *ModJSON) has(key string) bool {
+	if j == nil {
+		return false
+	}
+	_, ok := j.vals[key]
+	return ok
+}
+
+func (j *ModJSON) set(key string, v any) {
+	if !j.has(key) {
+		j.keys = append(j.keys, key)
+	}
+	j.vals[key] = v
+}
+
+// text reads an optional string field. The bool reports whether the key is
+// present. A present key that is not a string is an error.
+func (j *ModJSON) text(key string) (string, bool, error) {
+	if !j.has(key) {
+		return "", false, nil
+	}
+	s, ok := j.field(key).(string)
+	if !ok {
+		return "", true, fmt.Errorf("%s must be a string", key)
+	}
+	return s, true, nil
+}
 
 // ReadModJSON reads dir/mod.json. A missing file gives an empty document.
-func ReadModJSON(dir string) (ModJSON, error) {
+func ReadModJSON(dir string) (*ModJSON, error) {
 	data, err := os.ReadFile(filepath.Join(dir, "mod.json"))
 	if errors.Is(err, fs.ErrNotExist) {
-		return ModJSON{}, nil
+		return newModJSON(), nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	var m map[string]any
-	if err := json.Unmarshal(data, &m); err != nil {
+	return parseModJSON(data)
+}
+
+// parseModJSON reads one JSON object, keeping key order. A duplicate key in
+// any object is an error.
+func parseModJSON(data []byte) (*ModJSON, error) {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	v, err := decodeValue(dec)
+	if err != nil {
 		return nil, err
 	}
-	if m == nil {
+	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
+		return nil, errors.New("unexpected data after the JSON document")
+	}
+	obj, ok := v.(*ModJSON)
+	if !ok {
 		return nil, errors.New("mod.json must contain a JSON object")
 	}
-	return m, nil
+	return obj, nil
+}
+
+func decodeValue(dec *json.Decoder) (any, error) {
+	tok, err := dec.Token()
+	if err != nil {
+		return nil, err
+	}
+	d, ok := tok.(json.Delim)
+	if !ok {
+		return tok, nil
+	}
+	switch d {
+	case '{':
+		obj := newModJSON()
+		for dec.More() {
+			kt, err := dec.Token()
+			if err != nil {
+				return nil, err
+			}
+			key, _ := kt.(string)
+			if obj.has(key) {
+				return nil, fmt.Errorf("duplicate key %q", key)
+			}
+			v, err := decodeValue(dec)
+			if err != nil {
+				return nil, err
+			}
+			obj.set(key, v)
+		}
+		if _, err := dec.Token(); err != nil {
+			return nil, err
+		}
+		return obj, nil
+	case '[':
+		arr := []any{}
+		for dec.More() {
+			v, err := decodeValue(dec)
+			if err != nil {
+				return nil, err
+			}
+			arr = append(arr, v)
+		}
+		if _, err := dec.Token(); err != nil {
+			return nil, err
+		}
+		return arr, nil
+	}
+	return nil, fmt.Errorf("unexpected %v", d)
 }
 
 // Description returns the description, or "" when absent.
-func (j ModJSON) Description() string {
-	v, ok := j["description"]
-	if !ok || v == nil {
+func (j *ModJSON) Description() string {
+	v := j.field("description")
+	if v == nil {
 		return ""
 	}
 	if s, ok := v.(string); ok {
@@ -227,12 +354,11 @@ func (j ModJSON) Description() string {
 
 // Enabled returns the enabled flag. A missing key means enabled. Other types
 // use Python's truthiness, so the two tools agree on odd values.
-func (j ModJSON) Enabled() bool {
-	v, ok := j["enabled"]
-	if !ok {
+func (j *ModJSON) Enabled() bool {
+	if !j.has("enabled") {
 		return true
 	}
-	return truthy(v)
+	return truthy(j.field("enabled"))
 }
 
 func truthy(v any) bool {
@@ -247,23 +373,173 @@ func truthy(v any) bool {
 		return x != ""
 	case []any:
 		return len(x) > 0
-	case map[string]any:
-		return len(x) > 0
+	case *ModJSON:
+		return len(x.keys) > 0
 	}
 	return true
 }
 
-// Write saves dir/mod.json atomically with sorted keys, two-space indent and
-// a trailing newline.
-func (j ModJSON) Write(dir string) error {
+// topKeys and settingKeys are the fixed emit order of known keys. Anything
+// else follows them in its original order.
+var (
+	topKeys     = []string{"description", "title", "summary", "enabled", "settings"}
+	settingKeys = []string{"type", "default", "min", "max", "step", "unit", "label", "help"}
+)
+
+// jsonField is one key and its rendered value. Array items have no key.
+type jsonField struct {
+	key   string
+	value string
+}
+
+// Write saves dir/mod.json atomically in the canonical form: known keys in
+// fixed order, settings in declaration order, two-space indent, a trailing
+// newline and no HTML escaping. Float settings always print a decimal point.
+func (j *ModJSON) Write(dir string) error {
+	fields := make([]jsonField, 0, len(j.keys))
+	for _, k := range ordered(j.keys, topKeys) {
+		var text string
+		if so, ok := j.vals[k].(*ModJSON); ok && k == "settings" {
+			text = renderSettings(so, 1)
+		} else {
+			text = renderValue(j.vals[k], 1)
+		}
+		fields = append(fields, jsonField{quote(k), text})
+	}
+	text := renderBlock("{", "}", fields, 0) + "\n"
+	return writeAtomic(filepath.Join(dir, "mod.json"), []byte(text))
+}
+
+// renderSettings writes the settings object in its declaration order.
+func renderSettings(obj *ModJSON, depth int) string {
+	fields := make([]jsonField, 0, len(obj.keys))
+	for _, k := range obj.keys {
+		var text string
+		if s, ok := obj.vals[k].(*ModJSON); ok {
+			text = renderSetting(s, depth+1)
+		} else {
+			text = renderValue(obj.vals[k], depth+1)
+		}
+		fields = append(fields, jsonField{quote(k), text})
+	}
+	return renderBlock("{", "}", fields, depth)
+}
+
+// renderSetting writes one setting with its known keys in fixed order. The
+// type decides how numbers print.
+func renderSetting(s *ModJSON, depth int) string {
+	kind, _ := s.field("type").(string)
+	fields := make([]jsonField, 0, len(s.keys))
+	for _, k := range ordered(s.keys, settingKeys) {
+		v := s.vals[k]
+		text := renderValue(v, depth+1)
+		if f, ok := v.(float64); ok && numericKey(k) {
+			switch kind {
+			case "float":
+				text = floatText(f)
+			case "int":
+				text = strconv.FormatFloat(f, 'f', -1, 64)
+			}
+		}
+		fields = append(fields, jsonField{quote(k), text})
+	}
+	return renderBlock("{", "}", fields, depth)
+}
+
+func numericKey(k string) bool {
+	return k == "default" || k == "min" || k == "max" || k == "step"
+}
+
+// floatText is the float form with a decimal point, as 1.0 and 0.25.
+func floatText(f float64) string {
+	text := strconv.FormatFloat(f, 'f', -1, 64)
+	if !strings.Contains(text, ".") {
+		text += ".0"
+	}
+	return text
+}
+
+// renderValue writes any parsed value. Objects keep their key order.
+func renderValue(v any, depth int) string {
+	switch x := v.(type) {
+	case *ModJSON:
+		fields := make([]jsonField, 0, len(x.keys))
+		for _, k := range x.keys {
+			fields = append(fields, jsonField{quote(k), renderValue(x.vals[k], depth+1)})
+		}
+		return renderBlock("{", "}", fields, depth)
+	case []any:
+		fields := make([]jsonField, 0, len(x))
+		for _, e := range x {
+			fields = append(fields, jsonField{"", renderValue(e, depth+1)})
+		}
+		return renderBlock("[", "]", fields, depth)
+	}
+	return encodeScalar(v)
+}
+
+// renderBlock lays out an object or array at the given depth. An empty block
+// is written as "{}" or "[]".
+func renderBlock(open, closing string, fields []jsonField, depth int) string {
+	if len(fields) == 0 {
+		return open + closing
+	}
+	inner := strings.Repeat("  ", depth+1)
+	var b strings.Builder
+	b.WriteString(open)
+	for i, f := range fields {
+		if i > 0 {
+			b.WriteString(",")
+		}
+		b.WriteString("\n")
+		b.WriteString(inner)
+		if f.key != "" {
+			b.WriteString(f.key)
+			b.WriteString(": ")
+		}
+		b.WriteString(f.value)
+	}
+	b.WriteString("\n")
+	b.WriteString(strings.Repeat("  ", depth))
+	b.WriteString(closing)
+	return b.String()
+}
+
+// encodeScalar is the standard JSON text for a string, number, bool or null,
+// without HTML escaping. parseModJSON only yields these types, so it cannot fail.
+func encodeScalar(v any) string {
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
 	enc.SetEscapeHTML(false)
-	enc.SetIndent("", "  ")
-	if err := enc.Encode(map[string]any(j)); err != nil {
-		return err
+	_ = enc.Encode(v)
+	return strings.TrimSuffix(buf.String(), "\n")
+}
+
+func quote(s string) string {
+	return encodeScalar(s)
+}
+
+// ordered lists keys with the known ones first, in the order of known, then
+// the rest in their original order.
+func ordered(keys, known []string) []string {
+	present := map[string]bool{}
+	for _, k := range keys {
+		present[k] = true
 	}
-	return writeAtomic(filepath.Join(dir, "mod.json"), buf.Bytes())
+	isKnown := map[string]bool{}
+	out := make([]string, 0, len(keys))
+	for _, k := range known {
+		isKnown[k] = true
+		if present[k] {
+			out = append(out, k)
+		}
+	}
+	for _, k := range keys {
+		if !isKnown[k] {
+			out = append(out, k)
+		}
+	}
+	return out
 }
 
 // writeAtomic writes data to a temp file beside path, then renames it.
@@ -300,9 +576,9 @@ func SetEnabled(modsDir, name string, enabled bool) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	j["enabled"] = enabled
-	if _, ok := j["description"]; !ok {
-		j["description"] = ""
+	j.set("enabled", enabled)
+	if !j.has("description") {
+		j.set("description", "")
 	}
 	if err := j.Write(dir); err != nil {
 		return "", err
@@ -388,7 +664,9 @@ func New(modsDir, name, description string) (string, error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", err
 	}
-	j := ModJSON{"description": description, "enabled": true}
+	j := newModJSON()
+	j.set("description", description)
+	j.set("enabled", true)
 	if err := j.Write(dir); err != nil {
 		return "", err
 	}
