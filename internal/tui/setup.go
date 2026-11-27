@@ -44,8 +44,8 @@ func (m *Model) onLaunchStep() bool {
 	return m.cursor >= 0 && m.cursor < len(m.steps) && m.steps[m.cursor].Key == setup.LaunchKey
 }
 
-// keySetup handles keys on the setup screen. c copies the launch option only
-// on that step.
+// keySetup handles keys on the setup screen. Enter runs the highlighted
+// step's action. c copies the launch option only on that step.
 func (m *Model) keySetup(k string) (tea.Model, tea.Cmd) {
 	switch k {
 	case "esc", "q", "b":
@@ -56,26 +56,33 @@ func (m *Model) keySetup(k string) (tea.Model, tea.Cmd) {
 		m.cursor = min(m.cursor+1, max(len(m.steps)-1, 0))
 	case "r":
 		m.reloadSetup()
+	case "enter":
+		return m.runSetupAction()
 	case "c":
-		if !m.onLaunchStep() {
-			return m, nil
+		if m.onLaunchStep() {
+			m.copyLaunchOption()
 		}
-		if err := m.be.CopyText(setup.LaunchOption); err != nil {
-			m.problem = "Copy failed: " + err.Error()
-			return m, nil
-		}
-		m.flash = copiedLine
 	}
 	return m, nil
 }
 
-// setupKeys is the help line for the setup screen. c is shown only on the
-// launch option step.
+// setupKeys is the help line for the setup screen. Enter shows what it does
+// on the highlighted row. c is shown only on the launch option step.
 func (m *Model) setupKeys() []key.Binding {
 	h := func(k, d string) key.Binding {
 		return key.NewBinding(key.WithKeys(k), key.WithHelp(k, d))
 	}
 	var keys []key.Binding
+	if m.cursor >= 0 && m.cursor < len(m.steps) {
+		switch s := m.steps[m.cursor]; {
+		case s.Action == "open_mods":
+			keys = append(keys, h("enter", "choose mods"))
+		case s.Action != "":
+			keys = append(keys, h("enter", "fix"))
+		case setup.Open(m.steps) == 0:
+			keys = append(keys, h("enter", "launch"))
+		}
+	}
 	if m.onLaunchStep() {
 		keys = append(keys, h("c", "copy "+setup.LaunchOption))
 	}

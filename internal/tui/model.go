@@ -40,6 +40,9 @@ const (
 	screenRun
 	screenReset
 	screenSetup
+	screenFindGame
+	screenGamePath
+	screenInstallConfirm
 )
 
 type opKind int
@@ -51,6 +54,7 @@ const (
 	opSafe
 	opBisect
 	opReset
+	opInstall
 )
 
 // runState is one long operation: its output, its pending question and its
@@ -134,6 +138,12 @@ type Model struct {
 
 	// steps is the setup checklist, re-run by reloadSetup.
 	steps []setup.Step
+	// setupCursor is the row Enter was pressed on, so Setup can come back
+	// to it. fromSetup is set when Mods was opened from Setup.
+	setupCursor int
+	fromSetup   bool
+	// candidates are the game folders found by find_game.
+	candidates []setup.Candidate
 
 	run   *runState
 	spin  spinner.Model
@@ -306,6 +316,12 @@ func (m *Model) key(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m.keyReset(k)
 	case screenSetup:
 		return m.keySetup(k)
+	case screenFindGame:
+		return m.keyFindGame(k)
+	case screenGamePath:
+		return m.keyGamePath(k, msg)
+	case screenInstallConfirm:
+		return m.keyInstallConfirm(k)
 	}
 	return m, nil
 }
@@ -354,6 +370,7 @@ func (m *Model) openStatus() {
 
 func (m *Model) openMods() {
 	m.reload()
+	m.fromSetup = false
 	m.goTo(screenMods)
 }
 
@@ -392,6 +409,11 @@ func (m *Model) keyMods(k string) (tea.Model, tea.Cmd) {
 	m.noSettings = false
 	switch k {
 	case "esc", "q", "b":
+		if m.fromSetup {
+			m.fromSetup = false
+			m.returnToSetup(m.setupCursor)
+			return m, nil
+		}
 		m.goTo(screenMenu)
 	case "up", "k":
 		m.cursor = max(m.cursor-1, 0)
@@ -742,7 +764,7 @@ func (m *Model) keyRun(k string) (tea.Model, tea.Cmd) {
 	}
 	switch k {
 	case "esc", "q", "b", "enter":
-		m.goTo(m.back)
+		m.leaveRun()
 	}
 	return m, nil
 }
@@ -766,8 +788,12 @@ func (m *Model) waitRun() tea.Cmd {
 	return func() tea.Msg { return <-ch }
 }
 
-func (m *Model) startBuild() tea.Cmd {
-	return m.startRun(opBuild, "Build", "Compiling scripts", screenMenu, func(s Session) (any, error) {
+func (m *Model) startBuild() tea.Cmd { return m.startBuildAt(screenMenu) }
+
+// startBuildAt runs the build and returns to back when the user leaves the
+// result.
+func (m *Model) startBuildAt(back screen) tea.Cmd {
+	return m.startRun(opBuild, "Build", "Compiling scripts", back, func(s Session) (any, error) {
 		return m.be.Build(s)
 	})
 }
@@ -809,6 +835,8 @@ func (m *Model) finishRun(msg doneMsg) {
 		if res, ok := msg.res.(game.LaunchResult); ok {
 			panel = m.launchResult(res)
 		}
+	case r.kind == opInstall:
+		panel = m.th.Panel("Install redscript", []string{"Redscript " + setup.DefaultRelease.Version + " is installed."}, ui.OK)
 	case r.kind == opSafe || r.kind == opBisect || r.kind == opCrash:
 		if code, ok := msg.res.(int); ok && code != 0 {
 			panel = m.th.Panel(r.title, []string{fmt.Sprintf("Finished with exit code %d.", code)}, ui.Fail)
@@ -853,6 +881,15 @@ func editorArgv(getenv func(string) string, path string) []string {
 // Run starts the app full screen and returns when the user quits.
 func Run(be Backend, th ui.Theme) error {
 	_, err := tea.NewProgram(New(be, th, os.Getenv)).Run()
+	return err
+}
+
+// RunSetup is Run with the Setup screen open first. Esc from it goes to the
+// main menu.
+func RunSetup(be Backend, th ui.Theme) error {
+	m := New(be, th, os.Getenv)
+	m.openSetup()
+	_, err := tea.NewProgram(m).Run()
 	return err
 }
 

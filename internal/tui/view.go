@@ -82,6 +82,12 @@ func (m *Model) title() string {
 		return strings.ToUpper(m.run.title)
 	case screenReset:
 		return "RESET TO STOCK"
+	case screenFindGame:
+		return "SETUP // FIND THE GAME"
+	case screenGamePath:
+		return "SETUP // GAME FOLDER"
+	case screenInstallConfirm:
+		return "SETUP // REDSCRIPT"
 	}
 	return ""
 }
@@ -125,6 +131,12 @@ func (m *Model) body() string {
 		return m.runBody()
 	case screenReset:
 		return m.resetBody()
+	case screenFindGame:
+		return m.findGameBody()
+	case screenGamePath:
+		return m.gamePathBody()
+	case screenInstallConfirm:
+		return m.installBody()
 	}
 	return ""
 }
@@ -438,6 +450,12 @@ func (m *Model) bindings() []key.Binding {
 		return []key.Binding{h("y", "reset"), h("n", "cancel")}
 	case screenSetup:
 		return m.setupKeys()
+	case screenFindGame:
+		return []key.Binding{move, h("enter", "select"), back}
+	case screenGamePath:
+		return []key.Binding{h("enter", "save"), back}
+	case screenInstallConfirm:
+		return []key.Binding{h("y", "install"), h("n", "cancel")}
 	}
 	return []key.Binding{back}
 }
