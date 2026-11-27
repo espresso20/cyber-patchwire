@@ -110,6 +110,7 @@ type Model struct {
 	noSettings bool
 
 	snap    game.Snapshot
+	pending bool
 	cat     mods.Catalog
 	flash   string
 	problem string
@@ -236,6 +237,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 // reload refreshes the status bar and the mod list from disk.
 func (m *Model) reload() {
+	m.pending = m.be.Pending()
 	if snap, err := m.be.Status(); err == nil {
 		m.snap = snap
 	} else {
@@ -267,6 +269,9 @@ func (m *Model) key(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case screenStatus:
 		return m.keyStatus(k)
 	case screenMods:
+		if k == "L" {
+			return m, m.startLaunch()
+		}
 		return m.keyMods(k)
 	case screenModFiles, screenModDiff:
 		if k == "esc" || k == "q" || k == "b" || k == "enter" {
@@ -473,6 +478,8 @@ func (m *Model) keySettings(k string, msg tea.KeyPressMsg) (tea.Model, tea.Cmd) 
 	}
 	settings := mod.Settings
 	switch k {
+	case "L":
+		return m, m.startLaunch()
 	case "esc", "q", "b":
 		m.reloadBack(screenMods)
 	case "up", "k":

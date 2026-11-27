@@ -27,7 +27,11 @@ func (m *Model) render() string {
 	if m.screen == screenMenu {
 		parts = append(parts, m.splash(), "")
 	}
-	parts = append(parts, m.th.StatusBar(m.snap.Bar), "")
+	bar := m.snap.Bar
+	if m.pending {
+		bar.Build, bar.BuildLevel = "PENDING", ui.LWarn
+	}
+	parts = append(parts, m.th.StatusBar(bar), "")
 	if m.screen != screenMenu && m.screen != screenMods && m.screen != screenSettings {
 		parts = append(parts, m.th.Bold(ui.Primary, "// "+m.title()), "")
 	}
@@ -230,6 +234,15 @@ func wrapText(s string, w int) []string {
 	return lines
 }
 
+// pendingLine is the amber notice above the key hints, or nothing when no
+// change is waiting.
+func (m *Model) pendingLine() string {
+	if !m.pending {
+		return ""
+	}
+	return "  " + m.th.Paint(ui.Warn, "Changes waiting: they apply on next launch. Press L to launch now.") + "\n"
+}
+
 // modsFooter is the separator and key line under the detail box.
 func (m *Model) modsFooter() string {
 	pairs := [][2]string{
@@ -248,7 +261,7 @@ func (m *Model) modsFooter() string {
 	for _, p := range pairs {
 		parts = append(parts, m.th.Paint(ui.Accent, p[0])+" "+m.th.Paint(ui.Dim, p[1]))
 	}
-	return m.th.Rule() + "\n  " + strings.Join(parts, m.th.Paint(ui.Dim, sep))
+	return m.th.Rule() + "\n" + m.pendingLine() + "  " + strings.Join(parts, m.th.Paint(ui.Dim, sep))
 }
 
 func (m *Model) settingsBody() string {
@@ -329,7 +342,7 @@ func (m *Model) settingsFooter() string {
 	for _, p := range pairs {
 		parts = append(parts, m.th.Paint(ui.Accent, p[0])+" "+m.th.Paint(ui.Dim, p[1]))
 	}
-	out := m.th.Rule() + "\n  " + strings.Join(parts, m.th.Paint(ui.Dim, sep))
+	out := m.th.Rule() + "\n" + m.pendingLine() + "  " + strings.Join(parts, m.th.Paint(ui.Dim, sep))
 	if m.saved {
 		out += "\n  " + m.th.Paint(ui.OK, "Saved. Changes apply the next time you build or launch.")
 	}

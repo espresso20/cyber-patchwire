@@ -9,6 +9,7 @@ import (
 	"github.com/espresso20/cp2077/internal/doctor"
 	"github.com/espresso20/cp2077/internal/game"
 	"github.com/espresso20/cp2077/internal/mods"
+	"github.com/espresso20/cp2077/internal/state"
 )
 
 // Session is what a long operation talks to. Say shows a line, Confirm asks
@@ -37,6 +38,8 @@ type Backend interface {
 	Reset(s Session) error
 	ResetPreview() []string
 	SteamURL() string
+	// Pending reports whether the next build would rebuild.
+	Pending() bool
 }
 
 // Real is the Backend that works on the real repo and game.
@@ -163,3 +166,17 @@ func (r Real) ResetPreview() []string {
 
 // SteamURL implements Backend.
 func (r Real) SteamURL() string { return r.P.SteamLaunchURL }
+
+// Pending implements Backend. It asks the build package whether the next
+// build would rebuild, and answers true when that cannot be worked out.
+func (r Real) Pending() bool {
+	st, err := state.Load(r.P.StateFile)
+	if err != nil {
+		return true
+	}
+	would, err := build.WouldRebuild(r.P, st)
+	if err != nil {
+		return true
+	}
+	return would
+}

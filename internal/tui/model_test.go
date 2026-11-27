@@ -38,6 +38,8 @@ type fakeBackend struct {
 	bisectIn  string
 	bisectOut string
 	resetNeed bool
+	pending   bool
+	launched  int
 }
 
 func (f *fakeBackend) Status() (game.Snapshot, error) {
@@ -53,6 +55,7 @@ func (f *fakeBackend) ModFiles(name string) ([]string, error) {
 }
 
 func (f *fakeBackend) SetEnabled(name string, on bool) error {
+	f.pending = true
 	f.enabled = append(f.enabled, fmt.Sprintf("%s=%v", name, on))
 	for i := range f.mods {
 		if f.mods[i].Name == name {
@@ -63,6 +66,7 @@ func (f *fakeBackend) SetEnabled(name string, on bool) error {
 }
 
 func (f *fakeBackend) SetSetting(mod, key string, v mods.Value) error {
+	f.pending = true
 	f.settings = append(f.settings, fmt.Sprintf("%s.%s=%v", mod, key, v))
 	if f.setErr == nil {
 		for i := range f.mods {
@@ -75,6 +79,7 @@ func (f *fakeBackend) SetSetting(mod, key string, v mods.Value) error {
 }
 
 func (f *fakeBackend) ResetSetting(mod, key string) error {
+	f.pending = true
 	f.reset = append(f.reset, mod+"."+key)
 	for i := range f.mods {
 		if f.mods[i].Name != mod {
@@ -104,6 +109,7 @@ func (f *fakeBackend) Build(s Session) (build.Result, error) {
 }
 
 func (f *fakeBackend) Launch(s Session) (game.LaunchResult, error) {
+	f.launched++
 	s.Say("Compiling 1 mod")
 	return f.launchRes, nil
 }
@@ -137,6 +143,8 @@ func (f *fakeBackend) Reset(s Session) error {
 }
 
 func (f *fakeBackend) ResetPreview() []string { return []string{"Restore the stock cache."} }
+
+func (f *fakeBackend) Pending() bool { return f.pending }
 
 func (f *fakeBackend) SteamURL() string { return "steam://rungameid/1091500" }
 
@@ -826,4 +834,72 @@ func TestSettingsFrameAtEightyColumns(t *testing.T) {
 		}
 	}
 	t.Log("\n" + frame)
+}
+
+const pendingLine = "Changes waiting: they apply on next launch. Press L to launch now."
+
+func TestPendingLineAbsentBeforeAnyChange(t *testing.T) {
+	m := styledMods(t, sample())
+	if strings.Contains(stripANSI(m.View().Content), pendingLine) {
+		t.Fatal("pending line on the mods screen before any change")
+	}
+	press(t, m, "enter")
+	frame := stripANSI(m.View().Content)
+	if strings.Contains(frame, pendingLine) || strings.Contains(frame, "PENDING") {
+		t.Fatal("pending shown on the settings screen before any change")
+	}
+}
+
+func TestPendingLineAfterSettingChange(t *testing.T) {
+	m := settingsModel(t, sample())
+	press(t, m, "right")
+	frame := stripANSI(m.View().Content)
+	if !strings.Contains(frame, pendingLine) {
+		t.Fatalf("pending line missing on settings:\n%s", frame)
+	}
+	lines := strings.Split(frame, "\n")
+	for i, l := range lines {
+		if strings.Contains(l, pendingLine) && !strings.Contains(lines[i+1], "adjust") {
+			t.Fatalf("pending line is not directly above the key hints: %q", lines[i+1])
+		}
+	}
+	press(t, m, "esc")
+	if m.screen != screenMods || !strings.Contains(stripANSI(m.View().Content), pendingLine) {
+		t.Fatal("pending line missing on the mods screen")
+	}
+}
+
+func TestPendingStatusBar(t *testing.T) {
+	be := sample()
+	m := styledMods(t, be)
+	if strings.Contains(stripANSI(m.View().Content), "PENDING") {
+		t.Fatal("PENDING shown while nothing is pending")
+	}
+	press(t, m, "space")
+	frame := stripANSI(m.View().Content)
+	if !strings.Contains(frame, "BUILD PENDING") || strings.Contains(frame, "OK 11:12") {
+		t.Fatalf("status bar should show PENDING in place of the build text:\n%s", frame)
+	}
+}
+
+func TestLaunchKeyOnModsAndSettings(t *testing.T) {
+	be := sample()
+	m := styledMods(t, be)
+	press(t, m, "L")
+	if m.screen != screenRun {
+		t.Fatalf("L on mods opened %v, want the run screen", m.screen)
+	}
+	drain(t, m)
+	if be.launched != 1 {
+		t.Fatalf("launch calls after mods L: %d", be.launched)
+	}
+	m = settingsModel(t, be)
+	press(t, m, "L")
+	if m.screen != screenRun {
+		t.Fatalf("L on settings opened %v, want the run screen", m.screen)
+	}
+	drain(t, m)
+	if be.launched != 2 {
+		t.Fatalf("launch calls after settings L: %d", be.launched)
+	}
 }
