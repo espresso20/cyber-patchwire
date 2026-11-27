@@ -1,10 +1,10 @@
 GO ?= go
-BIN := bin/cp2077
+BIN := bin/patchwire
 
 .PHONY: build test lint fmt fmt-check run check
 
 build:
-	$(GO) build -o $(BIN) ./cmd/cp2077
+	$(GO) build -o $(BIN) ./cmd/patchwire
 
 test:
 	$(GO) test ./...
@@ -20,6 +20,6 @@ fmt-check:
 	if [ -n "$$out" ]; then echo "gofumpt needs to be run on:"; echo "$$out"; exit 1; fi
 
 run:
-	$(GO) run ./cmd/cp2077 $(ARGS)
+	$(GO) run ./cmd/patchwire $(ARGS)
 
 check: fmt-check lint test

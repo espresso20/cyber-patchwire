@@ -1,4 +1,4 @@
-module github.com/espresso20/cp2077
+module github.com/espresso20/cyber-patchwire
 
 go 1.26.0
 

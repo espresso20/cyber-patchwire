@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/espresso20/cp2077/internal/mods"
-	"github.com/espresso20/cp2077/internal/ui"
+	"github.com/espresso20/cyber-patchwire/internal/mods"
+	"github.com/espresso20/cyber-patchwire/internal/ui"
 )
 
 func TestKnobIndexAtMinMiddleMax(t *testing.T) {

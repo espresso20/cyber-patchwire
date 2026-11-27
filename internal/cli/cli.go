@@ -15,14 +15,14 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/espresso20/cp2077/internal/actionlog"
-	"github.com/espresso20/cp2077/internal/build"
-	"github.com/espresso20/cp2077/internal/config"
-	"github.com/espresso20/cp2077/internal/doctor"
-	"github.com/espresso20/cp2077/internal/game"
-	"github.com/espresso20/cp2077/internal/mods"
-	"github.com/espresso20/cp2077/internal/setup"
-	"github.com/espresso20/cp2077/internal/ui"
+	"github.com/espresso20/cyber-patchwire/internal/actionlog"
+	"github.com/espresso20/cyber-patchwire/internal/build"
+	"github.com/espresso20/cyber-patchwire/internal/config"
+	"github.com/espresso20/cyber-patchwire/internal/doctor"
+	"github.com/espresso20/cyber-patchwire/internal/game"
+	"github.com/espresso20/cyber-patchwire/internal/mods"
+	"github.com/espresso20/cyber-patchwire/internal/setup"
+	"github.com/espresso20/cyber-patchwire/internal/ui"
 )
 
 // App holds the paths and the side-effect boundaries. Tests replace the

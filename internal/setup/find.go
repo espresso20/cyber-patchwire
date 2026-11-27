@@ -9,9 +9,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/espresso20/cp2077/internal/build"
-	"github.com/espresso20/cp2077/internal/config"
-	"github.com/espresso20/cp2077/internal/steam"
+	"github.com/espresso20/cyber-patchwire/internal/build"
+	"github.com/espresso20/cyber-patchwire/internal/config"
+	"github.com/espresso20/cyber-patchwire/internal/steam"
 )
 
 // Candidate is a folder that looks like the game. Source says where it was

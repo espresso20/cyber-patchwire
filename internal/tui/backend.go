@@ -5,14 +5,14 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/espresso20/cp2077/internal/actionlog"
-	"github.com/espresso20/cp2077/internal/build"
-	"github.com/espresso20/cp2077/internal/config"
-	"github.com/espresso20/cp2077/internal/doctor"
-	"github.com/espresso20/cp2077/internal/game"
-	"github.com/espresso20/cp2077/internal/mods"
-	"github.com/espresso20/cp2077/internal/setup"
-	"github.com/espresso20/cp2077/internal/state"
+	"github.com/espresso20/cyber-patchwire/internal/actionlog"
+	"github.com/espresso20/cyber-patchwire/internal/build"
+	"github.com/espresso20/cyber-patchwire/internal/config"
+	"github.com/espresso20/cyber-patchwire/internal/doctor"
+	"github.com/espresso20/cyber-patchwire/internal/game"
+	"github.com/espresso20/cyber-patchwire/internal/mods"
+	"github.com/espresso20/cyber-patchwire/internal/setup"
+	"github.com/espresso20/cyber-patchwire/internal/state"
 )
 
 // Session is what a long operation talks to. Say shows a line, Confirm asks

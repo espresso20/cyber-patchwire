@@ -5,7 +5,7 @@ import (
 	"sort"
 	"strconv"
 
-	"github.com/espresso20/cp2077/internal/build"
+	"github.com/espresso20/cyber-patchwire/internal/build"
 )
 
 // BuildPanel shows the outcome of a build: green on success, cyan when the

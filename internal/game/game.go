@@ -9,10 +9,10 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/espresso20/cp2077/internal/actionlog"
-	"github.com/espresso20/cp2077/internal/build"
-	"github.com/espresso20/cp2077/internal/config"
-	"github.com/espresso20/cp2077/internal/state"
+	"github.com/espresso20/cyber-patchwire/internal/actionlog"
+	"github.com/espresso20/cyber-patchwire/internal/build"
+	"github.com/espresso20/cyber-patchwire/internal/config"
+	"github.com/espresso20/cyber-patchwire/internal/state"
 )
 
 // Opener opens a URL, which starts the game through Steam. The real

@@ -10,12 +10,12 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/espresso20/cp2077/internal/build"
-	"github.com/espresso20/cp2077/internal/config"
-	"github.com/espresso20/cp2077/internal/doctor"
-	"github.com/espresso20/cp2077/internal/mods"
-	"github.com/espresso20/cp2077/internal/state"
-	"github.com/espresso20/cp2077/internal/ui"
+	"github.com/espresso20/cyber-patchwire/internal/build"
+	"github.com/espresso20/cyber-patchwire/internal/config"
+	"github.com/espresso20/cyber-patchwire/internal/doctor"
+	"github.com/espresso20/cyber-patchwire/internal/mods"
+	"github.com/espresso20/cyber-patchwire/internal/state"
+	"github.com/espresso20/cyber-patchwire/internal/ui"
 )
 
 // LaunchOption is the Steam launch option this package explains and copies.

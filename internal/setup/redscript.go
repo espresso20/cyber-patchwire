@@ -13,8 +13,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/espresso20/cp2077/internal/config"
-	"github.com/espresso20/cp2077/internal/doctor"
+	"github.com/espresso20/cyber-patchwire/internal/config"
+	"github.com/espresso20/cyber-patchwire/internal/doctor"
 )
 
 // Release is one pinned redscript download.

@@ -13,12 +13,12 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/espresso20/cp2077/internal/build"
-	"github.com/espresso20/cp2077/internal/doctor"
-	"github.com/espresso20/cp2077/internal/game"
-	"github.com/espresso20/cp2077/internal/mods"
-	"github.com/espresso20/cp2077/internal/setup"
-	"github.com/espresso20/cp2077/internal/ui"
+	"github.com/espresso20/cyber-patchwire/internal/build"
+	"github.com/espresso20/cyber-patchwire/internal/doctor"
+	"github.com/espresso20/cyber-patchwire/internal/game"
+	"github.com/espresso20/cyber-patchwire/internal/mods"
+	"github.com/espresso20/cyber-patchwire/internal/setup"
+	"github.com/espresso20/cyber-patchwire/internal/ui"
 )
 
 // fakeBackend answers every call from memory. It never touches the game.

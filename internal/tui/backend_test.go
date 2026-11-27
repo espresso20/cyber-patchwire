@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/espresso20/cp2077/internal/config"
+	"github.com/espresso20/cyber-patchwire/internal/config"
 )
 
 // fakeGame makes the two paths ValidGameDir looks for.

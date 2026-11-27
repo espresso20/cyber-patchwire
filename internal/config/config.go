@@ -165,7 +165,7 @@ func FindRepo(start string) (string, error) {
 	dir := start
 	for {
 		data, err := os.ReadFile(filepath.Join(dir, "go.mod"))
-		if err == nil && strings.Contains(string(data), "module github.com/espresso20/cp2077") {
+		if err == nil && strings.Contains(string(data), "module github.com/espresso20/cyber-patchwire") {
 			return dir, nil
 		}
 		parent := filepath.Dir(dir)
@@ -215,7 +215,7 @@ func walkUpForRepo(start string) (string, bool) {
 
 func isRepoRoot(dir string) bool {
 	data, err := os.ReadFile(filepath.Join(dir, "go.mod"))
-	if err != nil || !strings.Contains(string(data), "module github.com/espresso20/cp2077") {
+	if err != nil || !strings.Contains(string(data), "module github.com/espresso20/cyber-patchwire") {
 		return false
 	}
 	info, err := os.Stat(filepath.Join(dir, "mods"))

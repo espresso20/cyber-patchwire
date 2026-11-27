@@ -7,10 +7,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/espresso20/cp2077/internal/build"
-	"github.com/espresso20/cp2077/internal/config"
-	"github.com/espresso20/cp2077/internal/state"
-	"github.com/espresso20/cp2077/internal/ui"
+	"github.com/espresso20/cyber-patchwire/internal/build"
+	"github.com/espresso20/cyber-patchwire/internal/config"
+	"github.com/espresso20/cyber-patchwire/internal/state"
+	"github.com/espresso20/cyber-patchwire/internal/ui"
 )
 
 // fixtureGame builds a fake install with every file the steps look at, and a

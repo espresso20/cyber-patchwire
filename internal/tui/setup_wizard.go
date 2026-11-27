@@ -6,8 +6,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/espresso20/cp2077/internal/setup"
-	"github.com/espresso20/cp2077/internal/ui"
+	"github.com/espresso20/cyber-patchwire/internal/setup"
+	"github.com/espresso20/cyber-patchwire/internal/ui"
 )
 
 // runSetupAction runs the highlighted step's action. Each action that opens

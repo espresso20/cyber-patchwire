@@ -1,4 +1,4 @@
-// Command cp2077 builds private redscript mods into Cyberpunk 2077 (macOS).
+// Command patchwire builds private redscript mods into Cyberpunk 2077 (macOS).
 package main
 
 import (
@@ -6,12 +6,12 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/espresso20/cp2077/internal/build"
-	"github.com/espresso20/cp2077/internal/cli"
-	"github.com/espresso20/cp2077/internal/config"
-	"github.com/espresso20/cp2077/internal/game"
-	"github.com/espresso20/cp2077/internal/tui"
-	"github.com/espresso20/cp2077/internal/ui"
+	"github.com/espresso20/cyber-patchwire/internal/build"
+	"github.com/espresso20/cyber-patchwire/internal/cli"
+	"github.com/espresso20/cyber-patchwire/internal/config"
+	"github.com/espresso20/cyber-patchwire/internal/game"
+	"github.com/espresso20/cyber-patchwire/internal/tui"
+	"github.com/espresso20/cyber-patchwire/internal/ui"
 	"golang.org/x/term"
 )
 

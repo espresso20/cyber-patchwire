@@ -7,7 +7,7 @@ import (
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/espresso20/cp2077/internal/setup"
+	"github.com/espresso20/cyber-patchwire/internal/setup"
 )
 
 // setupSteps is a checklist with the launch option open at index 4, the way

@@ -10,13 +10,13 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/espresso20/cp2077/internal/actionlog"
-	"github.com/espresso20/cp2077/internal/build"
-	"github.com/espresso20/cp2077/internal/config"
-	"github.com/espresso20/cp2077/internal/game"
-	"github.com/espresso20/cp2077/internal/mods"
-	"github.com/espresso20/cp2077/internal/state"
-	"github.com/espresso20/cp2077/internal/steam"
+	"github.com/espresso20/cyber-patchwire/internal/actionlog"
+	"github.com/espresso20/cyber-patchwire/internal/build"
+	"github.com/espresso20/cyber-patchwire/internal/config"
+	"github.com/espresso20/cyber-patchwire/internal/game"
+	"github.com/espresso20/cyber-patchwire/internal/mods"
+	"github.com/espresso20/cyber-patchwire/internal/state"
+	"github.com/espresso20/cyber-patchwire/internal/steam"
 )
 
 const (

@@ -13,8 +13,8 @@ import (
 
 	"howett.net/plist"
 
-	"github.com/espresso20/cp2077/internal/config"
-	"github.com/espresso20/cp2077/internal/state"
+	"github.com/espresso20/cyber-patchwire/internal/config"
+	"github.com/espresso20/cyber-patchwire/internal/state"
 )
 
 // StockError is a stock-cache problem that needs the user to act.

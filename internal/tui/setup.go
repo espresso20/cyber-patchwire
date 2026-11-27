@@ -8,8 +8,8 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
-	"github.com/espresso20/cp2077/internal/setup"
-	"github.com/espresso20/cp2077/internal/ui"
+	"github.com/espresso20/cyber-patchwire/internal/setup"
+	"github.com/espresso20/cyber-patchwire/internal/ui"
 )
 
 // Column layout of the setup list: two spaces of indent, a two-column cursor,

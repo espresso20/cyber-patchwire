@@ -5,8 +5,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/espresso20/cp2077/internal/mods"
-	"github.com/espresso20/cp2077/internal/ui"
+	"github.com/espresso20/cyber-patchwire/internal/mods"
+	"github.com/espresso20/cyber-patchwire/internal/ui"
 )
 
 // sliderCells is the width of the settings slider, knob positions 0 to 20.

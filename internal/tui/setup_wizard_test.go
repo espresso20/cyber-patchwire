@@ -7,7 +7,7 @@ import (
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/espresso20/cp2077/internal/setup"
+	"github.com/espresso20/cyber-patchwire/internal/setup"
 )
 
 // wizardSteps is a fresh install: the game is blocked, so find_game leads,

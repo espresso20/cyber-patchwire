@@ -91,7 +91,7 @@ func TestExpandHome(t *testing.T) {
 
 func TestFindRepoWalksUpToGoMod(t *testing.T) {
 	root := t.TempDir()
-	if err := os.WriteFile(filepath.Join(root, "go.mod"), []byte("module github.com/espresso20/cp2077\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "go.mod"), []byte("module github.com/espresso20/cyber-patchwire\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	deep := filepath.Join(root, "a", "b")
@@ -120,7 +120,7 @@ func makeRepo(t *testing.T, dir string, withMods bool) string {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module github.com/espresso20/cp2077\n\ngo 1.26.0\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module github.com/espresso20/cyber-patchwire\n\ngo 1.26.0\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if withMods {

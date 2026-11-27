@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/espresso20/cp2077/internal/config"
+	"github.com/espresso20/cyber-patchwire/internal/config"
 )
 
 // fakeDownloader writes body and never touches the network.

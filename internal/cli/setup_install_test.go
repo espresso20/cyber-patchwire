@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/espresso20/cp2077/internal/setup"
+	"github.com/espresso20/cyber-patchwire/internal/setup"
 )
 
 // cliDownloader serves a fixed body and never touches the network.
