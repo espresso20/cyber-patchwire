@@ -39,12 +39,11 @@ Researched 2026-11-27 (game v2.5.0, Steam):
   path, by analogy with `archive/pc/mod`, but nothing documents it. Test
   with one real mod.
 
-Scope: `.archive` mods, plus redscript-only `.reds` mods. Anything that
-needs Codeware/ArchiveXL/TweakXL/CET/RED4ext is out.
+Scope: private redscript (`.reds`) mods written in this repo. No downloaded mods, no `.archive` mods. Anything that needs Codeware/ArchiveXL/TweakXL/CET/RED4ext is out.
 
 ## Status
 
-Scaffold only. Nothing is designed yet.
+Core tool and doctor implemented. Verified on game 2.5.0 with redscript 1.0.2.
 
 ## Using the tool
 
@@ -60,7 +59,7 @@ bin/cp2077 mods enable|disable|show <name>
 bin/cp2077 build [--force]         # restore stock cache, deploy enabled mods, run scc
 bin/cp2077 launch                  # build (if changed), then open the game through Steam
 bin/cp2077 reset                   # restore stock, remove cp2077 files (asks first)
-bin/cp2077 doctor ...              # not implemented yet
+bin/cp2077 doctor check|logs|crash|safe|bisect [--abort]
 ```
 
 - Mods live in `mods/<name>/` as `.reds` files plus an optional `mod.json`.

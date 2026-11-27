@@ -404,6 +404,10 @@ class ModsTest(FakeGameTest):
         with self.assertRaises(FileExistsError):
             mods.new_mod(self.repo / "mods", "hello-world", "again")
 
+    def test_new_mod_name_starting_with_digit_gets_m_prefix(self):
+        path = mods.new_mod(self.repo / "mods", "2fast-mod", "Digits first")
+        self.assertIn("module CP2077.M2fastMod", (path / "2fast-mod.reds").read_text())
+
     def test_invalid_mod_name_rejected(self):
         with self.assertRaises(ValueError):
             mods.validate_name("Hello World")

@@ -138,7 +138,11 @@ def validate_name(name):
 
 
 def pascal_name(name):
-    return "".join(part.capitalize() for part in re.split(r"[-_]", name) if part)
+    """PascalCase module name. A leading digit gets an "M" prefix (2fast -> M2fast)."""
+    result = "".join(part.capitalize() for part in re.split(r"[-_]", name) if part)
+    if result[:1].isdigit():
+        result = "M" + result
+    return result
 
 
 TEMPLATE = """// {description}
