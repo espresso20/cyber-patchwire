@@ -13,8 +13,9 @@ import (
 	"github.com/espresso20/cp2077/internal/ui"
 )
 
-// wizardHint is printed after the checklist. The interactive wizard is not
-// wired yet, so this line says so in every case.
+// wizardHint is printed after the checklist when --check is not given. Bare
+// setup in a terminal opens the wizard instead and never reaches this line
+// (see cmd/cp2077).
 const wizardHint = "Run cp2077 setup in a terminal for the interactive wizard."
 
 // setupCmd prints the setup checklist. --check exits 0 when every step is

@@ -48,19 +48,35 @@ func run() int {
 		Compiler: build.ExecCompiler{},
 		Opener:   game.OpenCommand{},
 	}
+	interactive := isTerminal(os.Stdin) && isTerminal(os.Stdout)
 	if len(rest) == 0 {
 		// No command: the app in a terminal, the help text otherwise.
-		if isTerminal(os.Stdin) && isTerminal(os.Stdout) {
-			be := &tui.Real{P: paths, Opener: game.OpenCommand{}}
-			if err := tui.Run(be, ui.Detect(os.Stdout, noColor)); err != nil {
-				fmt.Fprintln(os.Stderr, "Error: "+err.Error())
-				return 1
-			}
-			return 0
+		if interactive {
+			return runApp(paths, noColor, false)
 		}
 		return app.Run([]string{"--help"})
 	}
+	// Bare setup in a terminal opens the wizard. With --check or a
+	// subcommand, or without a terminal, the CLI answers as before.
+	if interactive && len(rest) == 1 && rest[0] == "setup" {
+		return runApp(paths, noColor, true)
+	}
 	return app.Run(append(rest, flagsFor(noColor)...))
+}
+
+// runApp starts the full screen app. onSetup opens it on the Setup screen.
+func runApp(paths config.Paths, noColor, onSetup bool) int {
+	be := &tui.Real{P: paths, Opener: game.OpenCommand{}}
+	th := ui.Detect(os.Stdout, noColor)
+	run := tui.Run
+	if onSetup {
+		run = tui.RunSetup
+	}
+	if err := run(be, th); err != nil {
+		fmt.Fprintln(os.Stderr, "Error: "+err.Error())
+		return 1
+	}
+	return 0
 }
 
 // flagsFor passes --no-color on to cobra when it was given.
