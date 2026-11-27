@@ -122,25 +122,14 @@ func run(p config.Paths, opts Options) (Result, error) {
 		return Result{}, err
 	}
 
-	var enabled []mods.Mod
-	var warnings []string
-	if !opts.ZeroMods {
-		cat, err := mods.Discover(p.ModsDir, p.SettingsFile)
-		if err != nil {
-			return Result{}, err
-		}
-		enabled = cat.Enabled()
-		warnings = cat.Warnings()
+	set, err := discoverMods(p, opts.ZeroMods)
+	if err != nil {
+		return Result{}, err
 	}
-	for _, w := range warnings {
+	for _, w := range set.warnings {
 		notify(w)
 	}
-	signature := map[string]string{}
-	names := make([]string, 0, len(enabled))
-	for _, m := range enabled {
-		signature[m.Name] = m.SHA256
-		names = append(names, m.Name)
-	}
+	enabled, names, signature := set.enabled, set.names, set.signature
 
 	currentCache, err := sha256OrEmpty(p.ScriptCache)
 	if err != nil {
@@ -256,6 +245,59 @@ func run(p config.Paths, opts Options) (Result, error) {
 	}
 	notify(fmt.Sprintf("Build ok. %d mod(s), scc exit 0, warnings %s, errors %s.", len(enabled), intText(result.Warnings), intText(result.Errors)))
 	return result, nil
+}
+
+// modSet is what a build would deploy: the enabled mods, their names, the
+// catalog warnings and the signature that skip-if-unchanged compares.
+type modSet struct {
+	enabled   []mods.Mod
+	names     []string
+	warnings  []string
+	signature map[string]string
+}
+
+// discoverMods reads the mods folder and settings and builds the signature.
+// It only reads, so WouldRebuild can call it too.
+func discoverMods(p config.Paths, zeroMods bool) (modSet, error) {
+	var set modSet
+	if !zeroMods {
+		cat, err := mods.Discover(p.ModsDir, p.SettingsFile)
+		if err != nil {
+			return modSet{}, err
+		}
+		set.enabled = cat.Enabled()
+		set.warnings = cat.Warnings()
+	}
+	set.signature = map[string]string{}
+	set.names = make([]string, 0, len(set.enabled))
+	for _, m := range set.enabled {
+		set.signature[m.Name] = m.SHA256
+		set.names = append(set.names, m.Name)
+	}
+	return set, nil
+}
+
+// WouldRebuild reports whether the next build would not be skipped, using the
+// same discovery and comparison as run() with default options. It writes
+// nothing: no state, no deploy, no scc. A nil st or no successful build
+// recorded in st means a rebuild is needed.
+func WouldRebuild(p config.Paths, st *state.State) (bool, error) {
+	set, err := discoverMods(p, false)
+	if err != nil {
+		return false, err
+	}
+	currentCache, err := sha256OrEmpty(p.ScriptCache)
+	if err != nil {
+		return false, err
+	}
+	var last *state.Build
+	if st != nil {
+		last, err = st.LastBuild()
+		if err != nil {
+			return false, err
+		}
+	}
+	return !unchanged(last, set.signature, currentCache), nil
 }
 
 func confirm(opts Options, prompt string) bool {

@@ -1,7 +1,10 @@
 package build
 
 import (
+	"crypto/sha256"
 	"errors"
+	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
@@ -447,4 +450,97 @@ func readFile(t *testing.T, p string) string {
 		t.Fatal(err)
 	}
 	return string(data)
+}
+
+func TestWouldRebuildWithoutPreviousBuild(t *testing.T) {
+	f := newFakeGame(t)
+	f.addMod("good", map[string]string{"good.reds": goodReds})
+	got, err := WouldRebuild(f.p, f.loadState())
+	if err != nil || !got {
+		t.Fatalf("no previous build: got %v, %v; want true, nil", got, err)
+	}
+}
+
+func TestWouldRebuildMatchesLastBuild(t *testing.T) {
+	f := newFakeGame(t)
+	f.addMod("good", map[string]string{"good.reds": goodReds})
+	if res, _ := f.build(Options{}); res.Status != "ok" {
+		t.Fatalf("first build: %s", res.Status)
+	}
+	got, err := WouldRebuild(f.p, f.loadState())
+	if err != nil || got {
+		t.Fatalf("matching build: got %v, %v; want false, nil", got, err)
+	}
+}
+
+func TestWouldRebuildEnabledFlagChanged(t *testing.T) {
+	f := newFakeGame(t)
+	f.addMod("good", map[string]string{"good.reds": goodReds})
+	if res, _ := f.build(Options{}); res.Status != "ok" {
+		t.Fatalf("first build: %s", res.Status)
+	}
+	f.setEnabled("good", false)
+	got, err := WouldRebuild(f.p, f.loadState())
+	if err != nil || !got {
+		t.Fatalf("enabled flag changed: got %v, %v; want true, nil", got, err)
+	}
+}
+
+func TestWouldRebuildSettingChanged(t *testing.T) {
+	f := newFakeGame(t)
+	f.addMod("gig", map[string]string{"gig.reds": goodReds})
+	mustWrite(t, filepath.Join(f.repo, "mods", "gig", "mod.json"),
+		`{"description":"d","enabled":true,"settings":{"multiplier":{"type":"float","default":2.0,"min":1.0,"max":10.0}}}`)
+	if res, _ := f.build(Options{}); res.Status != "ok" {
+		t.Fatalf("first build: %s", res.Status)
+	}
+	mustWrite(t, filepath.Join(f.repo, "config", "settings.json"), `{"gig": {"multiplier": 4}}`)
+	got, err := WouldRebuild(f.p, f.loadState())
+	if err != nil || !got {
+		t.Fatalf("setting changed: got %v, %v; want true, nil", got, err)
+	}
+}
+
+func TestWouldRebuildChangesNothing(t *testing.T) {
+	f := newFakeGame(t)
+	f.addMod("good", map[string]string{"good.reds": goodReds})
+	if res, _ := f.build(Options{}); res.Status != "ok" {
+		t.Fatalf("first build: %s", res.Status)
+	}
+	f.setEnabled("good", false)
+	root := filepath.Dir(f.repo)
+	before := snapshotTree(t, root)
+	if _, err := WouldRebuild(f.p, f.loadState()); err != nil {
+		t.Fatal(err)
+	}
+	after := snapshotTree(t, root)
+	if before != after {
+		t.Fatalf("WouldRebuild changed files:\nbefore:\n%s\nafter:\n%s", before, after)
+	}
+}
+
+// snapshotTree lists every path under root with its size and content hash.
+func snapshotTree(t *testing.T, root string) string {
+	t.Helper()
+	var b strings.Builder
+	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, _ := filepath.Rel(root, p)
+		if d.IsDir() {
+			fmt.Fprintf(&b, "d %s\n", rel)
+			return nil
+		}
+		data, err := os.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		fmt.Fprintf(&b, "f %s %d %x\n", rel, len(data), sha256.Sum256(data))
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b.String()
 }
