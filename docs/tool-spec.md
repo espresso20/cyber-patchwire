@@ -44,7 +44,7 @@ subcommand.
 | state_file | `<repo>/state/state.json` (gitignored) |
 | reports_dir | `<repo>/reports` (gitignored) |
 | tool_log | `<repo>/logs/cp2077.log` (gitignored) |
-| steam_launch_url | `steam://rungameid/1091500` |
+| steam_launch_url | `steam://run/1091500//-skipStartScreen/` |
 
 Add `/state/`, `/reports/`, `/logs/` and `config.local.json` to `.gitignore`.
 
@@ -117,7 +117,7 @@ With zero enabled mods, "build" restores the stock cache, empties
 ## Launch (`cp2077 launch`)
 
 Build (skipping if unchanged), stop if the build failed, record
-`last_launch`, then `open steam://rungameid/1091500`. Print the launch time
+`last_launch`, then `open steam://run/1091500//-skipStartScreen/`. Print the launch time
 and a hint: "If the game crashes, run: cp2077 doctor crash".
 
 ## Doctor
