@@ -1,0 +1,4 @@
+NAME       ON   DESCRIPTION
+---------  ---  ------------------------
+gig_money  [x]  Pays more for gigs an...
+hello      [ ]  Says hello

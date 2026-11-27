@@ -1,0 +1,3 @@
+[ OK ] Game version  2.5.0 (stock recorded: 2.5.0)
+[WARN] scc           missing
+[FAIL] Game folder   /nope (missing)
