@@ -1,0 +1,165 @@
+package tui
+
+import (
+	"path/filepath"
+
+	"github.com/espresso20/cp2077/internal/actionlog"
+	"github.com/espresso20/cp2077/internal/build"
+	"github.com/espresso20/cp2077/internal/config"
+	"github.com/espresso20/cp2077/internal/doctor"
+	"github.com/espresso20/cp2077/internal/game"
+	"github.com/espresso20/cp2077/internal/mods"
+)
+
+// Session is what a long operation talks to. Say shows a line, Confirm asks
+// a yes or no question and Input asks for one of a fixed set of keys (only
+// the bisect verdict uses it).
+type Session interface {
+	Say(line string)
+	Confirm(prompt string) bool
+	Input(prompt string) (string, error)
+}
+
+// Backend is every side effect the app performs. The real one calls the
+// packages; tests substitute a fake so no game files are touched.
+type Backend interface {
+	Status() (game.Snapshot, error)
+	Catalog() (mods.Catalog, error)
+	ModFiles(name string) ([]string, error)
+	SetEnabled(name string, on bool) error
+	SetSetting(mod, key string, v mods.Value) error
+	ResetSetting(mod, key string) error
+	NewMod(name, description string) error
+	Checks() ([]doctor.Check, int, error)
+	Build(s Session) (build.Result, error)
+	Launch(s Session) (game.LaunchResult, error)
+	Doctor(s Session, name string, abort bool) (int, error)
+	Reset(s Session) error
+	ResetPreview() []string
+	SteamURL() string
+}
+
+// Real is the Backend that works on the real repo and game.
+type Real struct {
+	P             config.Paths
+	Opener        game.Opener
+	Runner        doctor.Runner
+	SteamUserdata string
+}
+
+// Status implements Backend.
+func (r Real) Status() (game.Snapshot, error) { return game.Status(r.P) }
+
+// Catalog implements Backend.
+func (r Real) Catalog() (mods.Catalog, error) {
+	return mods.Discover(r.P.ModsDir, r.P.SettingsFile)
+}
+
+// ModFiles implements Backend.
+func (r Real) ModFiles(name string) ([]string, error) {
+	return mods.Files(r.P.ModsDir, name)
+}
+
+// SetEnabled implements Backend and records the action.
+func (r Real) SetEnabled(name string, on bool) error {
+	path, err := mods.SetEnabled(r.P.ModsDir, name, on)
+	if err != nil {
+		return err
+	}
+	verb := "disable"
+	if on {
+		verb = "enable"
+	}
+	return actionlog.Record(r.P.ToolLog, "mods "+verb+" "+name, "ok", []string{path})
+}
+
+// SetSetting implements Backend and records the action.
+func (r Real) SetSetting(mod, key string, v mods.Value) error {
+	if err := mods.SetValue(r.P.SettingsFile, mod, key, v); err != nil {
+		return err
+	}
+	return actionlog.Record(r.P.ToolLog, "mods set "+mod+" "+key, "ok", []string{r.P.SettingsFile})
+}
+
+// ResetSetting implements Backend and records the action.
+func (r Real) ResetSetting(mod, key string) error {
+	if err := mods.ResetValue(r.P.SettingsFile, mod, key); err != nil {
+		return err
+	}
+	return actionlog.Record(r.P.ToolLog, "mods reset "+mod+" "+key, "ok", []string{r.P.SettingsFile})
+}
+
+// NewMod implements Backend and records the action.
+func (r Real) NewMod(name, description string) error {
+	dir, err := mods.New(r.P.ModsDir, name, description)
+	if err != nil {
+		return err
+	}
+	return actionlog.Record(r.P.ToolLog, "mods new "+name, "ok", []string{dir})
+}
+
+func (r Real) env(s Session) doctor.Env {
+	return doctor.Env{
+		Runner:        r.Runner,
+		Compiler:      build.ExecCompiler{},
+		Notify:        s.Say,
+		SteamUserdata: r.userdata(),
+		Input:         s.Input,
+	}
+}
+
+func (r Real) userdata() string {
+	if r.SteamUserdata != "" {
+		return r.SteamUserdata
+	}
+	home, _ := userHome()
+	return filepath.Join(home, "Library", "Application Support", "Steam", "userdata")
+}
+
+// Checks implements Backend.
+func (r Real) Checks() ([]doctor.Check, int, error) {
+	runner := r.Runner
+	if runner == nil {
+		runner = doctor.ExecRunner{}
+	}
+	return doctor.CheckReport(r.P, runner, r.userdata())
+}
+
+// Build implements Backend.
+func (r Real) Build(s Session) (build.Result, error) {
+	return build.Run(r.P, build.Options{Confirm: s.Confirm, Notify: s.Say, Compiler: build.ExecCompiler{}})
+}
+
+// Launch implements Backend.
+func (r Real) Launch(s Session) (game.LaunchResult, error) {
+	opener := r.Opener
+	if opener == nil {
+		opener = game.OpenCommand{}
+	}
+	return game.Launch(r.P, build.Options{Confirm: s.Confirm, Notify: s.Say, Compiler: build.ExecCompiler{}}, opener)
+}
+
+// Doctor implements Backend for logs, crash, safe and bisect.
+func (r Real) Doctor(s Session, name string, abort bool) (int, error) {
+	return doctor.Run(r.P, name, abort, r.env(s))
+}
+
+// Reset implements Backend.
+func (r Real) Reset(s Session) error {
+	return game.Reset(r.P, game.ResetOptions{Confirm: s.Confirm, Notify: s.Say})
+}
+
+// ResetPreview lists what Reset will restore or delete, before it asks.
+func (r Real) ResetPreview() []string {
+	p := r.P
+	return []string{
+		"Restore the stock cache at " + p.ScriptCache + ".",
+		"Delete the cp2077 folder " + p.OwnedScripts + ".",
+		"Delete " + p.ScriptCacheBK + " if it exists.",
+		"Ask before deleting scc and libscc_lib.dylib in " + filepath.Dir(p.SCC) + ".",
+		"Repo mods are not changed.",
+	}
+}
+
+// SteamURL implements Backend.
+func (r Real) SteamURL() string { return r.P.SteamLaunchURL }

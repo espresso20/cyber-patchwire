@@ -1,0 +1,259 @@
+package tui
+
+import (
+	"fmt"
+	"strings"
+
+	"charm.land/bubbles/v2/key"
+	tea "charm.land/bubbletea/v2"
+
+	"github.com/espresso20/cp2077/internal/mods"
+	"github.com/espresso20/cp2077/internal/ui"
+)
+
+// View implements tea.Model. The app uses the alternate screen, so each
+// frame replaces the last one.
+func (m *Model) View() tea.View {
+	v := tea.NewView(m.render())
+	v.AltScreen = true
+	return v
+}
+
+// render lays out one frame: banner (menu only), status bar, the screen, any
+// problem or flash line, and the help line at the bottom.
+func (m *Model) render() string {
+	var parts []string
+	if m.screen == screenMenu {
+		parts = append(parts, m.th.Banner(), "")
+	}
+	parts = append(parts, m.th.StatusBar(m.snap.Bar), "")
+	if m.screen != screenMenu {
+		parts = append(parts, m.th.Bold(ui.Primary, "// "+m.title()), "")
+	}
+	parts = append(parts, m.body())
+	if m.problem != "" {
+		parts = append(parts, "", m.th.Paint(ui.Fail, m.problem))
+	}
+	if m.flash != "" {
+		parts = append(parts, "", m.th.Paint(ui.Dim, m.flash))
+	}
+	parts = append(parts, "", m.help.ShortHelpView(m.bindings()))
+	return strings.Join(parts, "\n")
+}
+
+func (m *Model) title() string {
+	switch m.screen {
+	case screenStatus:
+		return "STATUS"
+	case screenMods, screenModFiles, screenModDiff:
+		return "MODS"
+	case screenSettings:
+		return "SETTINGS // " + strings.ToUpper(m.mod)
+	case screenNewMod:
+		return "NEW MOD"
+	case screenDoctor:
+		return "DOCTOR"
+	case screenCheck:
+		return "DOCTOR // CHECK"
+	case screenLogs:
+		return "DOCTOR // LOGS"
+	case screenRun:
+		return strings.ToUpper(m.run.title)
+	case screenReset:
+		return "RESET TO STOCK"
+	}
+	return ""
+}
+
+func (m *Model) body() string {
+	switch m.screen {
+	case screenMenu:
+		return m.menuBody(mainMenu)
+	case screenStatus:
+		if len(m.snap.Fields) == 0 {
+			return "No status yet. Press r to reload."
+		}
+		return m.th.Panel("Status", m.th.FieldLines(m.snap.Fields), ui.Primary)
+	case screenMods:
+		return m.modsBody()
+	case screenModFiles:
+		return m.th.Panel("Files in "+m.mod, m.lines, ui.Accent)
+	case screenModDiff:
+		return m.th.Panel("Changed from defaults: "+m.mod, m.lines, ui.Accent)
+	case screenSettings:
+		return m.settingsBody()
+	case screenNewMod:
+		label := "Mod name"
+		if m.newStep == 1 {
+			label = "Description for " + m.newName
+		}
+		return m.th.Bold(ui.Accent, label) + "\n" + m.input.View()
+	case screenDoctor:
+		return m.menuBody(doctorMenu)
+	case screenCheck:
+		return m.checkBody()
+	case screenLogs:
+		return m.logs.View()
+	case screenRun:
+		return m.runBody()
+	case screenReset:
+		return m.resetBody()
+	}
+	return ""
+}
+
+// menuBody draws a list with the cursor row selected.
+func (m *Model) menuBody(items []menuItem) string {
+	rows := make([]string, 0, len(items))
+	for i, item := range items {
+		if i == m.cursor {
+			rows = append(rows, m.th.Select(fmt.Sprintf("%-3s %s", item.key, item.label)))
+			continue
+		}
+		rows = append(rows, "  "+m.th.Bold(ui.Accent, fmt.Sprintf("%-3s", item.key))+" "+item.label)
+	}
+	return strings.Join(rows, "\n")
+}
+
+func (m *Model) modsBody() string {
+	if len(m.cat.Mods) == 0 && len(m.cat.Invalid) == 0 {
+		return "No mods in " + m.th.Paint(ui.Dim, "mods/") + ". Press n to create one."
+	}
+	var rows [][]string
+	for _, mod := range m.cat.Mods {
+		rows = append(rows, []string{mod.Name, m.th.Toggle(mod.Enabled), mod.Description})
+	}
+	for _, bad := range m.cat.Invalid {
+		rows = append(rows, []string{bad.Name, m.th.Paint(ui.Fail, "INVALID"), bad.Reason + " (skipped)"})
+	}
+	out := m.th.TableSelected([]string{"NAME", "STATE", "DESCRIPTION"}, rows, m.cursor)
+	for _, w := range m.cat.Warnings() {
+		out += "\n" + m.th.Paint(ui.Warn, "Warning: "+w)
+	}
+	return out
+}
+
+func (m *Model) settingsBody() string {
+	mod, ok := m.settingsMod()
+	if !ok {
+		return "That mod is no longer valid."
+	}
+	if len(mod.Settings) == 0 {
+		return mod.Name + " declares no settings."
+	}
+	var rows [][]string
+	for _, s := range mod.Settings {
+		value := mods.Literal(s, mod.Values[s.Key])
+		if s.Changed(mod.Values[s.Key]) {
+			value = m.th.Bold(ui.Primary, value)
+		}
+		rows = append(rows, []string{s.Label, value, mods.Literal(s, s.Default), rangeText(s)})
+	}
+	out := m.th.TableSelected([]string{"LABEL", "VALUE", "DEFAULT", "RANGE"}, rows, m.cursor)
+	if m.editing && m.cursor < len(mod.Settings) {
+		s := mod.Settings[m.cursor]
+		out += "\n\n" + m.th.Bold(ui.Accent, "New value for "+s.Label+": ") + m.input.View()
+	}
+	if m.cursor < len(mod.Settings) && mod.Settings[m.cursor].Help != "" {
+		out += "\n" + m.th.Paint(ui.Dim, mod.Settings[m.cursor].Help)
+	}
+	return out
+}
+
+// rangeText shows a setting's range as "min to max", or "-" for bool.
+func rangeText(s mods.Setting) string {
+	if s.Min == nil || s.Max == nil {
+		return "-"
+	}
+	return s.BoundText(*s.Min) + " to " + s.BoundText(*s.Max)
+}
+
+func (m *Model) checkBody() string {
+	var rows [][]string
+	for _, c := range m.checks {
+		rows = append(rows, []string{m.th.Badge(ui.LevelOf(c.Status)), c.Label, c.Detail})
+		for _, item := range c.Extra {
+			rows = append(rows, []string{"", "  " + item, ""})
+		}
+	}
+	if len(rows) == 0 {
+		return "No checks ran."
+	}
+	out := m.th.Table([]string{"STATUS", "ITEM", "DETAIL"}, rows)
+	if m.checkCode != 0 {
+		out += "\n" + m.th.Paint(ui.Fail, "Some checks failed.")
+	}
+	return out
+}
+
+func (m *Model) runBody() string {
+	r := m.run
+	var b []string
+	if r.active {
+		b = append(b, m.spin.View()+" "+m.th.Bold(ui.Primary, r.label+"…"))
+	}
+	if r.kind == opCrash && !r.active && len(r.lines) > 0 {
+		b = append(b, m.th.Panel("Crash", r.lines, ui.Accent))
+	} else {
+		b = append(b, r.lines...)
+	}
+	if r.prompt != nil {
+		b = append(b, "", m.th.Bold(ui.Accent, r.prompt.text))
+	}
+	if r.result != "" {
+		b = append(b, "", r.result)
+	}
+	if !r.active {
+		b = append(b, "", m.th.Paint(ui.Dim, "Press esc to go back."))
+	}
+	return strings.Join(b, "\n")
+}
+
+func (m *Model) resetBody() string {
+	panel := m.th.Panel("Reset to stock", m.reset, ui.Fail)
+	return panel + "\n\n" + m.th.Bold(ui.Fail, "Press y to reset. Press n or esc to cancel.")
+}
+
+// bindings returns the help line for the current screen.
+func (m *Model) bindings() []key.Binding {
+	h := func(k, d string) key.Binding {
+		return key.NewBinding(key.WithKeys(k), key.WithHelp(k, d))
+	}
+	back := h("esc", "back")
+	move := key.NewBinding(key.WithKeys("up", "down"), key.WithHelp("↑/↓", "move"))
+	switch m.screen {
+	case screenMenu:
+		return []key.Binding{move, h("enter", "select"), h("1-6", "pick"), h("q", "quit")}
+	case screenStatus:
+		return []key.Binding{h("r", "reload"), back}
+	case screenMods:
+		return []key.Binding{move, h("space", "toggle"), h("s", "settings"), h("e", "edit"), h("n", "new mod"), h("d", "diff"), h("enter", "files"), back}
+	case screenSettings:
+		if m.editing {
+			return []key.Binding{h("enter", "save"), h("esc", "cancel")}
+		}
+		return []key.Binding{move, h("enter", "edit"), h("r", "reset to default"), back}
+	case screenNewMod:
+		return []key.Binding{h("enter", "next"), h("esc", "cancel")}
+	case screenDoctor:
+		return []key.Binding{move, h("enter", "select"), h("1-5", "pick"), h("a", "abort bisect"), back}
+	case screenCheck:
+		return []key.Binding{h("r", "run again"), back}
+	case screenLogs:
+		return []key.Binding{move, back}
+	case screenRun:
+		if m.run.prompt != nil && !m.run.prompt.confirm {
+			return []key.Binding{h("g", "good"), h("b", "bad"), h("q", "pause")}
+		}
+		if m.run.prompt != nil {
+			return []key.Binding{h("y", "yes"), h("n", "no")}
+		}
+		if m.run.active {
+			return []key.Binding{h("ctrl+c", "quit")}
+		}
+		return []key.Binding{back}
+	case screenReset:
+		return []key.Binding{h("y", "reset"), h("n", "cancel")}
+	}
+	return []key.Binding{back}
+}

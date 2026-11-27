@@ -1,0 +1,484 @@
+package tui
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	tea "charm.land/bubbletea/v2"
+
+	"github.com/espresso20/cp2077/internal/build"
+	"github.com/espresso20/cp2077/internal/doctor"
+	"github.com/espresso20/cp2077/internal/game"
+	"github.com/espresso20/cp2077/internal/mods"
+	"github.com/espresso20/cp2077/internal/ui"
+)
+
+// fakeBackend answers every call from memory. It never touches the game.
+type fakeBackend struct {
+	mods      []mods.Mod
+	invalid   []mods.Invalid
+	enabled   []string
+	settings  []string
+	reset     []string
+	created   []string
+	buildRes  build.Result
+	launchRes game.LaunchResult
+	checks    []doctor.Check
+	checkCode int
+	doctorLog []string
+	resetErr  error
+	setErr    error
+	bisectIn  string
+	bisectOut string
+	resetNeed bool
+}
+
+func (f *fakeBackend) Status() (game.Snapshot, error) {
+	return game.Snapshot{Bar: ui.Bar{Game: "2.5.0", GameLevel: ui.LOK, Mods: "1/1", Build: "OK 11:12", BuildLevel: ui.LOK, Cache: "built", CacheLevel: ui.LOK}}, nil
+}
+
+func (f *fakeBackend) Catalog() (mods.Catalog, error) {
+	return mods.Catalog{Mods: f.mods, Invalid: f.invalid}, nil
+}
+
+func (f *fakeBackend) ModFiles(name string) ([]string, error) {
+	return []string{name + ".reds", "mod.json"}, nil
+}
+
+func (f *fakeBackend) SetEnabled(name string, on bool) error {
+	f.enabled = append(f.enabled, fmt.Sprintf("%s=%v", name, on))
+	for i := range f.mods {
+		if f.mods[i].Name == name {
+			f.mods[i].Enabled = on
+		}
+	}
+	return nil
+}
+
+func (f *fakeBackend) SetSetting(mod, key string, v mods.Value) error {
+	f.settings = append(f.settings, fmt.Sprintf("%s.%s=%v", mod, key, v))
+	return f.setErr
+}
+
+func (f *fakeBackend) ResetSetting(mod, key string) error {
+	f.reset = append(f.reset, mod+"."+key)
+	return nil
+}
+
+func (f *fakeBackend) NewMod(name, description string) error {
+	f.created = append(f.created, name+"|"+description)
+	return nil
+}
+
+func (f *fakeBackend) Checks() ([]doctor.Check, int, error) {
+	return f.checks, f.checkCode, nil
+}
+
+func (f *fakeBackend) Build(s Session) (build.Result, error) {
+	s.Say("Compiling 1 mod")
+	return f.buildRes, nil
+}
+
+func (f *fakeBackend) Launch(s Session) (game.LaunchResult, error) {
+	s.Say("Compiling 1 mod")
+	return f.launchRes, nil
+}
+
+func (f *fakeBackend) Doctor(s Session, name string, _ bool) (int, error) {
+	switch name {
+	case "logs":
+		for _, l := range f.doctorLog {
+			s.Say(l)
+		}
+	case "bisect":
+		if f.bisectIn != "" {
+			answer, _ := s.Input(f.bisectIn)
+			f.bisectOut = answer
+		}
+		s.Say("Round 1: testing 1 mod")
+	}
+	return 0, nil
+}
+
+func (f *fakeBackend) Reset(s Session) error {
+	if !s.Confirm("Restore the stock cache? [y/N] ") {
+		return nil
+	}
+	if f.resetNeed {
+		if !s.Confirm("Also delete scc? [y/N] ") {
+			s.Say("Kept scc.")
+		}
+	}
+	return f.resetErr
+}
+
+func (f *fakeBackend) ResetPreview() []string { return []string{"Restore the stock cache."} }
+
+func (f *fakeBackend) SteamURL() string { return "steam://rungameid/1091500" }
+
+func sample() *fakeBackend {
+	return &fakeBackend{
+		mods: []mods.Mod{
+			{
+				Name: "gig_money", Enabled: true, Description: "Doubles money", Path: "/m/gig_money", RedsFiles: []string{"gig_money.reds"},
+				Settings: []mods.Setting{{Key: "multiplier", Kind: mods.Kind("float"), Label: "Multiplier", Min: ptr(1), Max: ptr(10), Default: 2.0}},
+				Values:   map[string]mods.Value{"multiplier": 2.0},
+			},
+			{Name: "hello", Enabled: false, Description: "Smoke test", Path: "/m/hello", RedsFiles: []string{"hello.reds"}},
+		},
+	}
+}
+
+func ptr(v float64) *float64 { return &v }
+
+// keyMsg builds a key press for a name the tests use: a single character, or
+// enter, esc, space, up or down.
+func keyMsg(name string) tea.KeyPressMsg {
+	switch name {
+	case "enter":
+		return tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter})
+	case "esc":
+		return tea.KeyPressMsg(tea.Key{Code: tea.KeyEscape})
+	case "space":
+		return tea.KeyPressMsg(tea.Key{Code: tea.KeySpace, Text: " "})
+	case "up":
+		return tea.KeyPressMsg(tea.Key{Code: tea.KeyUp})
+	case "down":
+		return tea.KeyPressMsg(tea.Key{Code: tea.KeyDown})
+	}
+	r := []rune(name)[0]
+	return tea.KeyPressMsg(tea.Key{Code: r, Text: name})
+}
+
+func press(t *testing.T, m *Model, names ...string) {
+	t.Helper()
+	for _, n := range names {
+		_, _ = m.Update(keyMsg(n))
+	}
+}
+
+// drain reads the running operation's messages to the end, as the program
+// would, and answers prompts with answers in order.
+func drain(t *testing.T, m *Model, answers ...string) {
+	t.Helper()
+	for m.run != nil && m.run.active {
+		msg := <-m.run.ch
+		if p, ok := msg.(promptMsg); ok {
+			if len(answers) == 0 {
+				t.Fatalf("unexpected question: %s", p.text)
+			}
+			_, _ = m.Update(msg)
+			_, _ = m.Update(keyMsg(answers[0]))
+			answers = answers[1:]
+			continue
+		}
+		_, _ = m.Update(msg)
+	}
+}
+
+func newModel(t *testing.T, be Backend) *Model {
+	t.Helper()
+	return New(be, ui.Plain(80), func(string) string { return "" })
+}
+
+func TestMenuHotkeysOpenScreens(t *testing.T) {
+	m := newModel(t, sample())
+	press(t, m, "2")
+	if m.screen != screenMods {
+		t.Fatalf("hotkey 2 opened screen %v", m.screen)
+	}
+	press(t, m, "esc")
+	if m.screen != screenMenu {
+		t.Fatalf("esc did not return to the menu: %v", m.screen)
+	}
+	press(t, m, "1")
+	press(t, m, "q")
+	if m.screen != screenMenu {
+		t.Fatalf("q did not return to the menu from status: %v", m.screen)
+	}
+	_, cmd := m.Update(keyMsg("q"))
+	if cmd == nil {
+		t.Fatal("q on the menu should quit")
+	}
+	if _, ok := cmd().(tea.QuitMsg); !ok {
+		t.Fatal("q on the menu should return QuitMsg")
+	}
+}
+
+func TestMenuArrowsAndEnterChooseEntry(t *testing.T) {
+	m := newModel(t, sample())
+	press(t, m, "down", "j")
+	if m.cursor != 2 {
+		t.Fatalf("cursor = %d, want 2", m.cursor)
+	}
+	press(t, m, "up", "k")
+	if m.cursor != 0 {
+		t.Fatalf("cursor = %d after moving back to the top", m.cursor)
+	}
+	press(t, m, "down", "enter")
+	if m.screen != screenMods {
+		t.Fatalf("enter on row 2 opened %v", m.screen)
+	}
+}
+
+func TestModsToggleWritesThroughBackend(t *testing.T) {
+	be := sample()
+	m := newModel(t, be)
+	press(t, m, "2", "space")
+	if len(be.enabled) != 1 || be.enabled[0] != "gig_money=false" {
+		t.Fatalf("toggle calls: %v", be.enabled)
+	}
+	if !strings.Contains(m.flash, "changes take effect on next build") {
+		t.Fatalf("flash = %q", m.flash)
+	}
+	press(t, m, "down", "space")
+	if be.enabled[len(be.enabled)-1] != "hello=true" {
+		t.Fatalf("second toggle: %v", be.enabled)
+	}
+}
+
+func TestSettingsSavesValidValueAndRejectsOutOfRange(t *testing.T) {
+	be := sample()
+	m := newModel(t, be)
+	press(t, m, "2", "s", "enter")
+	if !m.editing {
+		t.Fatal("enter on a setting should start editing")
+	}
+	m.input.SetValue("99")
+	press(t, m, "enter")
+	if len(be.settings) != 0 || m.problem == "" {
+		t.Fatalf("out of range value was saved: calls %v, problem %q", be.settings, m.problem)
+	}
+	m.input.SetValue("3.5")
+	press(t, m, "enter")
+	if len(be.settings) != 1 || be.settings[0] != "gig_money.multiplier=3.5" {
+		t.Fatalf("settings calls: %v", be.settings)
+	}
+	if m.editing {
+		t.Fatal("still editing after a saved value")
+	}
+}
+
+func TestSettingsResetCallsBackend(t *testing.T) {
+	be := sample()
+	m := newModel(t, be)
+	press(t, m, "2", "s", "r")
+	if len(be.reset) != 1 || be.reset[0] != "gig_money.multiplier" {
+		t.Fatalf("reset calls: %v", be.reset)
+	}
+}
+
+func TestSettingsEscapeCancelsEditing(t *testing.T) {
+	be := sample()
+	m := newModel(t, be)
+	press(t, m, "2", "s", "enter", "esc")
+	if m.editing || len(be.settings) != 0 {
+		t.Fatalf("editing %v, saved %v", m.editing, be.settings)
+	}
+}
+
+func TestNewModAsksForNameThenDescription(t *testing.T) {
+	be := sample()
+	m := newModel(t, be)
+	press(t, m, "2", "n")
+	m.input.SetValue("neo")
+	press(t, m, "enter")
+	m.input.SetValue("A test mod")
+	press(t, m, "enter")
+	if len(be.created) != 1 || be.created[0] != "neo|A test mod" {
+		t.Fatalf("created: %v", be.created)
+	}
+	if m.screen != screenMods {
+		t.Fatalf("screen after create = %v", m.screen)
+	}
+}
+
+func TestNewModRequiresAName(t *testing.T) {
+	be := sample()
+	m := newModel(t, be)
+	press(t, m, "2", "n", "enter")
+	if m.problem == "" || len(be.created) != 0 {
+		t.Fatalf("empty name accepted: problem %q, created %v", m.problem, be.created)
+	}
+}
+
+func TestBuildRunsInTheSessionAndShowsPanel(t *testing.T) {
+	be := sample()
+	be.buildRes = build.Result{Status: "ok", Enabled: []string{"gig_money"}, Warnings: intPtr(0)}
+	m := newModel(t, be)
+	press(t, m, "3")
+	if m.screen != screenRun || !m.run.active {
+		t.Fatalf("build did not start: screen %v active %v", m.screen, m.run != nil && m.run.active)
+	}
+	drain(t, m)
+	if !strings.Contains(m.run.result, "1 mods compiled, 0 warnings") {
+		t.Fatalf("result panel: %q", m.run.result)
+	}
+	if len(m.run.lines) != 1 || m.run.lines[0] != "Compiling 1 mod" {
+		t.Fatalf("lines: %v", m.run.lines)
+	}
+	press(t, m, "esc")
+	if m.screen != screenMenu {
+		t.Fatalf("esc after a build returned to %v", m.screen)
+	}
+}
+
+func TestLaunchFailedBuildDoesNotJackIn(t *testing.T) {
+	be := sample()
+	be.launchRes = game.LaunchResult{Failed: true, Build: build.Result{Status: "failed"}}
+	m := newModel(t, be)
+	press(t, m, "4")
+	drain(t, m)
+	if !strings.Contains(m.run.result, "not launched") || strings.Contains(m.run.result, "Jacking in") {
+		t.Fatalf("result: %q", m.run.result)
+	}
+}
+
+func TestLaunchShowsJackingIn(t *testing.T) {
+	be := sample()
+	be.launchRes = game.LaunchResult{Built: true, Time: "now", Build: build.Result{Status: "skipped"}}
+	m := newModel(t, be)
+	press(t, m, "4")
+	drain(t, m)
+	for _, want := range []string{"Up to date", "Jacking in…", "steam://rungameid/1091500", "cp2077 doctor crash"} {
+		if !strings.Contains(m.run.result, want) {
+			t.Errorf("result missing %q: %q", want, m.run.result)
+		}
+	}
+}
+
+func TestResetNeedsYesOnThePanel(t *testing.T) {
+	be := sample()
+	be.resetNeed = true
+	m := newModel(t, be)
+	press(t, m, "6", "n")
+	if m.screen != screenMenu {
+		t.Fatalf("n on the reset panel went to %v", m.screen)
+	}
+	press(t, m, "6", "y")
+	drain(t, m, "n")
+	if !strings.Contains(strings.Join(m.run.lines, "\n"), "Kept scc.") {
+		t.Fatalf("lines: %v", m.run.lines)
+	}
+}
+
+func TestBisectVerdictKeysReachTheSession(t *testing.T) {
+	be := sample()
+	be.bisectIn = "Did the problem happen? [g]ood / [b]ad / [q]uit: "
+	m := newModel(t, be)
+	press(t, m, "5", "5")
+	if m.screen != screenRun {
+		t.Fatalf("bisect screen = %v", m.screen)
+	}
+	drain(t, m, "b")
+	if be.bisectOut != "b" {
+		t.Fatalf("verdict sent = %q", be.bisectOut)
+	}
+}
+
+func TestDoctorCheckShowsTable(t *testing.T) {
+	be := sample()
+	be.checks = []doctor.Check{{Status: "PASS", Label: "game folder", Detail: "/g"}, {Status: "FAIL", Label: "stock backup", Detail: "missing"}}
+	be.checkCode = 1
+	m := newModel(t, be)
+	press(t, m, "5", "1")
+	if m.screen != screenCheck {
+		t.Fatalf("screen = %v", m.screen)
+	}
+	body := m.checkBody()
+	if !strings.Contains(body, "[ OK ]") || !strings.Contains(body, "[FAIL]") || !strings.Contains(body, "Some checks failed.") {
+		t.Fatalf("check body:\n%s", body)
+	}
+}
+
+func TestDoctorLogsOpenInViewport(t *testing.T) {
+	be := sample()
+	be.doctorLog = []string{"line one", "line two"}
+	m := newModel(t, be)
+	press(t, m, "5", "2")
+	if m.screen != screenLogs {
+		t.Fatalf("screen = %v", m.screen)
+	}
+	if !strings.Contains(m.logs.View(), "line two") {
+		t.Fatalf("logs view: %q", m.logs.View())
+	}
+	press(t, m, "esc")
+	if m.screen != screenDoctor {
+		t.Fatalf("esc from logs went to %v", m.screen)
+	}
+}
+
+func TestWindowResizeClampsWidth(t *testing.T) {
+	m := newModel(t, sample())
+	_, _ = m.Update(tea.WindowSizeMsg{Width: 300, Height: 50})
+	if m.th.Width != 100 {
+		t.Fatalf("width = %d, want 100", m.th.Width)
+	}
+	_, _ = m.Update(tea.WindowSizeMsg{Width: 60, Height: 20})
+	if m.th.Width != 60 {
+		t.Fatalf("width = %d, want 60", m.th.Width)
+	}
+}
+
+func TestMenuViewShowsEntriesAndHelp(t *testing.T) {
+	m := newModel(t, sample())
+	view := m.render()
+	for _, want := range []string{"CP2077 MOD SYSTEM", "1   Status", "4   Launch (jack in)", "6   Reset to stock", "q   Quit", "quit"} {
+		if !strings.Contains(view, want) {
+			t.Errorf("menu view missing %q:\n%s", want, view)
+		}
+	}
+}
+
+func TestEditorArgvPrefersVisualThenEditorThenOpen(t *testing.T) {
+	env := func(vals map[string]string) func(string) string {
+		return func(k string) string { return vals[k] }
+	}
+	cases := []struct {
+		name string
+		env  map[string]string
+		want []string
+	}{
+		{"visual", map[string]string{"VISUAL": "code -w", "EDITOR": "vim"}, []string{"code", "-w", "/x.reds"}},
+		{"editor", map[string]string{"EDITOR": "vim"}, []string{"vim", "/x.reds"}},
+		{"fallback", map[string]string{}, []string{"open", "-t", "/x.reds"}},
+	}
+	for _, c := range cases {
+		got := editorArgv(env(c.env), "/x.reds")
+		if strings.Join(got, " ") != strings.Join(c.want, " ") {
+			t.Errorf("%s: got %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
+func TestMainFileFallsBackToFirstReds(t *testing.T) {
+	dir := t.TempDir()
+	m := mods.Mod{Name: "hello", Path: dir, RedsFiles: []string{"other.reds"}}
+	if got := mainFile(m); got != filepath.Join(dir, "other.reds") {
+		t.Fatalf("mainFile = %s", got)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "hello.reds"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := mainFile(m); got != filepath.Join(dir, "hello.reds") {
+		t.Fatalf("mainFile = %s", got)
+	}
+}
+
+func TestBackendErrorsShowAsProblems(t *testing.T) {
+	be := sample()
+	be.setErr = errors.New("disk full")
+	m := newModel(t, be)
+	press(t, m, "2", "s", "enter")
+	m.input.SetValue("3")
+	press(t, m, "enter")
+	if m.problem == "" {
+		t.Fatal("a backend error should be shown")
+	}
+}
+
+func intPtr(v int) *int { return &v }
