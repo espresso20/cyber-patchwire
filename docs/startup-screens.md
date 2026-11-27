@@ -149,3 +149,5 @@ Candidate list: DoctorPresto/Cyberpunk-File-Types `bk2.txt` (745 paths, prefixed
 
 - `archive/Mac/content/basegame_99_cp2077.archive`: no effect. Nothing was overridden.
 - `archive/Mac/patch/patch_99_cp2077.archive`: **override works.** The globe donor appeared during the startup sequence, with the original content still visible behind it, so some screens are layered (a video plus UI or another video). The test archive has been removed again.
+- What the user saw with the patch/ test: the globe played over the CDPR logo, the partner/studio logos, the photosensitivity warning and the content warning, and the original video kept running behind it on each. Then came "press space to continue" (the Night City loop) and the "Good evening, Night City" intro, both unchanged.
+- Working theory: each startup screen is two layers. One is a file we swapped (an overlay or alpha layer, or one of the game_intro variants). The other is a background video we did not swap. Next step: one launch with a distinct donor per group, to tell which group feeds which layer, plus a search for the unswapped background file and the files for the Night City loop and intro.
