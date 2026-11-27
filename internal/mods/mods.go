@@ -1,5 +1,5 @@
 // Package mods discovers the mods in mods/, reads and writes mod.json, deploys
-// enabled mods into the game's r6/scripts/cp2077 folder, and creates new mods.
+// enabled mods into the game's r6/scripts/patchwire folder, and creates new mods.
 package mods
 
 import (

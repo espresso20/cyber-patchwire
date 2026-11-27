@@ -25,7 +25,7 @@ func (c *okCompiler) Compile(_, _ string, _ time.Duration) (build.CompileOutput,
 type badCompiler struct{}
 
 func (badCompiler) Compile(_, _ string, _ time.Duration) (build.CompileOutput, error) {
-	return build.CompileOutput{Output: "[ERROR] cp2077/bad/bad.reds:1:1: broken\n", ExitCode: 1}, nil
+	return build.CompileOutput{Output: "[ERROR] patchwire/bad/bad.reds:1:1: broken\n", ExitCode: 1}, nil
 }
 
 type fakeOpener struct {
@@ -236,5 +236,27 @@ func TestResetRemovesOwnedFilesAndKeepsSCCWhenDeclined(t *testing.T) {
 	}
 	if _, err := os.Stat(p.Dylib); err != nil {
 		t.Error("dylib was deleted although the user declined")
+	}
+}
+
+func TestResetRemovesLegacyScriptsAndArchive(t *testing.T) {
+	p := newFixture(t)
+	write(t, p.StockBackup, "stock")
+	digest, err := build.Sha256File(p.StockBackup)
+	if err != nil {
+		t.Fatal(err)
+	}
+	st := state.Empty()
+	st.SetStock(digest, "2.5.0")
+	if err := st.Save(p.StateFile); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(p.LegacyOwnedScripts, "good", "good.reds"), "x")
+	write(t, p.LegacyOverrideArchive, "archive")
+	if err := Reset(p, ResetOptions{Confirm: func(string) bool { return true }, Notify: func(string) {}}); err != nil {
+		t.Fatal(err)
+	}
+	if exists(p.LegacyOwnedScripts) || exists(p.LegacyOverrideArchive) {
+		t.Error("legacy cp2077 files survived reset")
 	}
 }

@@ -198,3 +198,28 @@ func assertStillInstalled(t *testing.T, p config.Paths) {
 		}
 	}
 }
+
+func TestUninstallRemovesLegacyScriptsAndArchive(t *testing.T) {
+	p := installed(t)
+	write(t, filepath.Join(p.LegacyOwnedScripts, "good", "good.reds"), "x")
+	write(t, p.LegacyOverrideArchive, "archive")
+	preview := strings.Join(UninstallPreview(p), "\n")
+	if !strings.Contains(preview, p.LegacyOwnedScripts) || !strings.Contains(preview, p.LegacyOverrideArchive) {
+		t.Errorf("preview does not list the legacy files:\n%s", preview)
+	}
+	err := Uninstall(p, UninstallOptions{Confirm: confirmYes, Notify: func(string) {}, Runner: fakeRunner{code: 1}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if exists(p.LegacyOwnedScripts) || exists(p.LegacyOverrideArchive) {
+		t.Error("legacy cp2077 files survived uninstall")
+	}
+}
+
+func TestUninstallPreviewOmitsLegacyFilesWhenAbsent(t *testing.T) {
+	p := newFixture(t)
+	preview := strings.Join(UninstallPreview(p), "\n")
+	if strings.Contains(preview, p.LegacyOwnedScripts) || strings.Contains(preview, p.LegacyOverrideArchive) {
+		t.Errorf("preview lists legacy files that are not there:\n%s", preview)
+	}
+}

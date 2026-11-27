@@ -145,14 +145,17 @@ func Checks(p config.Paths, r Runner, steamUserdata string) ([]Check, error) {
 		return nil, err
 	}
 	if len(foreign) > 0 {
-		add("WARN", "foreign scripts", fmt.Sprintf("%d file(s) in r6/scripts outside cp2077/", len(foreign)), foreign...)
+		add("WARN", "foreign scripts", fmt.Sprintf("%d file(s) in r6/scripts outside patchwire/", len(foreign)), foreign...)
 	} else {
-		add("PASS", "foreign scripts", "none in r6/scripts outside cp2077/")
+		add("PASS", "foreign scripts", "none in r6/scripts outside patchwire/")
 	}
 
 	cat, err := mods.Discover(p.ModsDir, p.SettingsFile)
 	if err != nil {
 		return nil, err
+	}
+	if _, err := os.Stat(p.LegacyOwnedScripts); err == nil {
+		add("WARN", "old scripts folder", "old cp2077 scripts folder present; the next build removes it", p.LegacyOwnedScripts)
 	}
 	enabled := cat.Enabled()
 	problems, err := syncProblems(p.OwnedScripts, enabled)
@@ -234,7 +237,7 @@ func LaunchOptionsCheck(userdataDir string) (status, detail string) {
 	return "WARN", fmt.Sprintf("no launch options for app %s in localconfig.vdf. %s", steam.AppID, launchOptionsHowTo)
 }
 
-// foreignScripts lists files under r6/scripts that are outside cp2077/, in
+// foreignScripts lists files under r6/scripts that are outside patchwire/, in
 // the order Python's sorted(Path) gives: by path parts.
 func foreignScripts(p config.Paths) ([]string, error) {
 	if !isDir(p.ScriptsRoot) {
@@ -248,7 +251,8 @@ func foreignScripts(p config.Paths) ([]string, error) {
 		if d.IsDir() || strings.HasPrefix(d.Name(), ".") || !isFile(path) {
 			return nil
 		}
-		if strings.HasPrefix(path, p.OwnedScripts+string(filepath.Separator)) {
+		if strings.HasPrefix(path, p.OwnedScripts+string(filepath.Separator)) ||
+			strings.HasPrefix(path, p.LegacyOwnedScripts+string(filepath.Separator)) {
 			return nil
 		}
 		rel, err := filepath.Rel(p.ScriptsRoot, path)
@@ -276,7 +280,7 @@ func partsLess(a, b string) bool {
 	return len(pa) < len(pb)
 }
 
-// syncProblems compares cp2077/ with the enabled mods: extra entries, and for
+// syncProblems compares patchwire/ with the enabled mods: extra entries, and for
 // each mod a missing, extra or changed file by sha256.
 func syncProblems(owned string, enabled []mods.Mod) ([]string, error) {
 	var problems []string
@@ -291,14 +295,14 @@ func syncProblems(owned string, enabled []mods.Mod) ([]string, error) {
 		}
 		for _, e := range entries {
 			if !wanted[e.Name()] {
-				problems = append(problems, "extra entry: cp2077/"+e.Name())
+				problems = append(problems, "extra entry: patchwire/"+e.Name())
 			}
 		}
 	}
 	for _, m := range enabled {
 		dst := filepath.Join(owned, m.Name)
 		if !isDir(dst) {
-			problems = append(problems, "missing folder: cp2077/"+m.Name+"/")
+			problems = append(problems, "missing folder: patchwire/"+m.Name+"/")
 			continue
 		}
 		expected := map[string]string{}
@@ -346,11 +350,11 @@ func syncProblems(owned string, enabled []mods.Mod) ([]string, error) {
 		for _, rel := range sorted {
 			switch {
 			case actual[rel] == "" && expected[rel] != "":
-				problems = append(problems, "missing: cp2077/"+m.Name+"/"+rel)
+				problems = append(problems, "missing: patchwire/"+m.Name+"/"+rel)
 			case expected[rel] == "" && actual[rel] != "":
-				problems = append(problems, "extra: cp2077/"+m.Name+"/"+rel)
+				problems = append(problems, "extra: patchwire/"+m.Name+"/"+rel)
 			case actual[rel] != expected[rel]:
-				problems = append(problems, "changed: cp2077/"+m.Name+"/"+rel)
+				problems = append(problems, "changed: patchwire/"+m.Name+"/"+rel)
 			}
 		}
 	}

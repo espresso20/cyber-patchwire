@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -173,13 +174,21 @@ func (r *Real) Reset(s Session) error {
 // ResetPreview lists what Reset will restore or delete, before it asks.
 func (r *Real) ResetPreview() []string {
 	p := r.P
-	return []string{
+	lines := []string{
 		"Restore the stock cache at " + p.ScriptCache + ".",
-		"Delete the cp2077 folder " + p.OwnedScripts + ".",
-		"Delete " + p.ScriptCacheBK + " if it exists.",
-		"Ask before deleting scc and libscc_lib.dylib in " + filepath.Dir(p.SCC) + ".",
-		"Repo mods are not changed.",
+		"Delete the patchwire folder " + p.OwnedScripts + ".",
 	}
+	if _, err := os.Stat(p.LegacyOwnedScripts); err == nil {
+		lines = append(lines, "Delete the old cp2077 folder "+p.LegacyOwnedScripts+".")
+	}
+	if _, err := os.Stat(p.LegacyOverrideArchive); err == nil {
+		lines = append(lines, "Delete the old override archive "+p.LegacyOverrideArchive+".")
+	}
+	return append(lines,
+		"Delete "+p.ScriptCacheBK+" if it exists.",
+		"Ask before deleting scc and libscc_lib.dylib in "+filepath.Dir(p.SCC)+".",
+		"Repo mods are not changed.",
+	)
 }
 
 // Uninstall implements Backend. The typed word was the confirmation, so the

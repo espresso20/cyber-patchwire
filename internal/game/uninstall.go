@@ -78,6 +78,15 @@ func Uninstall(p config.Paths, opts UninstallOptions) error {
 		}
 		done(p.OwnedScripts)
 	}
+	if exists(p.LegacyOwnedScripts) {
+		if filepath.Dir(p.LegacyOwnedScripts) != p.ScriptsRoot {
+			return fail(fmt.Errorf("refusing to delete %s: not inside %s", p.LegacyOwnedScripts, p.ScriptsRoot))
+		}
+		if err := os.RemoveAll(p.LegacyOwnedScripts); err != nil {
+			return fail(err)
+		}
+		done(p.LegacyOwnedScripts)
+	}
 	for _, path := range []string{p.ScriptCacheBK, p.SCC, p.Dylib} {
 		if isFile(path) {
 			if err := os.Remove(path); err != nil {
@@ -92,6 +101,12 @@ func Uninstall(p config.Paths, opts UninstallOptions) error {
 			return fail(err)
 		}
 		done(p.OverrideArchive)
+	}
+	if isFile(p.LegacyOverrideArchive) {
+		if err := os.Remove(p.LegacyOverrideArchive); err != nil {
+			return fail(err)
+		}
+		done(p.LegacyOverrideArchive)
 	}
 	patchDir := filepath.Dir(p.OverrideArchive)
 	if isDir(patchDir) && isEmptyDir(patchDir) {
@@ -174,6 +189,9 @@ func UninstallPreview(p config.Paths) []string {
 	if exists(p.OwnedScripts) {
 		lines = append(lines, "Delete "+p.OwnedScripts+" (the tool's mod scripts in the game).")
 	}
+	if exists(p.LegacyOwnedScripts) {
+		lines = append(lines, "Delete "+p.LegacyOwnedScripts+" (the old scripts folder from before the rename).")
+	}
 	if isFile(p.ScriptCacheBK) {
 		lines = append(lines, "Delete "+p.ScriptCacheBK+".")
 	}
@@ -182,6 +200,9 @@ func UninstallPreview(p config.Paths) []string {
 	}
 	if isFile(p.OverrideArchive) {
 		lines = append(lines, "Delete "+p.OverrideArchive+".")
+	}
+	if isFile(p.LegacyOverrideArchive) {
+		lines = append(lines, "Delete "+p.LegacyOverrideArchive+" (the old override archive from before the rename).")
 	}
 	if isFile(p.StockBackup) || isFile(p.StockSHAFile) || isFile(p.StateFile) || isFile(filepath.Join(p.Repo, "config.local.json")) {
 		lines = append(lines, "Delete the stock backup, build state and config.local.json in the repo.")

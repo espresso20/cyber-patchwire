@@ -242,7 +242,7 @@ func TestForeignScriptIsListed(t *testing.T) {
 	mustWrite(t, filepath.Join(g.p.ScriptsRoot, "other", "x.reds"), "x")
 	mustWrite(t, filepath.Join(g.p.ScriptsRoot, "a-b.reds"), "x")
 	mustWrite(t, filepath.Join(g.p.ScriptsRoot, "a", "b.reds"), "x")
-	mustWrite(t, filepath.Join(g.p.ScriptsRoot, "cp2077", "mine.reds"), "x")
+	mustWrite(t, filepath.Join(g.p.ScriptsRoot, "patchwire", "mine.reds"), "x")
 	mustWrite(t, filepath.Join(g.p.ScriptsRoot, ".hidden"), "x")
 	checks, err := Checks(g.p, &fakeRunner{}, filepath.Join(g.root, "userdata"))
 	if err != nil {
@@ -606,5 +606,22 @@ func TestPythonTruthinessAndInts(t *testing.T) {
 	}
 	if truthy("") || truthy(nil) || !truthy("x") {
 		t.Error("truthy")
+	}
+}
+
+func TestLegacyScriptsFolderWarnsAndIsNotForeign(t *testing.T) {
+	g := newTestGame(t)
+	mustWrite(t, filepath.Join(g.p.LegacyOwnedScripts, "old", "old.reds"), "x")
+	checks, err := Checks(g.p, &fakeRunner{}, filepath.Join(g.root, "userdata"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, _ := findCheck(checks, "old scripts folder")
+	if c.Status != "WARN" || !strings.Contains(c.Detail, "the next build removes it") {
+		t.Errorf("old scripts folder check = %+v", c)
+	}
+	f, _ := findCheck(checks, "foreign scripts")
+	if f.Status != "PASS" {
+		t.Errorf("legacy files listed as foreign: %+v", f)
 	}
 }

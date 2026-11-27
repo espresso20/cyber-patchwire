@@ -341,7 +341,7 @@ func TestErrorAttributedToFailingModOnly(t *testing.T) {
 		t.Fatalf("attributed = %v", res.Attributed)
 	}
 	for _, line := range res.Attributed["bad"] {
-		if !strings.Contains(line, "cp2077/bad/") {
+		if !strings.Contains(line, "patchwire/bad/") {
 			t.Errorf("line not from bad: %s", line)
 		}
 	}
@@ -353,10 +353,10 @@ func TestErrorAttributedToFailingModOnly(t *testing.T) {
 func TestAttributionCapsShownLines(t *testing.T) {
 	var out strings.Builder
 	for i := 0; i < MaxShownLines+5; i++ {
-		out.WriteString("cp2077/bad/bad.reds error\n")
+		out.WriteString("patchwire/bad/bad.reds error\n")
 	}
 	var lines []string
-	printAttribution(attribute(out.String(), "/g/r6/scripts/cp2077", []string{"bad"}), func(s string) { lines = append(lines, s) })
+	printAttribution(attribute(out.String(), "/g/r6/scripts/patchwire", []string{"bad"}), func(s string) { lines = append(lines, s) })
 	if len(lines) != MaxShownLines+2 || lines[len(lines)-1] != "  ... more lines in the build log." {
 		t.Fatalf("got %d lines, last %q", len(lines), lines[len(lines)-1])
 	}
@@ -543,4 +543,42 @@ func snapshotTree(t *testing.T, root string) string {
 		t.Fatal(err)
 	}
 	return b.String()
+}
+
+func TestLegacyScriptsFolderIsRemovedByBuild(t *testing.T) {
+	f := newFakeGame(t)
+	f.addMod("good", map[string]string{"good.reds": goodReds})
+	mustWrite(t, filepath.Join(f.p.LegacyOwnedScripts, "old", "old.reds"), "x")
+	res, lines := f.build(Options{})
+	if res.Status != "ok" {
+		t.Fatalf("status = %s", res.Status)
+	}
+	if _, err := os.Stat(f.p.LegacyOwnedScripts); err == nil {
+		t.Fatal("legacy cp2077 folder survived the build")
+	}
+	if !contains(lines, "Removed the old cp2077 scripts folder: "+f.p.LegacyOwnedScripts+".") {
+		t.Errorf("missing removal notice in %v", lines)
+	}
+}
+
+func TestWouldRebuildWithLegacyScriptsFolder(t *testing.T) {
+	f := newFakeGame(t)
+	f.addMod("good", map[string]string{"good.reds": goodReds})
+	f.build(Options{})
+	got, err := WouldRebuild(f.p, f.loadState())
+	if err != nil || got {
+		t.Fatalf("WouldRebuild = %v, %v; want false after a clean build", got, err)
+	}
+	mustWrite(t, filepath.Join(f.p.LegacyOwnedScripts, "old", "old.reds"), "x")
+	got, err = WouldRebuild(f.p, f.loadState())
+	if err != nil || !got {
+		t.Fatalf("WouldRebuild = %v, %v; want true with the legacy folder present", got, err)
+	}
+	res, _ := f.build(Options{})
+	if res.Status != "ok" {
+		t.Fatalf("status = %s; the build must not skip while the legacy folder exists", res.Status)
+	}
+	if _, err := os.Stat(f.p.LegacyOwnedScripts); err == nil {
+		t.Fatal("legacy cp2077 folder survived the build")
+	}
 }

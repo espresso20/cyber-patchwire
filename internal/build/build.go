@@ -139,7 +139,7 @@ func run(p config.Paths, opts Options) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	if !opts.Force && unchanged(last, signature, currentCache) {
+	if !opts.Force && unchanged(last, signature, currentCache) && !exists(p.LegacyOwnedScripts) {
 		if err := logf("build", "skipped (unchanged)", touched); err != nil {
 			return Result{}, err
 		}
@@ -149,6 +149,13 @@ func run(p config.Paths, opts Options) (Result, error) {
 
 	if err := RestoreStock(p, st); err != nil {
 		return Result{}, err
+	}
+	legacyRemoved, err := removeLegacyScripts(p, notify)
+	if err != nil {
+		return Result{}, err
+	}
+	if legacyRemoved {
+		touched = append(touched, p.LegacyOwnedScripts)
 	}
 	dep, err := mods.Deploy(p.OwnedScripts, enabled)
 	if err != nil {
@@ -297,7 +304,20 @@ func WouldRebuild(p config.Paths, st *state.State) (bool, error) {
 			return false, err
 		}
 	}
-	return !unchanged(last, set.signature, currentCache), nil
+	return !unchanged(last, set.signature, currentCache) || exists(p.LegacyOwnedScripts), nil
+}
+
+// removeLegacyScripts deletes the cp2077/ folder that older builds wrote into
+// r6/scripts. Left in place, its mods would compile next to the new ones.
+func removeLegacyScripts(p config.Paths, notify func(string)) (bool, error) {
+	if !exists(p.LegacyOwnedScripts) || filepath.Dir(p.LegacyOwnedScripts) != p.ScriptsRoot {
+		return false, nil
+	}
+	if err := os.RemoveAll(p.LegacyOwnedScripts); err != nil {
+		return false, err
+	}
+	notify(fmt.Sprintf("Removed the old cp2077 scripts folder: %s.", p.LegacyOwnedScripts))
+	return true, nil
 }
 
 func confirm(opts Options, prompt string) bool {

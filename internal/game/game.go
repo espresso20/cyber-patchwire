@@ -118,7 +118,7 @@ func Reset(p config.Paths, opts ResetOptions) error {
 	if notify == nil {
 		notify = func(string) {}
 	}
-	if !opts.Confirm("Restore the stock cache, delete the cp2077 folder in r6/scripts, and delete final.redscripts.bk? [y/N] ") {
+	if !opts.Confirm("Restore the stock cache, delete the patchwire folder in r6/scripts, and delete final.redscripts.bk? [y/N] ") {
 		notify("Reset cancelled.")
 		return nil
 	}
@@ -141,6 +141,23 @@ func Reset(p config.Paths, opts ResetOptions) error {
 		}
 		notify("Deleted " + p.OwnedScripts + ".")
 		touched = append(touched, p.OwnedScripts)
+	}
+	if exists(p.LegacyOwnedScripts) {
+		if filepath.Dir(p.LegacyOwnedScripts) != p.ScriptsRoot {
+			return fmt.Errorf("refusing to delete %s: not inside %s", p.LegacyOwnedScripts, p.ScriptsRoot)
+		}
+		if err := os.RemoveAll(p.LegacyOwnedScripts); err != nil {
+			return err
+		}
+		notify("Deleted " + p.LegacyOwnedScripts + ".")
+		touched = append(touched, p.LegacyOwnedScripts)
+	}
+	if isFile(p.LegacyOverrideArchive) {
+		if err := os.Remove(p.LegacyOverrideArchive); err != nil {
+			return err
+		}
+		notify("Deleted " + p.LegacyOverrideArchive + ".")
+		touched = append(touched, p.LegacyOverrideArchive)
 	}
 
 	if isFile(p.ScriptCacheBK) {

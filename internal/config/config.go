@@ -27,30 +27,32 @@ const MinFreeBytes = 2 * 1024 * 1024 * 1024
 
 // Paths holds every file and folder the tool reads or writes.
 type Paths struct {
-	Repo            string
-	GameDir         string
-	SCC             string
-	ScriptsRoot     string
-	OwnedScripts    string
-	ScriptCache     string
-	ScriptCacheBK   string
-	Dylib           string
-	OverrideArchive string
-	InfoPlist       string
-	UserData        string
-	CrashReports    string
-	ModsDir         string
-	ConfigDir       string
-	SettingsFile    string
-	BackupsDir      string
-	StockBackup     string
-	StockSHAFile    string
-	StateFile       string
-	StateDir        string
-	ReportsDir      string
-	LogsDir         string
-	ToolLog         string
-	SteamLaunchURL  string
+	Repo                  string
+	GameDir               string
+	SCC                   string
+	ScriptsRoot           string
+	OwnedScripts          string
+	LegacyOwnedScripts    string
+	ScriptCache           string
+	ScriptCacheBK         string
+	Dylib                 string
+	OverrideArchive       string
+	LegacyOverrideArchive string
+	InfoPlist             string
+	UserData              string
+	CrashReports          string
+	ModsDir               string
+	ConfigDir             string
+	SettingsFile          string
+	BackupsDir            string
+	StockBackup           string
+	StockSHAFile          string
+	StateFile             string
+	StateDir              string
+	ReportsDir            string
+	LogsDir               string
+	ToolLog               string
+	SteamLaunchURL        string
 }
 
 // Env is the subset of the process environment that config reads.
@@ -92,30 +94,32 @@ func Build(repo, gameDir, scc, userData, crashReports string) Paths {
 	state := filepath.Join(repo, "state")
 	logs := filepath.Join(repo, "logs")
 	return Paths{
-		Repo:            repo,
-		GameDir:         gameDir,
-		SCC:             scc,
-		ScriptsRoot:     scriptsRoot,
-		OwnedScripts:    filepath.Join(scriptsRoot, "cp2077"),
-		ScriptCache:     filepath.Join(cacheDir, "final.redscripts"),
-		ScriptCacheBK:   filepath.Join(cacheDir, "final.redscripts.bk"),
-		Dylib:           filepath.Join(gameDir, "engine", "tools", "libscc_lib.dylib"),
-		OverrideArchive: filepath.Join(gameDir, "archive", "Mac", "patch", "patch_99_cp2077.archive"),
-		InfoPlist:       filepath.Join(gameDir, "Cyberpunk2077.app", "Contents", "Info.plist"),
-		UserData:        userData,
-		CrashReports:    crashReports,
-		ModsDir:         filepath.Join(repo, "mods"),
-		ConfigDir:       filepath.Join(repo, "config"),
-		SettingsFile:    filepath.Join(repo, "config", "settings.json"),
-		BackupsDir:      backups,
-		StockBackup:     stock,
-		StockSHAFile:    stock + ".sha256",
-		StateFile:       filepath.Join(state, "state.json"),
-		StateDir:        state,
-		ReportsDir:      filepath.Join(repo, "reports"),
-		LogsDir:         logs,
-		ToolLog:         filepath.Join(logs, "cp2077.log"),
-		SteamLaunchURL:  SteamLaunchURL,
+		Repo:                  repo,
+		GameDir:               gameDir,
+		SCC:                   scc,
+		ScriptsRoot:           scriptsRoot,
+		OwnedScripts:          filepath.Join(scriptsRoot, "patchwire"),
+		LegacyOwnedScripts:    filepath.Join(scriptsRoot, "cp2077"),
+		ScriptCache:           filepath.Join(cacheDir, "final.redscripts"),
+		ScriptCacheBK:         filepath.Join(cacheDir, "final.redscripts.bk"),
+		Dylib:                 filepath.Join(gameDir, "engine", "tools", "libscc_lib.dylib"),
+		OverrideArchive:       filepath.Join(gameDir, "archive", "Mac", "patch", "patch_99_patchwire.archive"),
+		LegacyOverrideArchive: filepath.Join(gameDir, "archive", "Mac", "patch", "patch_99_cp2077.archive"),
+		InfoPlist:             filepath.Join(gameDir, "Cyberpunk2077.app", "Contents", "Info.plist"),
+		UserData:              userData,
+		CrashReports:          crashReports,
+		ModsDir:               filepath.Join(repo, "mods"),
+		ConfigDir:             filepath.Join(repo, "config"),
+		SettingsFile:          filepath.Join(repo, "config", "settings.json"),
+		BackupsDir:            backups,
+		StockBackup:           stock,
+		StockSHAFile:          stock + ".sha256",
+		StateFile:             filepath.Join(state, "state.json"),
+		StateDir:              state,
+		ReportsDir:            filepath.Join(repo, "reports"),
+		LogsDir:               logs,
+		ToolLog:               filepath.Join(logs, "cp2077.log"),
+		SteamLaunchURL:        SteamLaunchURL,
 	}
 }
 
