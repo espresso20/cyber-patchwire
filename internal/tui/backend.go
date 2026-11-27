@@ -47,31 +47,39 @@ type Backend interface {
 	Setup() []setup.Step
 	// CopyText puts text on the clipboard.
 	CopyText(text string) error
+	// FindGames lists the game folders found in Steam, Applications and GOG.
+	FindGames() []setup.Candidate
+	// SetGameDir checks dir, saves it as game_dir and reloads the paths.
+	SetGameDir(dir string) error
+	// InstallRedscript downloads and installs the pinned redscript release.
+	InstallRedscript(s Session) error
 }
 
-// Real is the Backend that works on the real repo and game.
+// Real is the Backend that works on the real repo and game. SetGameDir
+// changes P, so Real is used through a pointer.
 type Real struct {
 	P             config.Paths
 	Opener        game.Opener
 	Runner        doctor.Runner
 	SteamUserdata string
+	Downloader    setup.Downloader
 }
 
 // Status implements Backend.
-func (r Real) Status() (game.Snapshot, error) { return game.Status(r.P) }
+func (r *Real) Status() (game.Snapshot, error) { return game.Status(r.P) }
 
 // Catalog implements Backend.
-func (r Real) Catalog() (mods.Catalog, error) {
+func (r *Real) Catalog() (mods.Catalog, error) {
 	return mods.Discover(r.P.ModsDir, r.P.SettingsFile)
 }
 
 // ModFiles implements Backend.
-func (r Real) ModFiles(name string) ([]string, error) {
+func (r *Real) ModFiles(name string) ([]string, error) {
 	return mods.Files(r.P.ModsDir, name)
 }
 
 // SetEnabled implements Backend and records the action.
-func (r Real) SetEnabled(name string, on bool) error {
+func (r *Real) SetEnabled(name string, on bool) error {
 	path, err := mods.SetEnabled(r.P.ModsDir, name, on)
 	if err != nil {
 		return err
@@ -84,7 +92,7 @@ func (r Real) SetEnabled(name string, on bool) error {
 }
 
 // SetSetting implements Backend and records the action.
-func (r Real) SetSetting(mod, key string, v mods.Value) error {
+func (r *Real) SetSetting(mod, key string, v mods.Value) error {
 	if err := mods.SetValue(r.P.SettingsFile, mod, key, v); err != nil {
 		return err
 	}
@@ -92,7 +100,7 @@ func (r Real) SetSetting(mod, key string, v mods.Value) error {
 }
 
 // ResetSetting implements Backend and records the action.
-func (r Real) ResetSetting(mod, key string) error {
+func (r *Real) ResetSetting(mod, key string) error {
 	if err := mods.ResetValue(r.P.SettingsFile, mod, key); err != nil {
 		return err
 	}
@@ -100,7 +108,7 @@ func (r Real) ResetSetting(mod, key string) error {
 }
 
 // NewMod implements Backend and records the action.
-func (r Real) NewMod(name, description string) error {
+func (r *Real) NewMod(name, description string) error {
 	dir, err := mods.New(r.P.ModsDir, name, description)
 	if err != nil {
 		return err
@@ -108,7 +116,7 @@ func (r Real) NewMod(name, description string) error {
 	return actionlog.Record(r.P.ToolLog, "mods new "+name, "ok", []string{dir})
 }
 
-func (r Real) env(s Session) doctor.Env {
+func (r *Real) env(s Session) doctor.Env {
 	return doctor.Env{
 		Runner:        r.Runner,
 		Compiler:      build.ExecCompiler{},
@@ -118,7 +126,7 @@ func (r Real) env(s Session) doctor.Env {
 	}
 }
 
-func (r Real) userdata() string {
+func (r *Real) userdata() string {
 	if r.SteamUserdata != "" {
 		return r.SteamUserdata
 	}
@@ -127,7 +135,7 @@ func (r Real) userdata() string {
 }
 
 // Checks implements Backend.
-func (r Real) Checks() ([]doctor.Check, int, error) {
+func (r *Real) Checks() ([]doctor.Check, int, error) {
 	runner := r.Runner
 	if runner == nil {
 		runner = doctor.ExecRunner{}
@@ -136,12 +144,12 @@ func (r Real) Checks() ([]doctor.Check, int, error) {
 }
 
 // Build implements Backend.
-func (r Real) Build(s Session) (build.Result, error) {
+func (r *Real) Build(s Session) (build.Result, error) {
 	return build.Run(r.P, build.Options{Confirm: s.Confirm, Notify: s.Say, Compiler: build.ExecCompiler{}})
 }
 
 // Launch implements Backend.
-func (r Real) Launch(s Session) (game.LaunchResult, error) {
+func (r *Real) Launch(s Session) (game.LaunchResult, error) {
 	opener := r.Opener
 	if opener == nil {
 		opener = game.OpenCommand{}
@@ -150,17 +158,17 @@ func (r Real) Launch(s Session) (game.LaunchResult, error) {
 }
 
 // Doctor implements Backend for logs, crash, safe and bisect.
-func (r Real) Doctor(s Session, name string, abort bool) (int, error) {
+func (r *Real) Doctor(s Session, name string, abort bool) (int, error) {
 	return doctor.Run(r.P, name, abort, r.env(s))
 }
 
 // Reset implements Backend.
-func (r Real) Reset(s Session) error {
+func (r *Real) Reset(s Session) error {
 	return game.Reset(r.P, game.ResetOptions{Confirm: s.Confirm, Notify: s.Say})
 }
 
 // ResetPreview lists what Reset will restore or delete, before it asks.
-func (r Real) ResetPreview() []string {
+func (r *Real) ResetPreview() []string {
 	p := r.P
 	return []string{
 		"Restore the stock cache at " + p.ScriptCache + ".",
@@ -172,11 +180,11 @@ func (r Real) ResetPreview() []string {
 }
 
 // SteamURL implements Backend.
-func (r Real) SteamURL() string { return r.P.SteamLaunchURL }
+func (r *Real) SteamURL() string { return r.P.SteamLaunchURL }
 
 // Pending implements Backend. It asks the build package whether the next
 // build would rebuild, and answers true when that cannot be worked out.
-func (r Real) Pending() bool {
+func (r *Real) Pending() bool {
 	st, err := state.Load(r.P.StateFile)
 	if err != nil {
 		return true
@@ -189,7 +197,7 @@ func (r Real) Pending() bool {
 }
 
 // Setup implements Backend. It runs the setup checks with the real runner.
-func (r Real) Setup() []setup.Step {
+func (r *Real) Setup() []setup.Step {
 	runner := r.Runner
 	if runner == nil {
 		runner = doctor.ExecRunner{}
@@ -197,8 +205,50 @@ func (r Real) Setup() []setup.Step {
 	return setup.Steps(r.P, runner, r.userdata())
 }
 
+// FindGames implements Backend. The Steam libraries come from the default
+// Steam folder; when they cannot be read, that folder alone is searched.
+func (r *Real) FindGames() []setup.Candidate {
+	home, _ := userHome()
+	libs, err := setup.SteamLibraries(home)
+	if err != nil {
+		libs = []string{setup.DefaultSteamDir(home)}
+	}
+	return setup.FindGames(home, libs)
+}
+
+// SetGameDir implements Backend. A leading ~/ is expanded. The paths are
+// reloaded so later calls use the new folder.
+func (r *Real) SetGameDir(dir string) error {
+	dir = config.ExpandHome(strings.TrimSpace(dir))
+	if err := setup.ValidGameDir(dir); err != nil {
+		return err
+	}
+	if err := setup.SaveGameDir(r.P.Repo, dir); err != nil {
+		return err
+	}
+	p, err := config.Load(r.P.Repo, config.OSEnv)
+	if err != nil {
+		return err
+	}
+	r.P = p
+	return nil
+}
+
+// InstallRedscript implements Backend with the pinned release.
+func (r *Real) InstallRedscript(s Session) error {
+	dl := r.Downloader
+	if dl == nil {
+		dl = setup.HTTPDownloader{}
+	}
+	runner := r.Runner
+	if runner == nil {
+		runner = doctor.ExecRunner{}
+	}
+	return setup.InstallRedscript(r.P, setup.DefaultRelease, dl, runner, s.Say)
+}
+
 // CopyText implements Backend by piping text to pbcopy.
-func (r Real) CopyText(text string) error {
+func (r *Real) CopyText(text string) error {
 	cmd := exec.Command("pbcopy") //nolint:gosec // fixed command, text goes on stdin
 	cmd.Stdin = strings.NewReader(text)
 	return cmd.Run()

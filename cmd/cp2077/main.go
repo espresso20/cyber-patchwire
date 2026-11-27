@@ -51,7 +51,7 @@ func run() int {
 	if len(rest) == 0 {
 		// No command: the app in a terminal, the help text otherwise.
 		if isTerminal(os.Stdin) && isTerminal(os.Stdout) {
-			be := tui.Real{P: paths, Opener: game.OpenCommand{}}
+			be := &tui.Real{P: paths, Opener: game.OpenCommand{}}
 			if err := tui.Run(be, ui.Detect(os.Stdout, noColor)); err != nil {
 				fmt.Fprintln(os.Stderr, "Error: "+err.Error())
 				return 1

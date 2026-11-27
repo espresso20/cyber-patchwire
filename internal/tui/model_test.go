@@ -44,6 +44,16 @@ type fakeBackend struct {
 	steps     []setup.Step
 	copied    []string
 	copyErr   error
+
+	candidates []setup.Candidate
+	gameDirs   []string
+	gameDirErr error
+	// onGameDir and onInstall run after the matching call, so a test can
+	// change the steps the way a real install would.
+	onGameDir  func()
+	installs   int
+	installErr error
+	onInstall  func()
 }
 
 func (f *fakeBackend) Status() (game.Snapshot, error) {
@@ -157,6 +167,28 @@ func (f *fakeBackend) Setup() []setup.Step { return f.steps }
 func (f *fakeBackend) CopyText(text string) error {
 	f.copied = append(f.copied, text)
 	return f.copyErr
+}
+
+func (f *fakeBackend) FindGames() []setup.Candidate { return f.candidates }
+
+func (f *fakeBackend) SetGameDir(dir string) error {
+	f.gameDirs = append(f.gameDirs, dir)
+	if f.gameDirErr != nil {
+		return f.gameDirErr
+	}
+	if f.onGameDir != nil {
+		f.onGameDir()
+	}
+	return nil
+}
+
+func (f *fakeBackend) InstallRedscript(s Session) error {
+	f.installs++
+	s.Say("Checksum OK")
+	if f.onInstall != nil {
+		f.onInstall()
+	}
+	return f.installErr
 }
 
 func sample() *fakeBackend {
