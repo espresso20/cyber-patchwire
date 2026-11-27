@@ -146,7 +146,7 @@ func TestModsListReportsInvalidFolders(t *testing.T) {
 	h := newHarness(t, "")
 	write(t, filepath.Join(h.p.ModsDir, "Bad Name", "x.reds"), "")
 	_, out, _ := h.run("mods", "list")
-	if !strings.Contains(out, "INVALID") || !strings.Contains(out, "name does not match") {
+	if !strings.Contains(out, "INVALID") || !strings.Contains(out, "name does not match") || !strings.Contains(out, "(skipped)") {
 		t.Fatalf("output: %s", out)
 	}
 }

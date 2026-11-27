@@ -383,7 +383,7 @@ func (a *App) settingsCmd() *cobra.Command {
 			}
 			for _, s := range m.Settings {
 				a.say(fmt.Sprintf("%-16s %-24s value %s   default %s   step %s   unit %s   range %s",
-					s.Key, s.Label, mods.FormatValue(s, m.Values[s.Key]), mods.Literal(s, s.Default), stepDisplay(s), unitDisplay(s), rangeDisplay(s)))
+					s.Key, s.Label, valueDisplay(s, m.Values[s.Key]), mods.Literal(s, s.Default), stepDisplay(s), unitDisplay(s), rangeDisplay(s)))
 			}
 			return nil
 		},
@@ -481,11 +481,16 @@ func (a *App) modsList() error {
 	for _, m := range cat.Mods {
 		rows = append(rows, []string{m.Name, m.Title, m.Summary, th.Toggle(m.Enabled), m.Description})
 	}
-	for _, i := range cat.Invalid {
-		rows = append(rows, []string{i.Name, "", "", th.Paint(ui.Fail, "INVALID"), i.Reason + " (skipped)"})
-	}
 	if len(rows) > 0 {
 		a.say(th.Table([]string{"NAME", "TITLE", "SUMMARY", "STATE", "DESCRIPTION"}, rows))
+	}
+	// note: invalid folders get their own narrow table so the reason is not cut at 80 columns.
+	var invalid [][]string
+	for _, i := range cat.Invalid {
+		invalid = append(invalid, []string{i.Name, th.Paint(ui.Fail, "INVALID"), i.Reason + " (skipped)"})
+	}
+	if len(invalid) > 0 {
+		a.say(th.Table([]string{"NAME", "STATE", "DESCRIPTION"}, invalid))
 	}
 	a.warn(cat.Warnings())
 	return actionlog.Record(a.Paths.ToolLog, "mods list", "ok", []string{a.Paths.ModsDir})
@@ -517,6 +522,15 @@ func rangeDisplay(s mods.Setting) string {
 		return "-"
 	}
 	return s.BoundText(*s.Min) + " to " + s.BoundText(*s.Max)
+}
+
+// valueDisplay shows a setting's current value. Bools keep the true/false
+// literal; numbers get their formatted value and unit.
+func valueDisplay(s mods.Setting, v mods.Value) string {
+	if _, ok := v.(bool); ok {
+		return mods.Literal(s, v)
+	}
+	return mods.FormatValue(s, v)
 }
 
 // stepDisplay shows a setting's step, or "-" for bool, which has none.
