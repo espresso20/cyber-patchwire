@@ -64,11 +64,28 @@ func (f *fakeBackend) SetEnabled(name string, on bool) error {
 
 func (f *fakeBackend) SetSetting(mod, key string, v mods.Value) error {
 	f.settings = append(f.settings, fmt.Sprintf("%s.%s=%v", mod, key, v))
+	if f.setErr == nil {
+		for i := range f.mods {
+			if f.mods[i].Name == mod {
+				f.mods[i].Values[key] = v
+			}
+		}
+	}
 	return f.setErr
 }
 
 func (f *fakeBackend) ResetSetting(mod, key string) error {
 	f.reset = append(f.reset, mod+"."+key)
+	for i := range f.mods {
+		if f.mods[i].Name != mod {
+			continue
+		}
+		for _, st := range f.mods[i].Settings {
+			if st.Key == key {
+				f.mods[i].Values[key] = st.Default
+			}
+		}
+	}
 	return nil
 }
 
@@ -127,8 +144,8 @@ func sample() *fakeBackend {
 	return &fakeBackend{
 		mods: []mods.Mod{
 			{
-				Name: "gig_money", Enabled: true, Description: "Doubles money", Path: "/m/gig_money", RedsFiles: []string{"gig_money.reds"},
-				Settings: []mods.Setting{{Key: "multiplier", Kind: mods.Kind("float"), Label: "Multiplier", Min: ptr(1), Max: ptr(10), Default: 2.0}},
+				Name: "gig_money", Enabled: true, Title: "Gig payouts", Description: "Doubles money", Path: "/m/gig_money", RedsFiles: []string{"gig_money.reds"},
+				Settings: []mods.Setting{{Key: "multiplier", Kind: mods.Kind("float"), Label: "Money multiplier", Min: ptr(1), Max: ptr(10), Step: 0.25, Unit: "×", Help: "Scales money paid by fixer gig rewards.", Default: 2.0}},
 				Values:   map[string]mods.Value{"multiplier": 2.0},
 			},
 			{Name: "hello", Enabled: false, Description: "Smoke test", Path: "/m/hello", RedsFiles: []string{"hello.reds"}},
@@ -152,6 +169,12 @@ func keyMsg(name string) tea.KeyPressMsg {
 		return tea.KeyPressMsg(tea.Key{Code: tea.KeyUp})
 	case "down":
 		return tea.KeyPressMsg(tea.Key{Code: tea.KeyDown})
+	case "left":
+		return tea.KeyPressMsg(tea.Key{Code: tea.KeyLeft})
+	case "right":
+		return tea.KeyPressMsg(tea.Key{Code: tea.KeyRight})
+	case "shift+right":
+		return tea.KeyPressMsg(tea.Key{Code: tea.KeyRight, Mod: tea.ModShift})
 	}
 	r := []rune(name)[0]
 	return tea.KeyPressMsg(tea.Key{Code: r, Text: name})
@@ -253,8 +276,8 @@ func TestSettingsSavesValidValueAndRejectsOutOfRange(t *testing.T) {
 	}
 	m.input.SetValue("99")
 	press(t, m, "enter")
-	if len(be.settings) != 0 || m.problem == "" {
-		t.Fatalf("out of range value was saved: calls %v, problem %q", be.settings, m.problem)
+	if len(be.settings) != 0 || m.fieldErr == "" {
+		t.Fatalf("out of range value was saved: calls %v, field error %q", be.settings, m.fieldErr)
 	}
 	m.input.SetValue("3.5")
 	press(t, m, "enter")
@@ -654,4 +677,153 @@ func TestModsDescriptionWrapsInFull(t *testing.T) {
 			t.Fatalf("line is %d columns: %q", w, l)
 		}
 	}
+}
+
+// settingsModel returns a styled model at 80x40 on the gig_money settings screen.
+func settingsModel(t *testing.T, be Backend) *Model {
+	t.Helper()
+	m := styledMods(t, be)
+	press(t, m, "enter")
+	if m.screen != screenSettings {
+		t.Fatalf("screen %v, want settings", m.screen)
+	}
+	return m
+}
+
+const savedLine = "Saved. Changes apply the next time you build or launch."
+
+func TestSettingsArrowsChangeAndSave(t *testing.T) {
+	be := sample()
+	m := newModel(t, be)
+	press(t, m, "2", "enter", "right")
+	if len(be.settings) != 1 || be.settings[0] != "gig_money.multiplier=2.25" {
+		t.Fatalf("saved: %v", be.settings)
+	}
+	press(t, m, "left", "left")
+	if got := be.mods[0].Values["multiplier"]; got != 1.75 {
+		t.Fatalf("value %v, want 1.75", got)
+	}
+	press(t, m, "shift+right")
+	if got := be.mods[0].Values["multiplier"]; got != 4.25 {
+		t.Fatalf("ten steps: %v, want 4.25", got)
+	}
+}
+
+func TestSettingsClampAtBounds(t *testing.T) {
+	be := sample()
+	be.mods[0].Values["multiplier"] = 10.0
+	m := newModel(t, be)
+	press(t, m, "2", "enter", "right")
+	if len(be.settings) != 0 || be.mods[0].Values["multiplier"] != 10.0 {
+		t.Fatalf("right at max saved %v", be.settings)
+	}
+	be.mods[0].Values["multiplier"] = 1.0
+	m.reload()
+	press(t, m, "left")
+	if len(be.settings) != 0 || be.mods[0].Values["multiplier"] != 1.0 {
+		t.Fatalf("left at min saved %v", be.settings)
+	}
+}
+
+func TestSettingsResetSavesDefault(t *testing.T) {
+	be := sample()
+	be.mods[0].Values["multiplier"] = 4.0
+	m := newModel(t, be)
+	press(t, m, "2", "enter", "r")
+	if len(be.reset) != 1 || be.mods[0].Values["multiplier"] != 2.0 {
+		t.Fatalf("reset calls %v, value %v", be.reset, be.mods[0].Values["multiplier"])
+	}
+	if !m.saved {
+		t.Fatal("reset should show the saved line")
+	}
+}
+
+func TestSettingsInvalidTypedValueShowsError(t *testing.T) {
+	be := sample()
+	m := settingsModel(t, be)
+	press(t, m, "enter")
+	m.input.SetValue("99")
+	press(t, m, "enter")
+	if len(be.settings) != 0 {
+		t.Fatalf("saved %v", be.settings)
+	}
+	frame := stripANSI(m.View().Content)
+	if !strings.Contains(frame, "Must be between 1.0 and 10.0") || !m.editing {
+		t.Fatalf("error missing or input closed:\n%s", frame)
+	}
+	if strings.Contains(frame, savedLine) {
+		t.Fatal("saved line shown for a rejected value")
+	}
+}
+
+func TestSettingsSavedLineAfterFirstChange(t *testing.T) {
+	m := settingsModel(t, sample())
+	if strings.Contains(stripANSI(m.View().Content), savedLine) {
+		t.Fatal("saved line shown before any change")
+	}
+	press(t, m, "right")
+	if !strings.Contains(stripANSI(m.View().Content), savedLine) {
+		t.Fatal("saved line missing after a change")
+	}
+	press(t, m, "down")
+	if !strings.Contains(stripANSI(m.View().Content), savedLine) {
+		t.Fatal("saved line should stay for the screen session")
+	}
+}
+
+func TestSettingsDefaultTextAmberWhenChanged(t *testing.T) {
+	m := settingsModel(t, sample())
+	dim := m.th.Paint(ui.Dim, "default 2.0×")
+	amber := m.th.Paint(ui.Warn, "default 2.0×")
+	if f := m.View().Content; !strings.Contains(f, dim) || strings.Contains(f, amber) {
+		t.Fatal("at the default the text should be dim")
+	}
+	press(t, m, "right")
+	if f := m.View().Content; !strings.Contains(f, amber) || strings.Contains(f, dim) {
+		t.Fatal("changed value should show the default in amber")
+	}
+}
+
+func TestSettingsBoolToggles(t *testing.T) {
+	be := sample()
+	be.mods[0].Settings = []mods.Setting{{Key: "on", Kind: mods.KindBool, Label: "Enabled", Default: true, Help: "Turns it on."}}
+	be.mods[0].Values = map[string]mods.Value{"on": true}
+	m := newModel(t, be)
+	press(t, m, "2", "enter", "space")
+	if len(be.settings) != 1 || be.settings[0] != "gig_money.on=false" {
+		t.Fatalf("saved %v", be.settings)
+	}
+	if !strings.Contains(m.View().Content, "[ OFF ]") {
+		t.Fatal("OFF tag missing")
+	}
+	press(t, m, "right")
+	if !strings.Contains(m.View().Content, "[ ON ]") {
+		t.Fatal("ON tag missing")
+	}
+}
+
+func TestSettingsFrameAtEightyColumns(t *testing.T) {
+	m := settingsModel(t, titled())
+	press(t, m, "right")
+	frame := stripANSI(m.View().Content)
+	for _, want := range []string{
+		"GIG PAYOUTS › SETTINGS",
+		"▶ Money multiplier",
+		"◀ ━━━●─",
+		"2.25×",
+		"default 2.0×",
+		"Scales money paid by fixer gig rewards.",
+		"←/→ adjust · enter type a value · r reset to default · esc back",
+		savedLine,
+	} {
+		if !strings.Contains(frame, want) {
+			t.Fatalf("frame lacks %q:\n%s", want, frame)
+		}
+	}
+	for _, l := range strings.Split(frame, "\n") {
+		if w := lipgloss.Width(l); w > 80 {
+			t.Fatalf("line is %d columns: %q", w, l)
+		}
+	}
+	t.Log("\n" + frame)
 }

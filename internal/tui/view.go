@@ -28,7 +28,7 @@ func (m *Model) render() string {
 		parts = append(parts, m.splash(), "")
 	}
 	parts = append(parts, m.th.StatusBar(m.snap.Bar), "")
-	if m.screen != screenMenu && m.screen != screenMods {
+	if m.screen != screenMenu && m.screen != screenMods && m.screen != screenSettings {
 		parts = append(parts, m.th.Bold(ui.Primary, "// "+m.title()), "")
 	}
 	parts = append(parts, m.body())
@@ -38,9 +38,12 @@ func (m *Model) render() string {
 	if m.flash != "" {
 		parts = append(parts, "", m.th.Paint(ui.Dim, m.flash))
 	}
-	if m.screen == screenMods {
+	switch m.screen {
+	case screenMods:
 		parts = append(parts, m.modsFooter())
-	} else {
+	case screenSettings:
+		parts = append(parts, m.settingsFooter())
+	default:
 		parts = append(parts, "", m.help.ShortHelpView(m.bindings()))
 	}
 	return strings.Join(parts, "\n")
@@ -253,34 +256,84 @@ func (m *Model) settingsBody() string {
 	if !ok {
 		return "That mod is no longer valid."
 	}
+	title := mod.Title
+	if title == "" {
+		title = mod.Name
+	}
+	crumb := " › "
+	if m.th.Plain {
+		crumb = " > "
+	}
+	out := []string{"  " + m.th.Bold(ui.Primary, strings.ToUpper(title)+crumb+"SETTINGS")}
 	if len(mod.Settings) == 0 {
-		return mod.Name + " declares no settings."
+		return strings.Join(append(out, "  "+mod.Name+" declares no settings."), "\n")
 	}
-	var rows [][]string
+	// Row layout: 2 indent, cursor mark and space, label column, arrow and space.
+	lw := 0
 	for _, s := range mod.Settings {
-		value := mods.Literal(s, mod.Values[s.Key])
-		if s.Changed(mod.Values[s.Key]) {
-			value = m.th.Bold(ui.Primary, value)
+		lw = max(lw, lipgloss.Width(s.Label))
+	}
+	lw = min(lw+5, max(m.th.Width-4-2-sliderCells-2-10, 8))
+	lead := 4 + lw + 2
+	for i, s := range mod.Settings {
+		v := mod.Values[s.Key]
+		mark := "  "
+		if i == m.cursor {
+			mark = m.th.Bold(ui.Accent, m.th.Cursor()) + " "
 		}
-		rows = append(rows, []string{s.Label, value, mods.Literal(s, s.Default), rangeText(s)})
+		label := m.th.Truncate(s.Label, lw-1)
+		label += strings.Repeat(" ", max(lw-lipgloss.Width(label), 0))
+		if i > 0 {
+			out = append(out, "")
+		}
+		if s.Kind == mods.KindBool {
+			tag := m.th.Paint(ui.Dim, "[ OFF ]")
+			if on, _ := v.(bool); on {
+				tag = m.th.Paint(ui.OK, "[ ON ]")
+			}
+			out = append(out, "  "+mark+label+tag)
+		} else {
+			out = append(out, "  "+mark+label+sliderTail(m.th, s, v), sliderBounds(m.th, s, v, lead))
+		}
+		if i != m.cursor {
+			continue
+		}
+		if m.editing {
+			out = append(out, strings.Repeat(" ", 4)+m.th.Bold(ui.Accent, "New value: ")+m.input.View())
+			if m.fieldErr != "" {
+				out = append(out, strings.Repeat(" ", 4)+m.th.Paint(ui.Fail, m.fieldErr))
+			}
+		}
+		if s.Help != "" {
+			for _, line := range wrapText(s.Help, max(m.th.Width-4, 1)) {
+				out = append(out, "    "+line)
+			}
+		}
 	}
-	out := m.th.TableSelected([]string{"LABEL", "VALUE", "DEFAULT", "RANGE"}, rows, m.cursor)
-	if m.editing && m.cursor < len(mod.Settings) {
-		s := mod.Settings[m.cursor]
-		out += "\n\n" + m.th.Bold(ui.Accent, "New value for "+s.Label+": ") + m.input.View()
-	}
-	if m.cursor < len(mod.Settings) && mod.Settings[m.cursor].Help != "" {
-		out += "\n" + m.th.Paint(ui.Dim, mod.Settings[m.cursor].Help)
-	}
-	return out
+	return strings.Join(out, "\n")
 }
 
-// rangeText shows a setting's range as "min to max", or "-" for bool.
-func rangeText(s mods.Setting) string {
-	if s.Min == nil || s.Max == nil {
-		return "-"
+// settingsFooter is the separator, the key line and, after a change, the
+// saved line.
+func (m *Model) settingsFooter() string {
+	arrows := "←/→"
+	sep := " · "
+	if m.th.Plain {
+		arrows, sep = "left/right", " | "
 	}
-	return s.BoundText(*s.Min) + " to " + s.BoundText(*s.Max)
+	pairs := [][2]string{{arrows, "adjust"}, {"enter", "type a value"}, {"r", "reset to default"}, {"esc", "back"}}
+	if m.editing {
+		pairs = [][2]string{{"enter", "save"}, {"esc", "cancel"}}
+	}
+	parts := make([]string, 0, len(pairs))
+	for _, p := range pairs {
+		parts = append(parts, m.th.Paint(ui.Accent, p[0])+" "+m.th.Paint(ui.Dim, p[1]))
+	}
+	out := m.th.Rule() + "\n  " + strings.Join(parts, m.th.Paint(ui.Dim, sep))
+	if m.saved {
+		out += "\n  " + m.th.Paint(ui.OK, "Saved. Changes apply the next time you build or launch.")
+	}
+	return out
 }
 
 func (m *Model) checkBody() string {

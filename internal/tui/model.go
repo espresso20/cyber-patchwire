@@ -115,9 +115,13 @@ type Model struct {
 	problem string
 
 	editing bool
-	input   textinput.Model
-	newName string
-	newStep int
+	// fieldErr is the validation error under the typed-value field; saved is
+	// set after the first change made on the settings screen.
+	fieldErr string
+	saved    bool
+	input    textinput.Model
+	newName  string
+	newStep  int
 
 	checks    []doctor.Check
 	checkCode int
@@ -362,6 +366,9 @@ func (m *Model) selectedMod() (mods.Mod, bool) {
 func (m *Model) openSettings(mod mods.Mod) {
 	m.mod = mod.Name
 	m.goTo(screenSettings)
+	m.saved = false
+	m.editing = false
+	m.fieldErr = ""
 }
 
 func (m *Model) keyMods(k string) (tea.Model, tea.Cmd) {
@@ -454,6 +461,7 @@ func (m *Model) keySettings(k string, msg tea.KeyPressMsg) (tea.Model, tea.Cmd) 
 		switch k {
 		case "esc":
 			m.editing = false
+			m.fieldErr = ""
 			m.problem = ""
 			return m, nil
 		case "enter":
@@ -471,6 +479,18 @@ func (m *Model) keySettings(k string, msg tea.KeyPressMsg) (tea.Model, tea.Cmd) 
 		m.cursor = max(m.cursor-1, 0)
 	case "down", "j":
 		m.cursor = min(m.cursor+1, max(len(settings)-1, 0))
+	case "left", "h":
+		return m.adjust(mod, -1)
+	case "right", "l":
+		return m.adjust(mod, 1)
+	case "shift+left", "[":
+		return m.adjust(mod, -10)
+	case "shift+right", "]":
+		return m.adjust(mod, 10)
+	case "space":
+		if len(settings) > 0 && settings[m.cursor].Kind == mods.KindBool {
+			return m.adjust(mod, 1)
+		}
 	case "enter":
 		if len(settings) == 0 {
 			return m, nil
@@ -478,6 +498,7 @@ func (m *Model) keySettings(k string, msg tea.KeyPressMsg) (tea.Model, tea.Cmd) 
 		s := settings[m.cursor]
 		m.editing = true
 		m.problem = ""
+		m.fieldErr = ""
 		m.startInput(mods.Literal(s, mod.Values[s.Key]), "")
 		return m, m.input.Focus()
 	case "r":
@@ -485,11 +506,42 @@ func (m *Model) keySettings(k string, msg tea.KeyPressMsg) (tea.Model, tea.Cmd) 
 			return m, nil
 		}
 		s := settings[m.cursor]
+		m.problem = ""
 		if err := m.be.ResetSetting(mod.Name, s.Key); err != nil {
 			m.problem = err.Error()
+			return m, nil
 		}
+		m.saved = true
 		m.reload()
 	}
+	return m, nil
+}
+
+// adjust moves the highlighted setting by n steps, or toggles a bool, and
+// saves the result at once. A move that changes nothing saves nothing.
+func (m *Model) adjust(mod mods.Mod, n int) (tea.Model, tea.Cmd) {
+	if m.cursor >= len(mod.Settings) {
+		return m, nil
+	}
+	s := mod.Settings[m.cursor]
+	cur := mod.Values[s.Key]
+	var next mods.Value
+	if s.Kind == mods.KindBool {
+		on, _ := cur.(bool)
+		next = !on
+	} else {
+		next = stepValue(s, numberOf(cur), n)
+		if next == cur {
+			return m, nil
+		}
+	}
+	m.problem = ""
+	if err := m.be.SetSetting(mod.Name, s.Key, next); err != nil {
+		m.problem = err.Error()
+		return m, nil
+	}
+	m.saved = true
+	m.reload()
 	return m, nil
 }
 
@@ -525,14 +577,16 @@ func (m *Model) commitSetting(mod mods.Mod) (tea.Model, tea.Cmd) {
 	s := mod.Settings[m.cursor]
 	v, err := s.Parse(m.input.Value())
 	if err != nil {
-		m.problem = err.Error()
+		m.fieldErr = fieldError(s, err)
 		return m, nil
 	}
+	m.fieldErr = ""
 	if err := m.be.SetSetting(mod.Name, s.Key, v); err != nil {
 		m.problem = err.Error()
 		return m, nil
 	}
 	m.editing = false
+	m.saved = true
 	m.reload()
 	m.problem = ""
 	return m, nil
@@ -782,4 +836,14 @@ func editorArgv(getenv func(string) string, path string) []string {
 func Run(be Backend, th ui.Theme) error {
 	_, err := tea.NewProgram(New(be, th, os.Getenv)).Run()
 	return err
+}
+
+// fieldError words a parse failure for the field: the key prefix is dropped
+// from the range message, so it reads "Must be between 1.0 and 10.0".
+func fieldError(s mods.Setting, err error) string {
+	text := err.Error()
+	if rest, ok := strings.CutPrefix(text, s.Key+" must be"); ok {
+		return "Must be" + rest
+	}
+	return text
 }
