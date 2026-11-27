@@ -12,3 +12,7 @@
 config.local.json
 __pycache__/
 /build/
+
+# Go tool
+/bin/cp2077-go
+/dist/
