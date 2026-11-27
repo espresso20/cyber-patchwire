@@ -23,27 +23,29 @@ import (
 
 // fakeBackend answers every call from memory. It never touches the game.
 type fakeBackend struct {
-	mods      []mods.Mod
-	invalid   []mods.Invalid
-	enabled   []string
-	settings  []string
-	reset     []string
-	created   []string
-	buildRes  build.Result
-	launchRes game.LaunchResult
-	checks    []doctor.Check
-	checkCode int
-	doctorLog []string
-	resetErr  error
-	setErr    error
-	bisectIn  string
-	bisectOut string
-	resetNeed bool
-	pending   bool
-	launched  int
-	steps     []setup.Step
-	copied    []string
-	copyErr   error
+	mods         []mods.Mod
+	invalid      []mods.Invalid
+	enabled      []string
+	settings     []string
+	reset        []string
+	created      []string
+	buildRes     build.Result
+	launchRes    game.LaunchResult
+	checks       []doctor.Check
+	checkCode    int
+	doctorLog    []string
+	resetErr     error
+	setErr       error
+	bisectIn     string
+	bisectOut    string
+	resetNeed    bool
+	uninstalls   int
+	uninstallErr error
+	pending      bool
+	launched     int
+	steps        []setup.Step
+	copied       []string
+	copyErr      error
 
 	candidates []setup.Candidate
 	gameDirs   []string
@@ -157,6 +159,19 @@ func (f *fakeBackend) Reset(s Session) error {
 }
 
 func (f *fakeBackend) ResetPreview() []string { return []string{"Restore the stock cache."} }
+
+func (f *fakeBackend) Uninstall(s Session) error {
+	f.uninstalls++
+	if !s.Confirm("Uninstall everything listed above? This deletes the stock backup after restoring it. [y/N] ") {
+		return nil
+	}
+	s.Say("Uninstalled. The game is back to stock.")
+	return f.uninstallErr
+}
+
+func (f *fakeBackend) UninstallPreview() []string {
+	return []string{"Restore the stock cache at /game/cache.", "Kept: mods/, config/settings.json, logs/, reports/."}
+}
 
 func (f *fakeBackend) Pending() bool { return f.pending }
 
@@ -432,11 +447,11 @@ func TestResetNeedsYesOnThePanel(t *testing.T) {
 	be := sample()
 	be.resetNeed = true
 	m := newModel(t, be)
-	press(t, m, "6", "n")
+	press(t, m, "6", "1", "n")
 	if m.screen != screenMenu {
 		t.Fatalf("n on the reset panel went to %v", m.screen)
 	}
-	press(t, m, "6", "y")
+	press(t, m, "6", "1", "y")
 	drain(t, m, "n")
 	if !strings.Contains(strings.Join(m.run.lines, "\n"), "Kept scc.") {
 		t.Fatalf("lines: %v", m.run.lines)

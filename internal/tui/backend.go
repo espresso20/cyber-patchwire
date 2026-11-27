@@ -40,6 +40,9 @@ type Backend interface {
 	Doctor(s Session, name string, abort bool) (int, error)
 	Reset(s Session) error
 	ResetPreview() []string
+	// Uninstall puts the game back to stock and removes the tool's setup.
+	Uninstall(s Session) error
+	UninstallPreview() []string
 	SteamURL() string
 	// Pending reports whether the next build would rebuild.
 	Pending() bool
@@ -178,6 +181,15 @@ func (r *Real) ResetPreview() []string {
 		"Repo mods are not changed.",
 	}
 }
+
+// Uninstall implements Backend. The typed word was the confirmation, so the
+// session answers the first question itself.
+func (r *Real) Uninstall(s Session) error {
+	return game.Uninstall(r.P, game.UninstallOptions{Confirm: s.Confirm, Notify: s.Say, Runner: r.Runner})
+}
+
+// UninstallPreview lists what Uninstall will do, before the word is typed.
+func (r *Real) UninstallPreview() []string { return game.UninstallPreview(r.P) }
 
 // SteamURL implements Backend.
 func (r *Real) SteamURL() string { return r.P.SteamLaunchURL }

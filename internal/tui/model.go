@@ -43,6 +43,8 @@ const (
 	screenFindGame
 	screenGamePath
 	screenInstallConfirm
+	screenResetChoice
+	screenUninstall
 )
 
 type opKind int
@@ -55,6 +57,7 @@ const (
 	opBisect
 	opReset
 	opInstall
+	opUninstall
 )
 
 // runState is one long operation: its output, its pending question and its
@@ -85,6 +88,12 @@ var mainMenu = []menuItem{
 	{"5", "Doctor"},
 	{"6", "Reset to stock"},
 	{"q", "Quit"},
+}
+
+// resetChoice is the screen under "Reset to stock" in the main menu.
+var resetChoice = []menuItem{
+	{"1", "Reset to stock: restore the game's scripts and remove the mod scripts. The tool stays set up."},
+	{"2", "Uninstall everything: put the game back exactly as it was and remove the tool's setup. Mods and settings are kept."},
 }
 
 var doctorMenu = []menuItem{
@@ -145,10 +154,11 @@ type Model struct {
 	// candidates are the game folders found by find_game.
 	candidates []setup.Candidate
 
-	run   *runState
-	spin  spinner.Model
-	help  help.Model
-	reset []string
+	run       *runState
+	spin      spinner.Model
+	help      help.Model
+	reset     []string
+	uninstall []string
 }
 
 // New returns the app for a backend. getenv reads $VISUAL and $EDITOR; nil
@@ -322,6 +332,10 @@ func (m *Model) key(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m.keyGamePath(k, msg)
 	case screenInstallConfirm:
 		return m.keyInstallConfirm(k)
+	case screenResetChoice:
+		return m.keyResetChoice(k)
+	case screenUninstall:
+		return m.keyUninstall(k, msg)
 	}
 	return m, nil
 }
@@ -355,8 +369,7 @@ func (m *Model) activate(k string) (tea.Model, tea.Cmd) {
 	case "5":
 		m.goTo(screenDoctor)
 	case "6":
-		m.reset = m.be.ResetPreview()
-		m.goTo(screenReset)
+		m.goTo(screenResetChoice)
 	case "q":
 		return m, tea.Quit
 	}
@@ -734,6 +747,55 @@ func (m *Model) keyReset(k string) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
+func (m *Model) keyResetChoice(k string) (tea.Model, tea.Cmd) {
+	switch k {
+	case "up", "k":
+		m.cursor = max(m.cursor-1, 0)
+	case "down", "j":
+		m.cursor = min(m.cursor+1, len(resetChoice)-1)
+	case "enter":
+		return m.chooseReset(m.cursor)
+	case "1", "2":
+		return m.chooseReset(int(k[0] - '1'))
+	case "esc", "q", "b":
+		m.goTo(screenMenu)
+	}
+	return m, nil
+}
+
+// chooseReset opens the reset panel (row 0) or the uninstall panel (row 1).
+func (m *Model) chooseReset(row int) (tea.Model, tea.Cmd) {
+	if row == 0 {
+		m.reset = m.be.ResetPreview()
+		m.goTo(screenReset)
+		return m, nil
+	}
+	m.uninstall = m.be.UninstallPreview()
+	m.goTo(screenUninstall)
+	m.startInput("", "uninstall")
+	return m, m.input.Focus()
+}
+
+// keyUninstall takes the typed word. Anything else is refused; esc cancels.
+func (m *Model) keyUninstall(k string, msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+	switch k {
+	case "esc":
+		m.input.Blur()
+		m.goTo(screenMenu)
+		return m, nil
+	case "enter":
+		if strings.TrimSpace(m.input.Value()) != "uninstall" {
+			m.problem = "Type uninstall to confirm."
+			return m, nil
+		}
+		m.input.Blur()
+		return m, m.startUninstall()
+	}
+	var cmd tea.Cmd
+	m.input, cmd = m.input.Update(msg)
+	return m, cmd
+}
+
 func (m *Model) keyRun(k string) (tea.Model, tea.Cmd) {
 	r := m.run
 	if r.prompt != nil {
@@ -818,6 +880,12 @@ func (m *Model) startReset() tea.Cmd {
 	})
 }
 
+func (m *Model) startUninstall() tea.Cmd {
+	return m.startRun(opUninstall, "Uninstall", "Uninstalling", screenMenu, func(s Session) (any, error) {
+		return nil, m.be.Uninstall(&resetSession{Session: s})
+	})
+}
+
 // finishRun stores the result of the operation and refreshes the status.
 func (m *Model) finishRun(msg doneMsg) {
 	r := m.run
@@ -835,6 +903,8 @@ func (m *Model) finishRun(msg doneMsg) {
 		if res, ok := msg.res.(game.LaunchResult); ok {
 			panel = m.launchResult(res)
 		}
+	case r.kind == opUninstall:
+		panel = m.th.Panel("Uninstall", []string{"The game is back to stock. Mods and settings are kept."}, ui.OK)
 	case r.kind == opInstall:
 		panel = m.th.Panel("Install redscript", []string{"Redscript " + setup.DefaultRelease.Version + " is installed."}, ui.OK)
 	case r.kind == opSafe || r.kind == opBisect || r.kind == opCrash:

@@ -82,6 +82,10 @@ func (m *Model) title() string {
 		return strings.ToUpper(m.run.title)
 	case screenReset:
 		return "RESET TO STOCK"
+	case screenResetChoice:
+		return "RESET"
+	case screenUninstall:
+		return "UNINSTALL"
 	case screenFindGame:
 		return "SETUP // FIND THE GAME"
 	case screenGamePath:
@@ -131,6 +135,10 @@ func (m *Model) body() string {
 		return m.runBody()
 	case screenReset:
 		return m.resetBody()
+	case screenResetChoice:
+		return m.menuBody(resetChoice)
+	case screenUninstall:
+		return m.uninstallBody()
 	case screenFindGame:
 		return m.findGameBody()
 	case screenGamePath:
@@ -408,6 +416,11 @@ func (m *Model) runBody() string {
 	return strings.Join(b, "\n")
 }
 
+func (m *Model) uninstallBody() string {
+	panel := m.th.Panel("Uninstall everything", m.uninstall, ui.Fail)
+	return panel + "\n\n" + m.th.Bold(ui.Fail, "Type uninstall, then press enter. Press esc to cancel.") + "\n" + m.input.View()
+}
+
 func (m *Model) resetBody() string {
 	panel := m.th.Panel("Reset to stock", m.reset, ui.Fail)
 	return panel + "\n\n" + m.th.Bold(ui.Fail, "Press y to reset. Press n or esc to cancel.")
@@ -448,6 +461,10 @@ func (m *Model) bindings() []key.Binding {
 		return []key.Binding{back}
 	case screenReset:
 		return []key.Binding{h("y", "reset"), h("n", "cancel")}
+	case screenResetChoice:
+		return []key.Binding{move, h("enter", "select"), h("1-2", "pick"), back}
+	case screenUninstall:
+		return []key.Binding{h("enter", "uninstall"), h("esc", "cancel")}
 	case screenSetup:
 		return m.setupKeys()
 	case screenFindGame:
