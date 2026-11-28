@@ -14,11 +14,11 @@ func (t Theme) BuildPanel(res build.Result) string {
 	switch res.Status {
 	case "ok":
 		return t.Panel("Build", []string{
-			fmt.Sprintf("%d mods compiled, %s warnings", len(res.Enabled), countText(res.Warnings)),
+			fmt.Sprintf("Build preem. %d mods slotted, %s warnings", len(res.Enabled), countText(res.Warnings)),
 			fmt.Sprintf("Duration %.1fs", res.Duration.Seconds()),
 		}, OK)
 	case "skipped":
-		return t.Panel("Build", []string{"Up to date"}, Accent)
+		return t.Panel("Build", []string{"Up to date. Your chrome is already slotted."}, Accent)
 	case "failed":
 		lines := []string{"Errors: " + countText(res.Errors)}
 		names := make([]string, 0, len(res.Attributed))

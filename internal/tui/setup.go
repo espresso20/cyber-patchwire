@@ -93,7 +93,7 @@ func (m *Model) setupKeys() []key.Binding {
 func (m *Model) setupSummary() string {
 	n := setup.Open(m.steps)
 	if n == 0 {
-		return m.th.Paint(ui.OK, "All set. You're ready to play.")
+		return m.th.Paint(ui.OK, "Preem. All set. You're ready to play.")
 	}
 	if n == 1 {
 		return m.th.Paint(ui.Warn, "1 thing to do")
@@ -104,9 +104,9 @@ func (m *Model) setupSummary() string {
 // setupBody draws the heading, the summary, the step list and the box with
 // the highlighted step's instructions.
 func (m *Model) setupBody() string {
-	out := []string{setupIndent + m.th.Bold(ui.Primary, "SETUP"), setupIndent + m.setupSummary()}
+	out := []string{setupIndent + m.th.Bold(ui.Primary, "SETUP // BOOT SEQUENCE"), setupIndent + m.setupSummary()}
 	if len(m.steps) == 0 {
-		return strings.Join(append(out, setupIndent+"No setup checks ran."), "\n")
+		return strings.Join(append(out, setupIndent+"Nothing to run. No setup checks ran."), "\n")
 	}
 	for i, s := range m.steps {
 		cur := "  "

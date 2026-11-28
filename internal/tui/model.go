@@ -82,12 +82,12 @@ type menuItem struct {
 var mainMenu = []menuItem{
 	{"0", "Setup"},
 	{"1", "Status"},
-	{"2", "Mods"},
+	{"2", "Mods (chrome)"},
 	{"3", "Build"},
 	{"4", "Launch (jack in)"},
-	{"5", "Doctor"},
+	{"5", "Doctor (ripperdoc)"},
 	{"6", "Reset to stock"},
-	{"q", "Quit"},
+	{"q", "Quit (delta)"},
 }
 
 // resetChoice is the screen under "Reset to stock" in the main menu.
@@ -492,7 +492,7 @@ func (m *Model) keyMods(k string) (tea.Model, tea.Cmd) {
 		}
 		m.lines = mods.Diff(mod.Settings, mod.Values)
 		if len(m.lines) == 0 {
-			m.lines = []string{"All settings are at their defaults."}
+			m.lines = []string{"Nothing tweaked. All settings are at their defaults."}
 		}
 		m.mod = mod.Name
 		m.goTo(screenModDiff)
@@ -855,13 +855,13 @@ func (m *Model) startBuild() tea.Cmd { return m.startBuildAt(screenMenu) }
 // startBuildAt runs the build and returns to back when the user leaves the
 // result.
 func (m *Model) startBuildAt(back screen) tea.Cmd {
-	return m.startRun(opBuild, "Build", "Compiling scripts", back, func(s Session) (any, error) {
+	return m.startRun(opBuild, "Build", "Compiling your chrome", back, func(s Session) (any, error) {
 		return m.be.Build(s)
 	})
 }
 
 func (m *Model) startLaunch() tea.Cmd {
-	return m.startRun(opLaunch, "Launch", "Compiling scripts", screenMenu, func(s Session) (any, error) {
+	return m.startRun(opLaunch, "Launch", "Compiling your chrome", screenMenu, func(s Session) (any, error) {
 		return m.be.Launch(s)
 	})
 }
@@ -906,7 +906,7 @@ func (m *Model) finishRun(msg doneMsg) {
 	case r.kind == opUninstall:
 		panel = m.th.Panel("Uninstall", []string{"The game is back to stock. Mods and settings are kept."}, ui.OK)
 	case r.kind == opInstall:
-		panel = m.th.Panel("Install redscript", []string{"Redscript " + setup.DefaultRelease.Version + " is installed."}, ui.OK)
+		panel = m.th.Panel("Install redscript", []string{"Redscript " + setup.DefaultRelease.Version + " is installed. Preem."}, ui.OK)
 	case r.kind == opSafe || r.kind == opBisect || r.kind == opCrash:
 		if code, ok := msg.res.(int); ok && code != 0 {
 			panel = m.th.Panel(r.title, []string{fmt.Sprintf("Finished with exit code %d.", code)}, ui.Fail)

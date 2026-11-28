@@ -407,7 +407,7 @@ func TestBuildRunsInTheSessionAndShowsPanel(t *testing.T) {
 		t.Fatalf("build did not start: screen %v active %v", m.screen, m.run != nil && m.run.active)
 	}
 	drain(t, m)
-	if !strings.Contains(m.run.result, "1 mods compiled, 0 warnings") {
+	if !strings.Contains(m.run.result, "Build preem. 1 mods slotted, 0 warnings") {
 		t.Fatalf("result panel: %q", m.run.result)
 	}
 	if len(m.run.lines) != 1 || m.run.lines[0] != "Compiling 1 mod" {

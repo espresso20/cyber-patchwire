@@ -79,15 +79,15 @@ func (m *Model) splash() string {
 func (m *Model) title() string {
 	switch m.screen {
 	case screenStatus:
-		return "STATUS"
+		return "STATUS // VITALS"
 	case screenMods, screenModFiles, screenModDiff:
-		return "MODS"
+		return "MODS // CHROME"
 	case screenSettings:
 		return "SETTINGS // " + strings.ToUpper(m.mod)
 	case screenNewMod:
-		return "NEW MOD"
+		return "NEW MOD // FRESH CHROME"
 	case screenDoctor:
-		return "DOCTOR"
+		return "DOCTOR // RIPPERDOC"
 	case screenCheck:
 		return "DOCTOR // CHECK"
 	case screenLogs:
@@ -122,7 +122,7 @@ func (m *Model) body(room int) string {
 		return m.setupBody()
 	case screenStatus:
 		if len(m.snap.Fields) == 0 {
-			return "No status yet. Press r to reload."
+			return "Static on the line. No status yet. Press r to reload."
 		}
 		return m.th.Panel("Status", m.th.FieldLines(m.snap.Fields), ui.Primary)
 	case screenMods:
@@ -178,7 +178,7 @@ func (m *Model) menuBody(items []menuItem) string {
 
 func (m *Model) modsBody() string {
 	if len(m.cat.Mods) == 0 && len(m.cat.Invalid) == 0 {
-		return "No mods in " + m.th.Paint(ui.Dim, "mods/") + ". Press n to create one."
+		return "Empty bay. No mods in " + m.th.Paint(ui.Dim, "mods/") + ". Press n to create one."
 	}
 	titleOf := func(mod mods.Mod) string {
 		if mod.Title != "" {
@@ -201,7 +201,7 @@ func (m *Model) modsBody() string {
 	tw = min(tw, max((m.th.Width-lead)/3, 8))
 	sw := max(m.th.Width-lead-tw-2, 0)
 
-	out := []string{"  " + m.th.Bold(ui.Primary, "MODS")}
+	out := []string{"  " + m.th.Bold(ui.Primary, "MODS // CHROME")}
 	for i, mod := range m.cat.Mods {
 		mark := "  "
 		if i == m.cursor {
@@ -234,7 +234,7 @@ func (m *Model) modsBody() string {
 			out = append(out, "  "+line)
 		}
 		if m.noSettings {
-			out = append(out, "  "+m.th.Paint(ui.Warn, "This mod has no settings."))
+			out = append(out, "  "+m.th.Paint(ui.Warn, "Plug and play. This mod has no settings."))
 		}
 	}
 	for _, w := range m.cat.Warnings() {
@@ -501,7 +501,7 @@ func (m *Model) settingsFooter() string {
 	}
 	out := m.th.Rule() + "\n" + m.pendingLine() + "  " + strings.Join(parts, m.th.Paint(ui.Dim, sep))
 	if m.saved {
-		out += "\n  " + m.th.Paint(ui.OK, "Saved. Changes apply the next time you build or launch.")
+		out += "\n  " + m.th.Paint(ui.OK, "Locked in. Saved. Changes apply the next time you build or launch.")
 	}
 	return out
 }
@@ -515,7 +515,7 @@ func (m *Model) checkBody() string {
 		}
 	}
 	if len(rows) == 0 {
-		return "No checks ran."
+		return "Ripperdoc has nothing to report. No checks ran."
 	}
 	out := m.th.Table([]string{"STATUS", "ITEM", "DETAIL"}, rows)
 	if m.checkCode != 0 {
