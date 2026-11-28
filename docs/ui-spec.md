@@ -119,6 +119,7 @@ global `--no-color` flag.
 Mods declare tunables, and the tool edits them. Users don't edit code to
 change a number.
 
+- **About text.** `mod.json` may have an optional `"about"` list of strings, one paragraph each, shown on the Mods detail box and the settings screen in place of `description`, which stays the one-line technical text. Absent or empty means no paragraphs.
 - **Declaring settings.** `mod.json` gains an optional `"settings"` object:
   `{"<key>": {"type": "float"|"int"|"bool", "default": <v>, "min": <v>, "max": <v>, "label": "<text>", "help": "<text>"}}`.
   - Keys match `^[a-z][a-z0-9_]*$`.
