@@ -22,7 +22,9 @@ func TestRepoModsDeclareTheConvertedSettings(t *testing.T) {
 		"gig_xp":          {"multiplier": KindInt},
 		"weightless_junk": {"junk_weight": KindFloat},
 		"hello":           {},
-		"xp_boost":        {"level": KindFloat, "skill": KindFloat, "street_cred": KindFloat},
+		"xp_level":        {"multiplier": KindFloat},
+		"xp_skill":        {"multiplier": KindFloat},
+		"xp_street_cred":  {"multiplier": KindFloat},
 	}
 	got := map[string]map[string]Kind{}
 	for _, m := range cat.Mods {
@@ -53,6 +55,9 @@ func TestRepoModsDefaultsMatchTheSpec(t *testing.T) {
 		"cheap_crafting":  0.5,
 		"gig_money":       2.0,
 		"weightless_junk": 0.0,
+		"xp_level":        2.0,
+		"xp_skill":        2.0,
+		"xp_street_cred":  1.0,
 	}
 	for _, m := range cat.Mods {
 		for _, s := range m.Settings {
@@ -81,8 +86,8 @@ func TestRepoModJSONIsCanonical(t *testing.T) {
 	if len(cat.Invalid) != 0 {
 		t.Fatalf("invalid bundled mods: %+v", cat.Invalid)
 	}
-	if len(cat.Mods) != 7 {
-		t.Fatalf("found %d bundled mods, want 7", len(cat.Mods))
+	if len(cat.Mods) != 9 {
+		t.Fatalf("found %d bundled mods, want 9", len(cat.Mods))
 	}
 	for _, m := range cat.Mods {
 		want, err := os.ReadFile(filepath.Join(m.Path, "mod.json"))
@@ -126,7 +131,9 @@ func TestRepoModsTitlesSummariesStepsAndUnits(t *testing.T) {
 		"cheap_crafting":  {"Cheaper crafting", "0.5× crafting and upgrade costs", "cost_multiplier", 0.05, "×"},
 		"weightless_junk": {"Weightless junk", "junk weighs 0.0", "junk_weight", 0.1, ""},
 		"hello":           {"Test message", "shows a message 5 seconds after a save loads", "", 0, ""},
-		"xp_boost":        {"XP from everything", "2.0× Level XP from kills, hacks, crafting and quests", "level", 0.25, "×"},
+		"xp_level":        {"Level XP from everything", "2.0× Level XP from kills, hacks, crafting and quests", "multiplier", 0.25, "×"},
+		"xp_skill":        {"Skill XP from everything", "2.0× Skill XP from everything", "multiplier", 0.25, "×"},
+		"xp_street_cred":  {"Street Cred from everything", "1.0× Street Cred from everything", "multiplier", 0.25, "×"},
 	}
 	if len(cat.Mods) != len(wants) {
 		t.Fatalf("found %d mods, want %d", len(cat.Mods), len(wants))
