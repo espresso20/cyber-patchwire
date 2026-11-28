@@ -5,7 +5,7 @@
   "about": [
     "Increases the Level XP and Street Cred that a fixer's gig reward gives you, including Phantom Liberty gigs.",
     "Effect on your character: you level up and raise Street Cred faster by doing gigs. XP from fighting, hacking and crafting during the gig is not changed by this mod. If the Level XP or Street Cred mod is also on, gig rewards get both multipliers: 2× and 2× makes 4×.",
-    "Jack out any time. XP and Street Cred you already earned stay."
+    "Safe to jack out any time. XP and Street Cred you already earned stay."
   ],
   "enabled": true,
   "settings": {

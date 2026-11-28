@@ -5,7 +5,7 @@
   "about": [
     "Increases all XP toward your character level: kills, quests, gigs, hacking, crafting and anything else that gives Level XP.",
     "Effect on your character: you level up faster, so you get attribute and perk points sooner. It stacks with the gig XP mod.",
-    "Jack out any time. Levels you already reached stay."
+    "Safe to jack out any time. Levels you already reached stay."
   ],
   "enabled": true,
   "settings": {

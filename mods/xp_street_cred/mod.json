@@ -5,7 +5,7 @@
   "about": [
     "Increases all Street Cred you earn from gigs, NCPD scanner hustles, quests and anything else that gives it.",
     "Effect on your character: your Street Cred rank rises faster, which unlocks better vendor stock and more gigs sooner. The default is 1×, which changes nothing until you raise the slider. It stacks with the gig XP mod.",
-    "Jack out any time. Street Cred you already earned stays."
+    "Safe to jack out any time. Street Cred you already earned stays."
   ],
   "enabled": true,
   "settings": {

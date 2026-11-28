@@ -250,7 +250,11 @@ func run(p config.Paths, opts Options) (Result, error) {
 	if err := logf("build", "ok", touched); err != nil {
 		return Result{}, err
 	}
-	notify(fmt.Sprintf("Build preem. %d mod(s) slotted, scc exit 0, warnings %s, errors %s.", len(enabled), intText(result.Warnings), intText(result.Errors)))
+	lead := "Build done."
+	if result.Warnings != nil && *result.Warnings == 0 {
+		lead = "Build preem."
+	}
+	notify(fmt.Sprintf(lead+" %d mod(s) slotted, scc exit 0, warnings %s, errors %s.", len(enabled), intText(result.Warnings), intText(result.Errors)))
 	return result, nil
 }
 

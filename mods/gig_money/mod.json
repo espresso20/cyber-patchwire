@@ -5,7 +5,7 @@
   "about": [
     "Increases the eddies a fixer pays you when you finish a gig, including Phantom Liberty gigs.",
     "Effect on your character: more eddies per gig. Loot, vendor sales, NCPD scanner hustles, side jobs and main jobs pay the normal amount.",
-    "Jack out any time. Eddies you already earned stay."
+    "Safe to jack out any time. Eddies you already earned stay."
   ],
   "enabled": true,
   "settings": {

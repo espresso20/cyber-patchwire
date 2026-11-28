@@ -5,7 +5,7 @@
   "about": [
     "Lowers the number of components needed to craft and upgrade items, and to upgrade cyberware at a ripperdoc. Costs are rounded up, so nothing costs less than 1 component.",
     "Effect on your character: your components go further, so you can craft and upgrade more often. It stacks with perks that already lower crafting costs. Crafting XP is the same as normal. Disassembling, vendor prices and recipe prices are not changed.",
-    "Jack out any time. Items you already crafted or upgraded keep their upgrades."
+    "Safe to jack out any time. Items you already crafted or upgraded keep their upgrades."
   ],
   "enabled": true,
   "settings": {

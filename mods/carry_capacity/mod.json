@@ -5,7 +5,7 @@
   "about": [
     "Raises how much you can haul before you become overencumbered. The multiplier applies to your whole carry limit, including bonuses from Body, perks and Carrying Capacity shards.",
     "Effect on your character: you can loot more before you slow down. The inventory weight bar and the Carry Capacity stat on the character screen show the new limit.",
-    "Jack out any time. Nothing is written to your save, and your limit goes back to normal on the next load."
+    "Safe to jack out any time. Nothing is written to your save, and your limit goes back to normal on the next load."
   ],
   "enabled": true,
   "settings": {

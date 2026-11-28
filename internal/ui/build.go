@@ -14,7 +14,7 @@ func (t Theme) BuildPanel(res build.Result) string {
 	switch res.Status {
 	case "ok":
 		return t.Panel("Build", []string{
-			fmt.Sprintf("Build preem. %d mods slotted, %s warnings", len(res.Enabled), countText(res.Warnings)),
+			fmt.Sprintf("%s %d mods slotted, %s warnings", buildLead(res.Warnings), len(res.Enabled), countText(res.Warnings)),
 			fmt.Sprintf("Duration %.1fs", res.Duration.Seconds()),
 		}, OK)
 	case "skipped":
@@ -42,4 +42,13 @@ func countText(v *int) string {
 		return "?"
 	}
 	return strconv.Itoa(*v)
+}
+
+// buildLead is "Build preem." only for a clean build; any warning (or an
+// unknown count) gets the plain lead.
+func buildLead(warnings *int) string {
+	if warnings != nil && *warnings == 0 {
+		return "Build preem."
+	}
+	return "Build done."
 }
