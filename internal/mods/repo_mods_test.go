@@ -22,6 +22,7 @@ func TestRepoModsDeclareTheConvertedSettings(t *testing.T) {
 		"gig_xp":          {"multiplier": KindInt},
 		"weightless_junk": {"junk_weight": KindFloat},
 		"hello":           {},
+		"xp_boost":        {"level": KindFloat, "skill": KindFloat, "street_cred": KindFloat},
 	}
 	got := map[string]map[string]Kind{}
 	for _, m := range cat.Mods {
@@ -80,8 +81,8 @@ func TestRepoModJSONIsCanonical(t *testing.T) {
 	if len(cat.Invalid) != 0 {
 		t.Fatalf("invalid bundled mods: %+v", cat.Invalid)
 	}
-	if len(cat.Mods) != 6 {
-		t.Fatalf("found %d bundled mods, want 6", len(cat.Mods))
+	if len(cat.Mods) != 7 {
+		t.Fatalf("found %d bundled mods, want 7", len(cat.Mods))
 	}
 	for _, m := range cat.Mods {
 		want, err := os.ReadFile(filepath.Join(m.Path, "mod.json"))
@@ -125,6 +126,7 @@ func TestRepoModsTitlesSummariesStepsAndUnits(t *testing.T) {
 		"cheap_crafting":  {"Cheaper crafting", "0.5× crafting and upgrade costs", "cost_multiplier", 0.05, "×"},
 		"weightless_junk": {"Weightless junk", "junk weighs 0.0", "junk_weight", 0.1, ""},
 		"hello":           {"Test message", "shows a message 5 seconds after a save loads", "", 0, ""},
+		"xp_boost":        {"XP from everything", "2.0× Level XP from kills, hacks, crafting and quests", "level", 0.25, "×"},
 	}
 	if len(cat.Mods) != len(wants) {
 		t.Fatalf("found %d mods, want %d", len(cat.Mods), len(wants))
