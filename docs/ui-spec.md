@@ -120,6 +120,17 @@ Mods declare tunables, and the tool edits them. Users don't edit code to
 change a number.
 
 - **About text.** `mod.json` may have an optional `"about"` list of strings, one paragraph each, shown on the Mods detail box and the settings screen in place of `description`, which stays the one-line technical text. Absent or empty means no paragraphs.
+- **Setting notes.** Each setting may take three optional fields, written after `help` in this order:
+  - `"details"`: a list of strings, one paragraph each. Shown under the selected setting in the settings screen.
+  - `"preview"`: a list of template strings, one line each, shown as `→ ` lines (`-> ` in plain mode) under the selected setting. Placeholders:
+    - `{value}`: the current value as shown on the slider row.
+    - `{pct}`: the value times 100, rounded to a whole number, then `%`. `2.0` gives `200%`.
+    - `{x:N}`: N times the value, rounded half up, with comma thousands separators. `{x:5000}` at `2.5` gives `12,500`.
+    - `{ceil:N}`: N times the value, rounded up, with comma separators. With N above 0 the result is at least 1.
+    - N is a non-negative decimal such as `20`, `150` or `0.5`. Any other `{...}`, or a malformed N, makes the mod invalid.
+  - `"ranges"`: a list of `{"up_to": <number>, "tone": "<tone>", "text": "<text>"}` objects. The first entry whose `up_to` is at or above the value applies. Only the last entry may omit `up_to`, and that entry covers everything above the previous `up_to`. `up_to` values strictly ascend, `text` is not empty, and no entry matching shows nothing. Tones are `reduced` (`HARDER`), `normal` (`NORMAL`), `mild` (`MILD`), `strong` (`STRONG`) and `extreme` (`EXTREME`). The tag is painted in its colour, and plain mode shows it in brackets, as `[STRONG]`.
+  - `preview` and `ranges` are not allowed on a bool setting. `details` is.
+  - When the terminal is shorter than the settings screen, details go first, then the header about paragraph. The preview and the range line are never dropped.
 - **Declaring settings.** `mod.json` gains an optional `"settings"` object:
   `{"<key>": {"type": "float"|"int"|"bool", "default": <v>, "min": <v>, "max": <v>, "label": "<text>", "help": "<text>"}}`.
   - Keys match `^[a-z][a-z0-9_]*$`.
