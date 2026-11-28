@@ -2,6 +2,11 @@
   "description": "Junk items (Gen_Junk or tag Junk) weigh 0",
   "title": "Weightless junk",
   "summary": "junk weighs {value}",
+  "about": [
+    "Makes junk items weigh nothing. Junk is the loot that exists only to be sold, such as watches, lighters and figurines.",
+    "Effect on your character: you can pick up all the junk you find and sell it later without becoming overencumbered. A few menus, such as the drop or sell quantity picker, may still show the old weight, but it does not count toward your limit.",
+    "Safe to turn off at any time. Junk you carry counts toward your weight again after the next load."
+  ],
   "enabled": true,
   "settings": {
     "junk_weight": {

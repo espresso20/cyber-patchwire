@@ -2,6 +2,11 @@
   "description": "Scales all Skill XP (Headhunter, Netrunner, Shinobi, Solo, Engineer)",
   "title": "Skill XP from everything",
   "summary": "{value} Skill XP from everything",
+  "about": [
+    "Increases XP for your five skills: Headhunter, Netrunner, Shinobi, Solo and Engineer. You earn skill XP by fighting, hacking and crafting in the ways each skill rewards.",
+    "Effect on your character: skills level up faster, so you unlock their bonuses and perks sooner.",
+    "Safe to turn off at any time. Skill levels you already reached stay."
+  ],
   "enabled": true,
   "settings": {
     "multiplier": {

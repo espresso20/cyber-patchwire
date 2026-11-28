@@ -2,6 +2,11 @@
   "description": "Doubles money paid by fixer gig rewards (sts_ reward records)",
   "title": "Gig payouts",
   "summary": "{value} money from gigs",
+  "about": [
+    "Increases the eddies a fixer pays you when you finish a gig, including Phantom Liberty gigs.",
+    "Effect on your character: more money per gig. Loot, vendor sales, NCPD scanner hustles, side jobs and main jobs pay the normal amount.",
+    "Safe to turn off at any time. Money you already earned stays."
+  ],
   "enabled": true,
   "settings": {
     "multiplier": {
