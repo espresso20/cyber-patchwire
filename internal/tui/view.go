@@ -208,7 +208,15 @@ func (m *Model) modsBody() string {
 	if mod, ok := m.selectedMod(); ok {
 		out = append(out, m.th.Rule(),
 			"  "+m.th.Bold(ui.Primary, titleOf(mod))+"  "+m.th.Paint(ui.Dim, "("+mod.Name+")"))
-		for _, line := range wrapText(mod.Description, max(m.th.Width-2, 1)) {
+		lines := wrapText(mod.Description, max(m.th.Width-2, 1))
+		if len(mod.About) > 0 {
+			lines = paragraphLines(mod.About, max(m.th.Width-2, 1))
+		}
+		for _, line := range lines {
+			if line == "" {
+				out = append(out, "")
+				continue
+			}
 			out = append(out, "  "+line)
 		}
 		if m.noSettings {
@@ -224,6 +232,18 @@ func (m *Model) modsBody() string {
 // wrapText breaks s into lines of at most w columns, at spaces. A word wider
 // than w is split across lines, so no text is dropped. Empty input gives one
 // empty line.
+// paragraphLines wraps each paragraph to w, with one empty line between them.
+func paragraphLines(paras []string, w int) []string {
+	var out []string
+	for i, p := range paras {
+		if i > 0 {
+			out = append(out, "")
+		}
+		out = append(out, wrapText(p, w)...)
+	}
+	return out
+}
+
 func wrapText(s string, w int) []string {
 	w = max(w, 1)
 	var lines []string
@@ -304,6 +324,17 @@ func (m *Model) settingsBody() string {
 		crumb = " > "
 	}
 	out := []string{"  " + m.th.Bold(ui.Primary, strings.ToUpper(title)+crumb+"SETTINGS")}
+	if len(mod.About) > 0 {
+		out = append(out, "")
+		for _, line := range paragraphLines(mod.About, max(m.th.Width-2, 1)) {
+			if line == "" {
+				out = append(out, "")
+				continue
+			}
+			out = append(out, "  "+m.th.Paint(ui.Dim, line))
+		}
+		out = append(out, "")
+	}
 	if len(mod.Settings) == 0 {
 		return strings.Join(append(out, "  "+mod.Name+" declares no settings."), "\n")
 	}

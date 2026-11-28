@@ -745,6 +745,74 @@ func TestModsDescriptionWrapsInFull(t *testing.T) {
 	}
 }
 
+func TestModsDetailShowsAboutNotDescription(t *testing.T) {
+	be := titled()
+	be.mods[0].Description = "Short technical line"
+	be.mods[0].About = []string{"First paragraph about the mod.", "Second paragraph."}
+	m := styledMods(t, be)
+	frame := stripANSI(m.View().Content)
+	if strings.Contains(frame, "Short technical line") {
+		t.Fatalf("detail box shows description although about is set:\n%s", frame)
+	}
+	lines := strings.Split(frame, "\n")
+	first, second := -1, -1
+	for i, l := range lines {
+		switch strings.TrimSpace(l) {
+		case "First paragraph about the mod.":
+			first = i
+		case "Second paragraph.":
+			second = i
+		}
+	}
+	if first < 0 || second < 0 {
+		t.Fatalf("about paragraphs missing:\n%s", frame)
+	}
+	if second != first+2 || strings.TrimSpace(lines[first+1]) != "" {
+		t.Fatalf("want one empty line between paragraphs, got lines %d and %d:\n%s", first, second, frame)
+	}
+}
+
+func TestModsDetailFallsBackToDescription(t *testing.T) {
+	be := titled()
+	be.mods[0].Description = "Short technical line"
+	m := styledMods(t, be)
+	if frame := stripANSI(m.View().Content); !strings.Contains(frame, "Short technical line") {
+		t.Fatalf("detail box lacks description when about is empty:\n%s", frame)
+	}
+}
+
+func TestSettingsShowsAboutParagraphs(t *testing.T) {
+	be := titled()
+	be.mods[0].About = []string{"Para one.", "Para two."}
+	m := settingsModel(t, be)
+	frame := stripANSI(m.View().Content)
+	lines := strings.Split(frame, "\n")
+	idx := func(text string) int {
+		for i, l := range lines {
+			if strings.TrimSpace(l) == text {
+				return i
+			}
+		}
+		return -1
+	}
+	title, one, two, row := idx("GIG PAYOUTS › SETTINGS"), idx("Para one."), idx("Para two."), -1
+	for i, l := range lines {
+		if strings.Contains(l, "Money multiplier") {
+			row = i
+			break
+		}
+	}
+	if title < 0 || one < 0 || two < 0 || row < 0 {
+		t.Fatalf("title %d, paragraphs %d and %d, settings row %d:\n%s", title, one, two, row, frame)
+	}
+	if !(title < one && one+2 == two && strings.TrimSpace(lines[one+1]) == "" && strings.TrimSpace(lines[two+1]) == "" && row == two+2) {
+		t.Fatalf("layout wrong: title %d, paragraphs %d and %d, settings row %d:\n%s", title, one, two, row, frame)
+	}
+	if !strings.HasPrefix(lines[one], "  Para one.") {
+		t.Fatalf("paragraph not indented by two spaces: %q", lines[one])
+	}
+}
+
 // settingsModel returns a styled model at 80x40 on the gig_money settings screen.
 func settingsModel(t *testing.T, be Backend) *Model {
 	t.Helper()
