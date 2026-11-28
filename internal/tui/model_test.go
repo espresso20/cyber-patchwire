@@ -805,7 +805,7 @@ func TestSettingsShowsAboutParagraphs(t *testing.T) {
 	if title < 0 || one < 0 || two < 0 || row < 0 {
 		t.Fatalf("title %d, paragraphs %d and %d, settings row %d:\n%s", title, one, two, row, frame)
 	}
-	if !(title < one && one+2 == two && strings.TrimSpace(lines[one+1]) == "" && strings.TrimSpace(lines[two+1]) == "" && row == two+2) {
+	if title >= one || one+2 != two || strings.TrimSpace(lines[one+1]) != "" || strings.TrimSpace(lines[two+1]) != "" || row != two+2 {
 		t.Fatalf("layout wrong: title %d, paragraphs %d and %d, settings row %d:\n%s", title, one, two, row, frame)
 	}
 	if !strings.HasPrefix(lines[one], "  Para one.") {
