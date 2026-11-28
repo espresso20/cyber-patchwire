@@ -232,7 +232,7 @@ func TestUnknownModIsAnError(t *testing.T) {
 func TestBuildAndStatusRun(t *testing.T) {
 	h := newHarness(t, "")
 	code, out, _ := h.run("build")
-	if code != 0 || !strings.Contains(out, "Build ok.") {
+	if code != 0 || !strings.Contains(out, "Build preem.") {
 		t.Fatalf("build exit %d, output %s", code, out)
 	}
 	code, out, _ = h.run("status")

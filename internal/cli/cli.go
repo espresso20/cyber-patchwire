@@ -346,11 +346,11 @@ func (a *App) toggleCmd(verb, short string, enabled bool) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			word := "disabled"
+			word, lead := "disabled", "Jacked out."
 			if enabled {
-				word = "enabled"
+				word, lead = "enabled", "Slotted in."
 			}
-			a.say(fmt.Sprintf("Mod '%s' %s. Changed %s.", args[0], word, path))
+			a.say(fmt.Sprintf("%s Mod '%s' %s. Changed %s.", lead, args[0], word, path))
 			return actionlog.Record(a.Paths.ToolLog, "mods "+verb+" "+args[0], "ok", []string{path})
 		},
 	}
@@ -376,7 +376,7 @@ func (a *App) newCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			a.say(fmt.Sprintf("Created %s/ with mod.json and %s.reds.", dir, name))
+			a.say(fmt.Sprintf("Fresh chrome. Created %s/ with mod.json and %s.reds.", dir, name))
 			return actionlog.Record(a.Paths.ToolLog, "mods new "+name, "ok", []string{dir})
 		},
 	}
@@ -449,7 +449,7 @@ func (a *App) setCmd() *cobra.Command {
 			if err := mods.SetValue(a.Paths.SettingsFile, m.Name, target.Key, v); err != nil {
 				return err
 			}
-			a.say(fmt.Sprintf("Set %s.%s to %s. Changed %s.", m.Name, target.Key, mods.Literal(*target, v), a.Paths.SettingsFile))
+			a.say(fmt.Sprintf("Tuned. Set %s.%s to %s. Changed %s.", m.Name, target.Key, mods.Literal(*target, v), a.Paths.SettingsFile))
 			return actionlog.Record(a.Paths.ToolLog, fmt.Sprintf("mods set %s %s", m.Name, target.Key), "ok", []string{a.Paths.SettingsFile})
 		},
 	}
@@ -507,7 +507,7 @@ func (a *App) modsList() error {
 		return err
 	}
 	if len(cat.Mods) == 0 && len(cat.Invalid) == 0 {
-		a.say(fmt.Sprintf("No mods in %s.", a.Paths.ModsDir))
+		a.say(fmt.Sprintf("Empty bay. No mods in %s.", a.Paths.ModsDir))
 	}
 	th := a.theme()
 	var rows [][]string
