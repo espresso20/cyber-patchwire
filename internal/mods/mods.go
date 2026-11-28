@@ -32,6 +32,7 @@ type Mod struct {
 	Title       string // player-facing name, the id when mod.json has none
 	Summary     string // rendered summary, the description when mod.json has none
 	Description string
+	About       []string // player-facing paragraphs from mod.json, nil when absent
 	Enabled     bool
 	RedsFiles   []string // relative, slash-separated, sorted
 	Settings    []Setting
@@ -131,11 +132,16 @@ func loadMod(dir, name string, saved map[string]any) (Mod, string) {
 	if err != nil {
 		return Mod{}, fmt.Sprintf("mod.json title or summary is invalid: %v", err)
 	}
+	about, err := meta.paragraphs("about")
+	if err != nil {
+		return Mod{}, err.Error()
+	}
 	mod := Mod{
 		Name:        name,
 		Path:        dir,
 		Title:       name,
 		Description: meta.Description(),
+		About:       about,
 		Enabled:     meta.Enabled(),
 		RedsFiles:   reds,
 		Settings:    settings,
@@ -262,6 +268,27 @@ func (j *ModJSON) text(key string) (string, bool, error) {
 	return s, true, nil
 }
 
+// paragraphs reads an optional list of strings. A missing key gives nil. A
+// present key that is not a list of strings is an error.
+func (j *ModJSON) paragraphs(key string) ([]string, error) {
+	if !j.has(key) {
+		return nil, nil
+	}
+	list, ok := j.field(key).([]any)
+	if !ok {
+		return nil, fmt.Errorf(`"%s" must be a list of strings`, key)
+	}
+	out := make([]string, 0, len(list))
+	for _, v := range list {
+		s, ok := v.(string)
+		if !ok {
+			return nil, fmt.Errorf(`"%s" must be a list of strings`, key)
+		}
+		out = append(out, s)
+	}
+	return out, nil
+}
+
 // ReadModJSON reads dir/mod.json. A missing file gives an empty document.
 func ReadModJSON(dir string) (*ModJSON, error) {
 	data, err := os.ReadFile(filepath.Join(dir, "mod.json"))
@@ -382,7 +409,7 @@ func truthy(v any) bool {
 // topKeys and settingKeys are the fixed emit order of known keys. Anything
 // else follows them in its original order.
 var (
-	topKeys     = []string{"description", "title", "summary", "enabled", "settings"}
+	topKeys     = []string{"description", "title", "summary", "about", "enabled", "settings"}
 	settingKeys = []string{"type", "default", "min", "max", "step", "unit", "label", "help"}
 )
 

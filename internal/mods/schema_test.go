@@ -75,6 +75,45 @@ func TestTitleAndSummaryMustBeStrings(t *testing.T) {
 	}
 }
 
+func TestAboutMustBeListOfStrings(t *testing.T) {
+	for _, body := range []string{
+		`{"about": "one paragraph"}`,
+		`{"about": [1, "two"]}`,
+		`{"about": {"a": "b"}}`,
+	} {
+		modsDir, settings := setup(t)
+		writeMod(t, modsDir, "bad", map[string]string{"bad.reds": "x", "mod.json": body})
+		cat, err := Discover(modsDir, settings)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(cat.Mods) != 0 || len(cat.Invalid) != 1 || cat.Invalid[0].Reason != `"about" must be a list of strings` {
+			t.Errorf("%s: catalog = %+v", body, cat)
+		}
+	}
+}
+
+func TestAboutParagraphsAreRead(t *testing.T) {
+	modsDir, settings := setup(t)
+	writeMod(t, modsDir, "withabout", map[string]string{"withabout.reds": "x", "mod.json": `{"about": ["one", "two"]}`})
+	writeMod(t, modsDir, "noabout", map[string]string{"noabout.reds": "x", "mod.json": `{"about": []}`})
+	writeMod(t, modsDir, "plain", map[string]string{"plain.reds": "x", "mod.json": `{}`})
+	cat, err := Discover(modsDir, settings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string][]string{}
+	for _, m := range cat.Mods {
+		got[m.Name] = m.About
+	}
+	if strings.Join(got["withabout"], "|") != "one|two" {
+		t.Errorf("withabout About = %q", got["withabout"])
+	}
+	if len(got["noabout"]) != 0 || len(got["plain"]) != 0 {
+		t.Errorf("empty about = %q, absent about = %q", got["noabout"], got["plain"])
+	}
+}
+
 func TestTitleAndSummaryTemplate(t *testing.T) {
 	cases := []struct {
 		name    string
