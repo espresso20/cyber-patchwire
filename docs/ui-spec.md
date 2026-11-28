@@ -119,7 +119,7 @@ global `--no-color` flag.
 Mods declare tunables, and the tool edits them. Users don't edit code to
 change a number.
 
-- **About text.** `mod.json` may have an optional `"about"` list of strings, one paragraph each, shown on the Mods detail box and the settings screen in place of `description`, which stays the one-line technical text. Absent or empty means no paragraphs.
+- **About text.** `mod.json` may have an optional `"about"` list of strings, one paragraph each, shown in full on the Mods detail box in place of `description` (the settings screen header shows only the first paragraph), which stays the one-line technical text. Absent or empty means no paragraphs.
 - **Setting notes.** Each setting may take three optional fields, written after `help` in this order:
   - `"details"`: a list of strings, one paragraph each. Shown under the selected setting in the settings screen.
   - `"preview"`: a list of template strings, one line each, shown as `→ ` lines (`-> ` in plain mode) under the selected setting. Placeholders:
