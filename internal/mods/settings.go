@@ -39,6 +39,9 @@ type Setting struct {
 	Unit    string   // shown after the value, "" when absent
 	Label   string
 	Help    string
+	Details []string // paragraphs from mod.json, nil when absent
+	Preview []string // templates rendered by RenderPreview, nil when absent
+	Ranges  []Range  // tiered notes matched by RangeFor, nil when absent
 }
 
 // KeyRE is the rule for setting keys.
@@ -97,6 +100,9 @@ func parseOne(key string, raw any) (Setting, error) {
 		return Setting{}, errors.New("default is required")
 	}
 	d := def.field("default")
+	if err := parseNotes(def, kind, &s); err != nil {
+		return Setting{}, err
+	}
 	if kind == KindBool {
 		if def.has("min") {
 			return Setting{}, errors.New("min is not allowed for bool")

@@ -410,7 +410,7 @@ func truthy(v any) bool {
 // else follows them in its original order.
 var (
 	topKeys     = []string{"description", "title", "summary", "about", "enabled", "settings"}
-	settingKeys = []string{"type", "default", "min", "max", "step", "unit", "label", "help"}
+	settingKeys = []string{"type", "default", "min", "max", "step", "unit", "label", "help", "details", "preview", "ranges"}
 )
 
 // jsonField is one key and its rendered value. Array items have no key.
@@ -459,18 +459,53 @@ func renderSetting(s *ModJSON, depth int) string {
 	fields := make([]jsonField, 0, len(s.keys))
 	for _, k := range ordered(s.keys, settingKeys) {
 		v := s.vals[k]
+		if k == "ranges" {
+			fields = append(fields, jsonField{quote(k), renderRanges(v, kind, depth+1)})
+			continue
+		}
 		text := renderValue(v, depth+1)
 		if f, ok := v.(float64); ok && numericKey(k) {
-			switch kind {
-			case "float":
-				text = floatText(f)
-			case "int":
-				text = strconv.FormatFloat(f, 'f', -1, 64)
-			}
+			text = numberText(kind, f)
 		}
 		fields = append(fields, jsonField{quote(k), text})
 	}
 	return renderBlock("{", "}", fields, depth)
+}
+
+// renderRanges writes the ranges list. Each up_to uses the setting's number
+// style, as default, min and max do.
+func renderRanges(v any, kind string, depth int) string {
+	list, ok := v.([]any)
+	if !ok {
+		return renderValue(v, depth)
+	}
+	fields := make([]jsonField, 0, len(list))
+	for _, e := range list {
+		obj, ok := e.(*ModJSON)
+		if !ok {
+			fields = append(fields, jsonField{"", renderValue(e, depth+1)})
+			continue
+		}
+		inner := make([]jsonField, 0, len(obj.keys))
+		for _, k := range obj.keys {
+			text := renderValue(obj.vals[k], depth+2)
+			if f, ok := obj.vals[k].(float64); ok && k == "up_to" {
+				text = numberText(kind, f)
+			}
+			inner = append(inner, jsonField{quote(k), text})
+		}
+		fields = append(fields, jsonField{"", renderBlock("{", "}", inner, depth+1)})
+	}
+	return renderBlock("[", "]", fields, depth)
+}
+
+// numberText is the canonical text of a setting number: floats always have a
+// decimal point, ints have none.
+func numberText(kind string, f float64) string {
+	if kind == "float" {
+		return floatText(f)
+	}
+	return strconv.FormatFloat(f, 'f', -1, 64)
 }
 
 func numericKey(k string) bool {
