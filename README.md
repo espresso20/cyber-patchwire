@@ -2,8 +2,9 @@
 
 Mod system for Cyberpunk 2077 on macOS. Not affiliated with CD PROJEKT RED.
 
-Private, local mod manager for Cyberpunk 2077 on macOS (native Steam build).
-Replaces Nexus/Vortex/MO2 for my own use.
+Chrome for your game: a private, local mod manager for Cyberpunk 2077 on macOS
+(native Steam build). No fixer, no corpo middleman. Replaces Nexus/Vortex/MO2
+for my own use.
 
 ## Known layout (Steam, native Mac)
 
@@ -45,7 +46,7 @@ Scope: private redscript (`.reds`) mods written in this repo. No downloaded mods
 
 ## Status
 
-Core tool and doctor implemented. Verified on game 2.5.0 with redscript 1.0.2.
+Build is preem. Core tool and doctor implemented. Verified on game 2.5.0 with redscript 1.0.2.
 
 ## Using the tool
 
@@ -59,7 +60,8 @@ patchwire --help
 ```
 
 With no arguments in a terminal, `patchwire` opens the app. The main menu has
-Status, Mods, Build, Launch (jack in), Doctor and Reset to stock, plus Quit.
+Status, Mods (chrome), Build, Launch (jack in), Doctor (ripperdoc) and Reset to
+stock, plus Quit (delta).
 Use the arrow keys or `j`/`k` and Enter, or press the number. `esc` or `q`
 goes back. The mods screen toggles with `space`, opens the settings with `s`,
 edits the mod in `$VISUAL`, `$EDITOR` or `open -t` with `e`, creates a mod with
