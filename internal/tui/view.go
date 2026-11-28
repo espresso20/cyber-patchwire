@@ -23,34 +23,48 @@ func (m *Model) View() tea.View {
 // render lays out one frame: banner (menu only), status bar, the screen, any
 // problem or flash line, and the help line at the bottom.
 func (m *Model) render() string {
-	var parts []string
+	var head []string
 	if m.screen == screenMenu {
-		parts = append(parts, m.splash(), "")
+		head = append(head, m.splash(), "")
 	}
 	bar := m.snap.Bar
 	if m.pending {
 		bar.Build, bar.BuildLevel = "PENDING", ui.LWarn
 	}
-	parts = append(parts, m.th.StatusBar(bar), "")
+	head = append(head, m.th.StatusBar(bar), "")
 	if m.screen != screenMenu && m.screen != screenMods && m.screen != screenSettings && m.screen != screenSetup {
-		parts = append(parts, m.th.Bold(ui.Primary, "// "+m.title()), "")
+		head = append(head, m.th.Bold(ui.Primary, "// "+m.title()), "")
 	}
-	parts = append(parts, m.body())
+	var tail []string
 	if m.problem != "" {
-		parts = append(parts, "", m.th.Paint(ui.Fail, m.problem))
+		tail = append(tail, "", m.th.Paint(ui.Fail, m.problem))
 	}
 	if m.flash != "" {
-		parts = append(parts, "", m.th.Paint(ui.Dim, m.flash))
+		tail = append(tail, "", m.th.Paint(ui.Dim, m.flash))
 	}
 	switch m.screen {
 	case screenMods:
-		parts = append(parts, m.modsFooter())
+		tail = append(tail, m.modsFooter())
 	case screenSettings:
-		parts = append(parts, m.settingsFooter())
+		tail = append(tail, m.settingsFooter())
 	default:
-		parts = append(parts, "", m.help.ShortHelpView(m.bindings()))
+		tail = append(tail, "", m.help.ShortHelpView(m.bindings()))
 	}
+	room := 0
+	if m.height > 0 {
+		room = m.height - partLines(head) - partLines(tail)
+	}
+	parts := append(append(head, m.body(room)), tail...)
 	return strings.Join(parts, "\n")
+}
+
+// partLines counts the terminal lines that parts take when joined by newlines.
+func partLines(parts []string) int {
+	n := 0
+	for _, p := range parts {
+		n += strings.Count(p, "\n") + 1
+	}
+	return n
 }
 
 // splash is the menu banner: the small logotype until the first window size
@@ -96,7 +110,7 @@ func (m *Model) title() string {
 	return ""
 }
 
-func (m *Model) body() string {
+func (m *Model) body(room int) string {
 	switch m.screen {
 	case screenMenu:
 		out := m.menuBody(mainMenu)
@@ -118,7 +132,7 @@ func (m *Model) body() string {
 	case screenModDiff:
 		return m.th.Panel("Changed from defaults: "+m.mod, m.lines, ui.Accent)
 	case screenSettings:
-		return m.settingsBody()
+		return m.settingsBody(room)
 	case screenNewMod:
 		label := "Mod name"
 		if m.newStep == 1 {
@@ -310,7 +324,7 @@ func (m *Model) modsFooter() string {
 	return m.th.Rule() + "\n" + m.pendingLine() + "  " + strings.Join(parts, m.th.Paint(ui.Dim, sep))
 }
 
-func (m *Model) settingsBody() string {
+func (m *Model) settingsBody(room int) string {
 	mod, ok := m.settingsMod()
 	if !ok {
 		return "That mod is no longer valid."
@@ -324,16 +338,20 @@ func (m *Model) settingsBody() string {
 		crumb = " > "
 	}
 	out := []string{"  " + m.th.Bold(ui.Primary, strings.ToUpper(title)+crumb+"SETTINGS")}
+	// The header shows the first about paragraph. room may drop it.
+	aboutAt, aboutN := len(out), 0
 	if len(mod.About) > 0 {
-		out = append(out, "")
-		for _, line := range paragraphLines(mod.About, max(m.th.Width-2, 1)) {
+		block := []string{""}
+		for _, line := range paragraphLines(mod.About[:1], max(m.th.Width-2, 1)) {
 			if line == "" {
-				out = append(out, "")
+				block = append(block, "")
 				continue
 			}
-			out = append(out, "  "+m.th.Paint(ui.Dim, line))
+			block = append(block, "  "+m.th.Paint(ui.Dim, line))
 		}
-		out = append(out, "")
+		block = append(block, "")
+		out = append(out, block...)
+		aboutN = len(block)
 	}
 	if len(mod.Settings) == 0 {
 		return strings.Join(append(out, "  "+mod.Name+" declares no settings."), "\n")
@@ -345,6 +363,8 @@ func (m *Model) settingsBody() string {
 	}
 	lw = min(lw+5, max(m.th.Width-4-2-sliderCells-2-10, 8))
 	lead := 4 + lw + 2
+	// The selected setting's details block is the first thing room drops.
+	detailsAt, detailsN := -1, 0
 	for i, s := range mod.Settings {
 		v := mod.Values[s.Key]
 		mark := "  "
@@ -379,8 +399,88 @@ func (m *Model) settingsBody() string {
 				out = append(out, "    "+line)
 			}
 		}
+		notes, details := m.notes(s, v)
+		out = append(out, notes...)
+		if len(details) > 0 {
+			detailsAt, detailsN = len(out), len(details)
+			out = append(out, details...)
+		}
+	}
+	if room > 0 && len(out) > room && detailsAt >= 0 {
+		out = cutLines(out, detailsAt, detailsN)
+	}
+	if room > 0 && len(out) > room && aboutN > 0 {
+		out = cutLines(out, aboutAt, aboutN)
 	}
 	return strings.Join(out, "\n")
+}
+
+// notes returns the preview and range lines for a setting at value v, and its
+// details block: one empty line, then the paragraphs with an empty line
+// between them. Both are indented 4 spaces and wrapped to the width less 6.
+func (m *Model) notes(s mods.Setting, v mods.Value) (lines, details []string) {
+	w := max(m.th.Width-6, 1)
+	lead := "→ "
+	if m.th.Plain {
+		lead = "-> "
+	}
+	leadW := lipgloss.Width(lead)
+	for _, text := range s.RenderPreview(v) {
+		for i, l := range wrapText(text, max(w-leadW, 1)) {
+			pre := strings.Repeat(" ", leadW)
+			if i == 0 {
+				pre = lead
+			}
+			lines = append(lines, "    "+m.th.Paint(ui.Accent, pre+l))
+		}
+	}
+	if r, ok := s.RangeFor(v); ok {
+		tag, tone := rangeTag(r.Tone)
+		if m.th.Plain {
+			tag = "[" + tag + "]"
+		}
+		tagW := lipgloss.Width(tag) + 2
+		for i, l := range wrapText(r.Text, max(w-tagW, 1)) {
+			if i == 0 {
+				lines = append(lines, "    "+m.th.Bold(tone, tag)+"  "+l)
+				continue
+			}
+			lines = append(lines, "    "+strings.Repeat(" ", tagW)+l)
+		}
+	}
+	if len(s.Details) > 0 {
+		details = append(details, "")
+		for i, p := range s.Details {
+			if i > 0 {
+				details = append(details, "")
+			}
+			for _, l := range wrapText(p, w) {
+				details = append(details, "    "+l)
+			}
+		}
+	}
+	return lines, details
+}
+
+// rangeTag is the tag and colour for a range tone.
+func rangeTag(tone string) (string, ui.Tone) {
+	switch tone {
+	case "reduced":
+		return "HARDER", ui.Primary
+	case "normal":
+		return "NORMAL", ui.OK
+	case "mild":
+		return "MILD", ui.Accent
+	case "strong":
+		return "STRONG", ui.Warn
+	}
+	return "EXTREME", ui.Fail
+}
+
+// cutLines drops n lines starting at index at.
+func cutLines(lines []string, at, n int) []string {
+	out := append([]string{}, lines[:at]...)
+	return append(out, lines[at+n:]...)
 }
 
 // settingsFooter is the separator, the key line and, after a change, the

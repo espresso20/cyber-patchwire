@@ -781,7 +781,7 @@ func TestModsDetailFallsBackToDescription(t *testing.T) {
 	}
 }
 
-func TestSettingsShowsAboutParagraphs(t *testing.T) {
+func TestSettingsShowsOnlyFirstAboutParagraph(t *testing.T) {
 	be := titled()
 	be.mods[0].About = []string{"Para one.", "Para two."}
 	m := settingsModel(t, be)
@@ -795,18 +795,21 @@ func TestSettingsShowsAboutParagraphs(t *testing.T) {
 		}
 		return -1
 	}
-	title, one, two, row := idx("GIG PAYOUTS › SETTINGS"), idx("Para one."), idx("Para two."), -1
+	title, one, row := idx("GIG PAYOUTS › SETTINGS"), idx("Para one."), -1
 	for i, l := range lines {
 		if strings.Contains(l, "Money multiplier") {
 			row = i
 			break
 		}
 	}
-	if title < 0 || one < 0 || two < 0 || row < 0 {
-		t.Fatalf("title %d, paragraphs %d and %d, settings row %d:\n%s", title, one, two, row, frame)
+	if title < 0 || one < 0 || row < 0 {
+		t.Fatalf("title %d, first paragraph %d, settings row %d:\n%s", title, one, row, frame)
 	}
-	if title >= one || one+2 != two || strings.TrimSpace(lines[one+1]) != "" || strings.TrimSpace(lines[two+1]) != "" || row != two+2 {
-		t.Fatalf("layout wrong: title %d, paragraphs %d and %d, settings row %d:\n%s", title, one, two, row, frame)
+	if strings.Contains(frame, "Para two.") {
+		t.Fatalf("header shows a second about paragraph:\n%s", frame)
+	}
+	if title >= one || one+2 != row || strings.TrimSpace(lines[one+1]) != "" {
+		t.Fatalf("layout wrong: title %d, paragraph %d, settings row %d:\n%s", title, one, row, frame)
 	}
 	if !strings.HasPrefix(lines[one], "  Para one.") {
 		t.Fatalf("paragraph not indented by two spaces: %q", lines[one])
