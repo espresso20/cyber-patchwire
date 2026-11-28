@@ -17,7 +17,40 @@
       "step": 0.25,
       "unit": "×",
       "label": "Skill XP",
-      "help": "Scales XP for skills like Headhunter, Netrunner, Shinobi, Solo and Engineer."
+      "help": "Scales XP for skills like Headhunter, Netrunner, Shinobi, Solo and Engineer.",
+      "details": [
+        "Multiplies XP for your five skills: Headhunter, Netrunner, Shinobi, Solo and Engineer. Each skill earns XP from its own playstyle, for example Netrunner from quickhacks.",
+        "Skill levels unlock passive bonuses, so raising them faster makes your playstyle stronger sooner."
+      ],
+      "preview": [
+        "An action worth 100 Skill XP gives {x:100}."
+      ],
+      "ranges": [
+        {
+          "up_to": 0.75,
+          "tone": "reduced",
+          "text": "Slower than normal. Skill bonuses unlock later."
+        },
+        {
+          "up_to": 1.0,
+          "tone": "normal",
+          "text": "Same as the normal game."
+        },
+        {
+          "up_to": 2.0,
+          "tone": "mild",
+          "text": "Skills keep pace with how much you use them, without grinding."
+        },
+        {
+          "up_to": 4.0,
+          "tone": "strong",
+          "text": "Your main skills will max out well before the end of the story."
+        },
+        {
+          "tone": "extreme",
+          "text": "Skills max out quickly. Most skill bonuses unlock within a few hours of play."
+        }
+      ]
     }
   }
 }

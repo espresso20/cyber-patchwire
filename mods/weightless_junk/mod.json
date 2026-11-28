@@ -16,7 +16,30 @@
       "max": 1.0,
       "step": 0.1,
       "label": "Junk weight",
-      "help": "Weight of junk items. 0 makes them weightless."
+      "help": "Weight of junk items. 0 makes them weightless.",
+      "details": [
+        "Sets the weight of each junk item, the loot that exists only to be sold. A stack of junk weighs this much per item.",
+        "A few menus, such as the drop or sell quantity picker, read the weight directly and may still show the old value. That value does not count toward your limit."
+      ],
+      "preview": [
+        "Each junk item weighs {value}. 50 junk items weigh {x:50}."
+      ],
+      "ranges": [
+        {
+          "up_to": 0.0,
+          "tone": "strong",
+          "text": "Junk weighs nothing. Pick up everything and sell it later."
+        },
+        {
+          "up_to": 0.5,
+          "tone": "mild",
+          "text": "Junk is light. You can carry a lot of it before it affects your limit."
+        },
+        {
+          "tone": "mild",
+          "text": "Junk still adds up. Carrying a lot of it will fill your limit."
+        }
+      ]
     }
   }
 }

@@ -17,7 +17,37 @@
       "step": 1,
       "unit": "×",
       "label": "XP multiplier",
-      "help": "Scales Level XP and Street Cred from fixer gig rewards."
+      "help": "Scales Level XP and Street Cred from fixer gig rewards.",
+      "details": [
+        "Multiplies the Level XP and Street Cred in a fixer's gig reward when you finish a gig, in the base game and in Phantom Liberty.",
+        "XP you earn during the gig from fighting, hacking or crafting is not changed here. The Level XP, Skill XP and Street Cred mods cover those.",
+        "If the Level XP or Street Cred mod is also on, the gig reward gets both multipliers. For example, 2× here and 2× there gives 4×."
+      ],
+      "preview": [
+        "A gig reward of 1,000 Level XP gives {x:1000}.",
+        "A gig reward of 500 Street Cred gives {x:500}."
+      ],
+      "ranges": [
+        {
+          "up_to": 1,
+          "tone": "normal",
+          "text": "Same as the normal game."
+        },
+        {
+          "up_to": 2,
+          "tone": "mild",
+          "text": "Gigs move your level and Street Cred along noticeably faster."
+        },
+        {
+          "up_to": 4,
+          "tone": "strong",
+          "text": "Gigs alone will level you quickly. You may outlevel the main story missions."
+        },
+        {
+          "tone": "extreme",
+          "text": "A few gigs can unlock most Street Cred vendors and push you toward the level cap."
+        }
+      ]
     }
   }
 }

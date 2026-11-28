@@ -17,7 +17,41 @@
       "step": 0.25,
       "unit": "×",
       "label": "Street Cred",
-      "help": "Scales Street Cred from all sources. Stacks with the gig XP mod."
+      "help": "Scales Street Cred from all sources. Stacks with the gig XP mod.",
+      "details": [
+        "Multiplies all Street Cred you earn: gigs, NCPD scanner hustles, quests and anything else that gives it.",
+        "Your Street Cred rank unlocks better items at vendors and opens up more gigs. The highest rank is 50.",
+        "Gig rewards get both this multiplier and the gig XP multiplier when both mods are on."
+      ],
+      "preview": [
+        "An action worth 100 Street Cred gives {x:100}."
+      ],
+      "ranges": [
+        {
+          "up_to": 0.75,
+          "tone": "reduced",
+          "text": "Slower than normal. Vendor stock and gigs unlock later."
+        },
+        {
+          "up_to": 1.0,
+          "tone": "normal",
+          "text": "Same as the normal game. This is the default for this mod."
+        },
+        {
+          "up_to": 2.0,
+          "tone": "mild",
+          "text": "Vendors unlock their better stock sooner."
+        },
+        {
+          "up_to": 4.0,
+          "tone": "strong",
+          "text": "You will reach a high Street Cred rank early in the story."
+        },
+        {
+          "tone": "extreme",
+          "text": "Street Cred maxes out very quickly."
+        }
+      ]
     }
   }
 }

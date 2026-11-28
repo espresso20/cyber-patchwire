@@ -17,7 +17,41 @@
       "step": 0.25,
       "unit": "×",
       "label": "Level XP",
-      "help": "Scales XP toward your character level. Stacks with the gig XP mod."
+      "help": "Scales XP toward your character level. Stacks with the gig XP mod.",
+      "details": [
+        "Multiplies all XP toward your character level: kills, quests, gigs, hacking, crafting and anything else that gives Level XP.",
+        "Leveling up gives you attribute and perk points, so a faster pace means a stronger character sooner. The level cap is 60, so a high setting means you reach it earlier in the story.",
+        "Gig rewards get both this multiplier and the gig XP multiplier when both mods are on."
+      ],
+      "preview": [
+        "An action worth 100 Level XP gives {x:100}."
+      ],
+      "ranges": [
+        {
+          "up_to": 0.75,
+          "tone": "reduced",
+          "text": "Slower than normal. You stay underleveled for longer, which makes fights harder."
+        },
+        {
+          "up_to": 1.0,
+          "tone": "normal",
+          "text": "Same as the normal game."
+        },
+        {
+          "up_to": 2.0,
+          "tone": "mild",
+          "text": "A faster pace. You will usually be ahead of the level enemies expect."
+        },
+        {
+          "up_to": 4.0,
+          "tone": "strong",
+          "text": "You will outlevel most content and likely reach the level cap before the story ends."
+        },
+        {
+          "tone": "extreme",
+          "text": "You will reach the level cap very early. Most fights become easy."
+        }
+      ]
     }
   }
 }

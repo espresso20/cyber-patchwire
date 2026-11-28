@@ -17,7 +17,36 @@
       "step": 0.25,
       "unit": "×",
       "label": "Carry capacity multiplier",
-      "help": "Scales the player's carrying capacity."
+      "help": "Scales the player's carrying capacity.",
+      "details": [
+        "Multiplies your total carry limit. That includes the base limit, the bonus from Body, perks and any Carrying Capacity shards you have used, so everything that raises your limit is raised further.",
+        "The new limit is applied when a save loads. After changing this, launch the game and load a save to see it in the inventory weight bar."
+      ],
+      "preview": [
+        "If your limit is 200, it becomes {x:200}.",
+        "If your limit is 350, it becomes {x:350}."
+      ],
+      "ranges": [
+        {
+          "up_to": 1.0,
+          "tone": "normal",
+          "text": "Same as the normal game."
+        },
+        {
+          "up_to": 2.0,
+          "tone": "mild",
+          "text": "Comfortable. You can pick up most loot on a mission before you need to sell."
+        },
+        {
+          "up_to": 4.0,
+          "tone": "strong",
+          "text": "You will rarely be overencumbered, even when collecting every weapon you find."
+        },
+        {
+          "tone": "extreme",
+          "text": "Weight stops mattering in practice."
+        }
+      ]
     }
   }
 }

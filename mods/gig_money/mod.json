@@ -17,7 +17,36 @@
       "step": 0.25,
       "unit": "×",
       "label": "Money multiplier",
-      "help": "Scales money paid by fixer gig rewards."
+      "help": "Scales money paid by fixer gig rewards.",
+      "details": [
+        "Multiplies the eddies in a fixer's payment when you finish a gig. This covers every fixer gig in the base game and in Phantom Liberty.",
+        "Only the gig payment changes. Money from loot, selling items, NCPD scanner hustles, side jobs and main jobs stays the normal amount."
+      ],
+      "preview": [
+        "A gig that pays 5,000 eddies pays {x:5000} eddies.",
+        "A gig that pays 20,000 eddies pays {x:20000} eddies."
+      ],
+      "ranges": [
+        {
+          "up_to": 1.0,
+          "tone": "normal",
+          "text": "Same as the normal game."
+        },
+        {
+          "up_to": 2.0,
+          "tone": "mild",
+          "text": "Gigs become a solid income. Cars and cyberware take less saving up."
+        },
+        {
+          "up_to": 4.0,
+          "tone": "strong",
+          "text": "A few gigs pay for most things a vendor sells."
+        },
+        {
+          "tone": "extreme",
+          "text": "Money stops being a limit after a handful of gigs."
+        }
+      ]
     }
   }
 }

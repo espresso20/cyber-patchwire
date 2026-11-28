@@ -17,7 +17,42 @@
       "step": 0.05,
       "unit": "×",
       "label": "Cost multiplier",
-      "help": "Scales crafting and upgrade component costs (rounded up, minimum 1)."
+      "help": "Scales crafting and upgrade component costs (rounded up, minimum 1).",
+      "details": [
+        "Multiplies the components needed to craft an item, upgrade an item at the crafting screen, or upgrade cyberware at a ripperdoc. Costs are rounded up, so anything that normally costs components still costs at least 1.",
+        "It stacks with perks that lower crafting costs: the perk discount applies first, then this multiplier.",
+        "Crafting still gives the normal amount of XP."
+      ],
+      "preview": [
+        "An item that costs 20 components costs {ceil:20}.",
+        "An upgrade that costs 150 components costs {ceil:150}."
+      ],
+      "ranges": [
+        {
+          "up_to": 0.1,
+          "tone": "extreme",
+          "text": "Crafting and upgrades cost almost nothing. You no longer need to look for components."
+        },
+        {
+          "up_to": 0.3,
+          "tone": "strong",
+          "text": "Upgrading every piece of gear you like becomes easy."
+        },
+        {
+          "up_to": 0.6,
+          "tone": "mild",
+          "text": "You can keep a few favourite weapons and cyberware upgraded without grinding for components."
+        },
+        {
+          "up_to": 0.99,
+          "tone": "mild",
+          "text": "A small discount. Components still matter."
+        },
+        {
+          "tone": "normal",
+          "text": "Same as the normal game."
+        }
+      ]
     }
   }
 }
