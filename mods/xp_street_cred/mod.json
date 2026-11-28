@@ -1,0 +1,18 @@
+{
+  "description": "Scales all Street Cred the player earns",
+  "title": "Street Cred from everything",
+  "summary": "{value} Street Cred from everything",
+  "enabled": true,
+  "settings": {
+    "multiplier": {
+      "type": "float",
+      "default": 1.0,
+      "min": 0.25,
+      "max": 10.0,
+      "step": 0.25,
+      "unit": "×",
+      "label": "Street Cred",
+      "help": "Scales Street Cred from all sources. Stacks with the gig XP mod."
+    }
+  }
+}

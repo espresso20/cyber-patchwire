@@ -1,0 +1,18 @@
+{
+  "description": "Scales all Skill XP (Headhunter, Netrunner, Shinobi, Solo, Engineer)",
+  "title": "Skill XP from everything",
+  "summary": "{value} Skill XP from everything",
+  "enabled": true,
+  "settings": {
+    "multiplier": {
+      "type": "float",
+      "default": 2.0,
+      "min": 0.25,
+      "max": 10.0,
+      "step": 0.25,
+      "unit": "×",
+      "label": "Skill XP",
+      "help": "Scales XP for skills like Headhunter, Netrunner, Shinobi, Solo and Engineer."
+    }
+  }
+}

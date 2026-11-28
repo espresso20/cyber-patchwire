@@ -1,0 +1,18 @@
+{
+  "description": "Scales all Level XP the player earns",
+  "title": "Level XP from everything",
+  "summary": "{value} Level XP from kills, hacks, crafting and quests",
+  "enabled": true,
+  "settings": {
+    "multiplier": {
+      "type": "float",
+      "default": 2.0,
+      "min": 0.25,
+      "max": 10.0,
+      "step": 0.25,
+      "unit": "×",
+      "label": "Level XP",
+      "help": "Scales XP toward your character level. Stacks with the gig XP mod."
+    }
+  }
+}
