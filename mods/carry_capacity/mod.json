@@ -1,11 +1,11 @@
 {
   "description": "Carrying capacity x2",
-  "title": "Carry capacity",
-  "summary": "{value} carrying capacity",
+  "title": "Deep pockets",
+  "summary": "{value} carrying capacity. Haul it all.",
   "about": [
-    "Raises how much you can carry before you become overencumbered. The multiplier applies to your whole carry limit, including bonuses from Body, perks and Carrying Capacity shards.",
+    "Raises how much you can haul before you become overencumbered. The multiplier applies to your whole carry limit, including bonuses from Body, perks and Carrying Capacity shards.",
     "Effect on your character: you can loot more before you slow down. The inventory weight bar and the Carry Capacity stat on the character screen show the new limit.",
-    "Safe to turn off at any time. Nothing is written to your save, and your limit goes back to normal on the next load."
+    "Jack out any time. Nothing is written to your save, and your limit goes back to normal on the next load."
   ],
   "enabled": true,
   "settings": {
@@ -35,16 +35,16 @@
         {
           "up_to": 2.0,
           "tone": "mild",
-          "text": "Comfortable. You can pick up most loot on a mission before you need to sell."
+          "text": "Comfortable, choom. You can grab most loot on a mission before you need to sell."
         },
         {
           "up_to": 4.0,
           "tone": "strong",
-          "text": "You will rarely be overencumbered, even when collecting every weapon you find."
+          "text": "Preem. You will rarely be overencumbered, even when collecting every weapon you find."
         },
         {
           "tone": "extreme",
-          "text": "Weight stops mattering in practice."
+          "text": "Weight stops mattering in practice. Haul the whole district."
         }
       ]
     }

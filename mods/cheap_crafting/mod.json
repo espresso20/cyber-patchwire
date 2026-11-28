@@ -1,11 +1,11 @@
 {
   "description": "Crafting and upgrade component costs x0.5 (rounded up, min 1)",
-  "title": "Cheaper crafting",
-  "summary": "{value} crafting and upgrade costs",
+  "title": "Cheap chrome and crafting",
+  "summary": "{value} crafting and upgrade costs. Components go further.",
   "about": [
     "Lowers the number of components needed to craft and upgrade items, and to upgrade cyberware at a ripperdoc. Costs are rounded up, so nothing costs less than 1 component.",
     "Effect on your character: your components go further, so you can craft and upgrade more often. It stacks with perks that already lower crafting costs. Crafting XP is the same as normal. Disassembling, vendor prices and recipe prices are not changed.",
-    "Safe to turn off at any time. Items you already crafted or upgraded keep their upgrades."
+    "Jack out any time. Items you already crafted or upgraded keep their upgrades."
   ],
   "enabled": true,
   "settings": {
@@ -31,7 +31,7 @@
         {
           "up_to": 0.1,
           "tone": "extreme",
-          "text": "Crafting and upgrades cost almost nothing. You no longer need to look for components."
+          "text": "Nova. Crafting and upgrades cost almost nothing. You no longer need to scavenge for components."
         },
         {
           "up_to": 0.3,

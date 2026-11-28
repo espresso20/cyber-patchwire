@@ -125,12 +125,12 @@ func TestRepoModsTitlesSummariesStepsAndUnits(t *testing.T) {
 		unit           string
 	}
 	wants := map[string]want{
-		"gig_money":       {"Gig payouts", "2.0× money from gigs", "multiplier", 0.25, "×"},
+		"gig_money":       {"Gig payouts", "2.0× eddies from every gig", "multiplier", 0.25, "×"},
 		"gig_xp":          {"Gig XP & Street Cred", "2× XP and Street Cred from gigs", "multiplier", 1, "×"},
-		"carry_capacity":  {"Carry capacity", "2.0× carrying capacity", "multiplier", 0.25, "×"},
-		"cheap_crafting":  {"Cheaper crafting", "0.5× crafting and upgrade costs", "cost_multiplier", 0.05, "×"},
-		"weightless_junk": {"Weightless junk", "junk weighs 0.0", "junk_weight", 0.1, ""},
-		"hello":           {"Test message", "shows a message 5 seconds after a save loads", "", 0, ""},
+		"carry_capacity":  {"Deep pockets", "2.0× carrying capacity. Haul it all.", "multiplier", 0.25, "×"},
+		"cheap_crafting":  {"Cheap chrome and crafting", "0.5× crafting and upgrade costs. Components go further.", "cost_multiplier", 0.05, "×"},
+		"weightless_junk": {"Weightless junk", "junk weighs 0.0. Scrap sells itself.", "junk_weight", 0.1, ""},
+		"hello":           {"Test message", "flashes a message 5 seconds after a save loads", "", 0, ""},
 		"xp_level":        {"Level XP from everything", "2.0× Level XP from kills, hacks, crafting and quests", "multiplier", 0.25, "×"},
 		"xp_skill":        {"Skill XP from everything", "2.0× Skill XP from everything", "multiplier", 0.25, "×"},
 		"xp_street_cred":  {"Street Cred from everything", "1.0× Street Cred from everything", "multiplier", 0.25, "×"},

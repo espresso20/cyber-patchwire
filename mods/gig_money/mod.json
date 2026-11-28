@@ -1,11 +1,11 @@
 {
   "description": "Doubles money paid by fixer gig rewards (sts_ reward records)",
   "title": "Gig payouts",
-  "summary": "{value} money from gigs",
+  "summary": "{value} eddies from every gig",
   "about": [
     "Increases the eddies a fixer pays you when you finish a gig, including Phantom Liberty gigs.",
-    "Effect on your character: more money per gig. Loot, vendor sales, NCPD scanner hustles, side jobs and main jobs pay the normal amount.",
-    "Safe to turn off at any time. Money you already earned stays."
+    "Effect on your character: more eddies per gig. Loot, vendor sales, NCPD scanner hustles, side jobs and main jobs pay the normal amount.",
+    "Jack out any time. Eddies you already earned stay."
   ],
   "enabled": true,
   "settings": {
@@ -16,15 +16,15 @@
       "max": 10.0,
       "step": 0.25,
       "unit": "×",
-      "label": "Money multiplier",
-      "help": "Scales money paid by fixer gig rewards.",
+      "label": "Eddies multiplier",
+      "help": "Scales the eddies paid by fixer gig rewards.",
       "details": [
         "Multiplies the eddies in a fixer's payment when you finish a gig. This covers every fixer gig in the base game and in Phantom Liberty.",
-        "Only the gig payment changes. Money from loot, selling items, NCPD scanner hustles, side jobs and main jobs stays the normal amount."
+        "Only the gig payment changes. Eddies from loot, selling items, NCPD scanner hustles, side jobs and main jobs stay the normal amount."
       ],
       "preview": [
-        "A gig that pays 5,000 eddies pays {x:5000} eddies.",
-        "A gig that pays 20,000 eddies pays {x:20000} eddies."
+        "A gig that pays €$5,000 pays €${x:5000}.",
+        "A gig that pays €$20,000 pays €${x:20000}."
       ],
       "ranges": [
         {
@@ -40,11 +40,11 @@
         {
           "up_to": 4.0,
           "tone": "strong",
-          "text": "A few gigs pay for most things a vendor sells."
+          "text": "A few gigs pay for most things a vendor sells. Preem."
         },
         {
           "tone": "extreme",
-          "text": "Money stops being a limit after a handful of gigs."
+          "text": "Eddies stop being a limit after a handful of gigs."
         }
       ]
     }
