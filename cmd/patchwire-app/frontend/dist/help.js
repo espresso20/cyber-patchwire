@@ -14,7 +14,7 @@ const HELP_PAGES = [
     group: "START HERE",
     title: "Jacking in",
     body: `
-<p class="hp-lead">PatchWire is a mod manager for Cyberpunk 2077 on the Mac. It puts mods in and can take every one out again.</p>
+<p class="hp-lead">PatchWire installs, tunes and removes Cyberpunk 2077 mods on the Mac, and leaves the game itself alone.</p>
 <p>It installs script mods (redscript) and archive mods (<span class="chip">.archive</span> files). A few come inside the app, and you can add more from Nexus. It never touches the game's program file (<span class="chip">Cyberpunk2077.app</span>) or your Steam settings, and the game still starts through Steam. To remove everything it added, see <a href="#help/reset-and-uninstall">Reset and uninstall</a>.</p>
 <h3>First run</h3>
 <p>Work down <a href="#setup" class="hp-go">Setup</a>. A step marked <span class="chip">Needed</span> or <span class="chip">Blocked</span> opens to show a button.</p>
