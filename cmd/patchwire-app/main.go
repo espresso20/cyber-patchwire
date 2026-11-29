@@ -45,6 +45,9 @@ func run() error {
 		MinHeight:        560,
 		BackgroundColour: &options.RGBA{R: 0x0B, G: 0x0B, B: 0x12, A: 255},
 		AssetServer:      &assetserver.Options{Assets: assets},
+		// The page registers runtime.OnFileDrop for the Add mods screen. Without
+		// this the webview never reports the real paths of dropped files.
+		DragAndDrop: &options.DragAndDrop{EnableFileDrop: true},
 		OnStartup: func(ctx context.Context) {
 			a.Emit = func(event string, data ...any) { runtime.EventsEmit(ctx, event, data...) }
 			a.PickDir = func() (string, error) {

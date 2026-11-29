@@ -48,7 +48,27 @@ type Mod struct {
 	// Archives are the loose .archive files a downloaded mod ships. The build
 	// places them in the game's archive/Mac/mod folder. Bundled mods have none.
 	Archives []Archive
+	// Download is what the importer knows about a downloaded mod, for display.
+	// Nil for bundled mods.
+	Download *DownloadMeta
 	SHA256   string
+}
+
+// DownloadFile is one file a downloaded mod places in the game.
+type DownloadFile struct {
+	Path string `json:"path"` // path in the download
+	Dest string `json:"dest"` // game-relative destination after a build
+	Size int64  `json:"size"`
+}
+
+// DownloadMeta describes a downloaded mod for the desktop app's detail panel.
+type DownloadMeta struct {
+	Version     string         `json:"version,omitempty"`
+	NexusID     int            `json:"nexus_id,omitempty"`
+	Kind        string         `json:"kind"`
+	Source      string         `json:"source"` // the download's file name
+	InstalledAt string         `json:"installed_at"`
+	Files       []DownloadFile `json:"files"`
 }
 
 // Archive is one .archive file of a downloaded mod.

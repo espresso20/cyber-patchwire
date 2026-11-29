@@ -66,7 +66,7 @@ func TestDownloadsFlow(t *testing.T) {
 			found = &mods[i]
 		}
 	}
-	if found == nil || !found.Downloaded || !found.Enabled || found.Title != "Pretty Mod" || len(found.Settings) != 0 {
+	if found == nil || !found.Downloaded || !found.Enabled || found.Title != "Pretty Mod" || len(found.Settings) != 0 || found.Download == nil || found.Download.Kind != "redscript" || found.Download.Source != "Pretty Mod-31-1-0-1700000000.zip" || found.Download.NexusID != 31 || len(found.Download.Files) != 1 || found.Download.InstalledAt == "" {
 		t.Fatalf("listed: %+v", found)
 	}
 

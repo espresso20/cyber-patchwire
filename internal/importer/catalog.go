@@ -91,6 +91,14 @@ func (im *Importer) toMod(m Manifest) (mods.Mod, error) {
 	if err != nil {
 		return mods.Mod{}, err
 	}
+	meta := &mods.DownloadMeta{
+		Version: m.Version, NexusID: m.NexusID, Kind: string(m.Kind), Source: m.Source,
+		InstalledAt: m.InstalledAt, Files: make([]mods.DownloadFile, 0, len(m.Files)),
+	}
+	for _, f := range m.Files {
+		meta.Files = append(meta.Files, mods.DownloadFile{Path: f.Path, Dest: f.Dest, Size: f.Size})
+	}
+	mod.Download = meta
 	return mod, nil
 }
 

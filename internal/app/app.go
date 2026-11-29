@@ -132,12 +132,15 @@ type ModInfo struct {
 	// Downloaded is true for a mod installed from a download. It has no
 	// settings, and RemoveDownload deletes it.
 	Downloaded bool `json:"downloaded"`
+	// Download is the manifest summary of a downloaded mod: version, Nexus id,
+	// kind, source file, install date and files. Absent for bundled mods.
+	Download *mods.DownloadMeta `json:"download,omitempty"`
 }
 
 func modInfo(m mods.Mod) ModInfo {
 	info := ModInfo{
 		ID: m.Name, Title: m.Title, Summary: m.SummaryTemplate, About: m.About,
-		Enabled: m.Enabled, Values: m.Values, Warnings: m.Warnings, Downloaded: m.Downloaded,
+		Enabled: m.Enabled, Values: m.Values, Warnings: m.Warnings, Downloaded: m.Downloaded, Download: m.Download,
 		Settings: make([]SettingInfo, 0, len(m.Settings)),
 	}
 	if info.About == nil {
