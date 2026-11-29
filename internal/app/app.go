@@ -43,6 +43,10 @@ type Backend interface {
 	FindGames() []setup.Candidate
 	// SetGameDir checks dir, saves it as game_dir and reloads the paths.
 	SetGameDir(dir string) error
+	// ModsFolder is the folder mod downloads are kept in, or "" when none is chosen.
+	ModsFolder() string
+	// SetModsFolder saves dir as the mods folder and reloads the paths.
+	SetModsFolder(dir string) error
 	// InstallRedscript downloads and installs the pinned redscript release.
 	InstallRedscript(s tui.Session) error
 	Reset(s tui.Session) error
@@ -76,6 +80,9 @@ type App struct {
 	// PickDir opens the system folder chooser and returns the folder, or ""
 	// when the person cancels. main sets it. It may be nil.
 	PickDir func() (string, error)
+	// PickModsDir opens the system folder chooser at start and returns the
+	// folder chosen, or "" when the person cancels. main sets it. It may be nil.
+	PickModsDir func(start string) (string, error)
 }
 
 // New returns an App over be.
@@ -192,7 +199,8 @@ func (a *App) InspectDownload(path string) (importer.Report, error) {
 }
 
 // ScanDownloads lists the mod downloads in dir, newest first, each inspected.
-// An empty dir means ~/Downloads. It reads only when called.
+// An empty dir means the mods folder, and ErrNoModsFolder when none is chosen.
+// It reads only when called.
 func (a *App) ScanDownloads(dir string) ([]importer.Report, error) {
 	return a.be.ScanDownloads(dir)
 }

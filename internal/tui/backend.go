@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -134,13 +135,36 @@ func (r *Real) InstallDownload(path string) (importer.Manifest, error) {
 	return importer.New(r.P).Install(path)
 }
 
+// ErrNoModsFolder is what ScanDownloads returns for an empty dir when the
+// player has not chosen a mods folder yet.
+var ErrNoModsFolder = errors.New("No mods folder chosen yet.")
+
 // ScanDownloads lists the candidate mod downloads in dir, each inspected. An
-// empty dir means ~/Downloads.
+// empty dir means the mods folder, and ErrNoModsFolder when none is chosen.
 func (r *Real) ScanDownloads(dir string) ([]importer.Report, error) {
 	if dir == "" {
-		dir = importer.DefaultDownloads()
+		if r.P.ModsFolder == "" {
+			return nil, ErrNoModsFolder
+		}
+		dir = r.P.ModsFolder
 	}
 	return importer.New(r.P).Scan(dir)
+}
+
+// ModsFolder returns the folder the player keeps mod downloads in, or "".
+func (r *Real) ModsFolder() string { return r.P.ModsFolder }
+
+// SetModsFolder saves dir as the mods folder and reloads the paths.
+func (r *Real) SetModsFolder(dir string) error {
+	if err := config.SaveModsFolder(r.P, dir); err != nil {
+		return err
+	}
+	p, err := config.LoadMode(r.P.Mode, r.P.Repo, config.OSEnv)
+	if err != nil {
+		return err
+	}
+	r.P = p
+	return nil
 }
 
 // SetSetting implements Backend and records the action.

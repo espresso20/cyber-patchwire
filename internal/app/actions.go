@@ -3,11 +3,17 @@ package app
 import (
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 
+	"github.com/espresso20/cyber-patchwire/internal/importer"
 	"github.com/espresso20/cyber-patchwire/internal/setup"
 	"github.com/espresso20/cyber-patchwire/internal/tui"
 )
+
+// ErrNoModsFolder is what ScanDownloads returns while no mods folder is chosen.
+var ErrNoModsFolder = tui.ErrNoModsFolder
 
 // ActionResult is the outcome of a Setup or Doctor action. A failure is a
 // returned error, with its text written for the person, not a result.
@@ -69,6 +75,62 @@ func (a *App) PickGameDir() (ActionResult, error) {
 		return ActionResult{Output: []string{}}, nil
 	}
 	return a.SetGameDir(dir)
+}
+
+// ModsFolder returns the folder mod downloads are kept in, or "" when none is
+// chosen yet.
+func (a *App) ModsFolder() (string, error) {
+	return a.be.ModsFolder(), nil
+}
+
+// PickModsFolder opens the system folder chooser, starting in the mods folder
+// or ~/Downloads, and saves the folder chosen. Cancelling returns "" and saves
+// nothing.
+func (a *App) PickModsFolder() (string, error) {
+	if a.PickModsDir == nil {
+		return "", userError("The folder chooser is not available here.")
+	}
+	start := a.be.ModsFolder()
+	if start == "" {
+		start = importer.DefaultDownloads()
+	}
+	dir, err := a.PickModsDir(start)
+	if err != nil {
+		return "", err
+	}
+	if dir == "" {
+		return "", nil
+	}
+	if err := a.saveModsFolder(dir); err != nil {
+		return "", err
+	}
+	return dir, nil
+}
+
+// CreateModsFolder makes ~/Downloads/Cyberpunk Mods, saves it as the mods
+// folder and returns it.
+func (a *App) CreateModsFolder() (string, error) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", err
+	}
+	dir := filepath.Join(home, "Downloads", "Cyberpunk Mods")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return "", err
+	}
+	if err := a.saveModsFolder(dir); err != nil {
+		return "", err
+	}
+	return dir, nil
+}
+
+func (a *App) saveModsFolder(dir string) error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.gone {
+		return ErrUninstalled
+	}
+	return a.be.SetModsFolder(dir)
 }
 
 // InstallRedscriptPreview says what InstallRedscript will download, for the

@@ -56,6 +56,13 @@ func run() error {
 					CanCreateDirectories: false,
 				})
 			}
+			a.PickModsDir = func(start string) (string, error) {
+				return runtime.OpenDirectoryDialog(ctx, runtime.OpenDialogOptions{
+					Title:                "Choose your mods folder",
+					DefaultDirectory:     start,
+					CanCreateDirectories: true,
+				})
+			}
 			if repoErr != nil {
 				_, _ = runtime.MessageDialog(ctx, runtime.MessageDialogOptions{
 					Type:    runtime.ErrorDialog,

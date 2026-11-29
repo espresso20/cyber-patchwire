@@ -104,6 +104,8 @@ func (u unavailable) InstallDownload(string) (importer.Manifest, error) {
 }
 
 func (u unavailable) ScanDownloads(string) ([]importer.Report, error) { return nil, u.err }
+func (unavailable) ModsFolder() string                                { return "" }
+func (u unavailable) SetModsFolder(string) error                      { return u.err }
 func (u unavailable) RemoveDownload(string) error                     { return u.err }
 func (u unavailable) SetSetting(_, _ string, _ mods.Value) error      { return u.err }
 func (u unavailable) ResetSetting(_, _ string) error                  { return u.err }
