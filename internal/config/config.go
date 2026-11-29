@@ -68,6 +68,9 @@ type Paths struct {
 	UserData              string
 	CrashReports          string
 	ModsDir               string
+	// DownloadedDir holds the third-party mods the importer installed, one
+	// folder per mod. It sits beside mods/ in both modes.
+	DownloadedDir         string
 	ConfigDir             string
 	SettingsFile          string
 	BackupsDir            string
@@ -151,6 +154,7 @@ func build(mode Mode, repo, gameDir, scc, userData, crashReports string) Paths {
 		UserData:              userData,
 		CrashReports:          crashReports,
 		ModsDir:               filepath.Join(repo, "mods"),
+		DownloadedDir:         filepath.Join(repo, "downloaded"),
 		ConfigDir:             configDir,
 		SettingsFile:          settings,
 		BackupsDir:            backups,

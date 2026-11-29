@@ -42,6 +42,9 @@ type Mod struct {
 	Settings        []Setting
 	Values          map[string]Value // resolved values, one per setting
 	Warnings        []string         // clamp and type notices from settings.json
+	// Downloaded is set for a third-party mod the importer installed. It has no
+	// mod.json and no settings; its files live under downloaded/<name>/.
+	Downloaded bool
 	SHA256          string
 }
 
@@ -822,4 +825,29 @@ func copyFile(src, dst string) error {
 func isDir(p string) bool {
 	info, err := os.Stat(p)
 	return err == nil && info.IsDir()
+}
+
+// NewExternal builds a Mod for files that live outside mods/, such as a
+// downloaded mod. dir holds the .reds files, which are named by reds relative
+// to it. The mod has no settings. Deploy and the build signature treat it like
+// any other mod.
+func NewExternal(name, dir, title, description string, enabled bool, reds []string) (Mod, error) {
+	sorted := append([]string(nil), reds...)
+	sort.Strings(sorted)
+	m := Mod{
+		Name:        name,
+		Path:        dir,
+		Title:       title,
+		Summary:     description,
+		Description: description,
+		Enabled:     enabled,
+		RedsFiles:   sorted,
+		Values:      map[string]Value{},
+		Downloaded:  true,
+	}
+	m.SummaryTemplate = m.Summary
+	if err := m.computeHash(); err != nil {
+		return Mod{}, err
+	}
+	return m, nil
 }

@@ -1,6 +1,7 @@
 .DS_Store
 # downloaded mods and game files stay out of git
 /staging/
+/downloaded/
 /backups/
 *.archive
 *.zip
