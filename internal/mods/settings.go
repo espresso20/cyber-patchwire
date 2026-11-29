@@ -306,6 +306,35 @@ func (s Setting) BoundText(v float64) string {
 	return Literal(s, v)
 }
 
+// Normalize turns a number into a value this setting accepts: rounded to the
+// decimal places of its step, clamped to the range, and an int64 for ints. The
+// slider in the terminal app and the desktop app both use it, so a value set
+// in either is stored the same way. Unlike Parse it clamps instead of refusing.
+func (s Setting) Normalize(v float64) Value {
+	if r, err := strconv.ParseFloat(strconv.FormatFloat(v, 'f', decimalsOf(s.Step), 64), 64); err == nil {
+		v = r
+	}
+	if s.Min != nil {
+		v = max(v, *s.Min)
+	}
+	if s.Max != nil {
+		v = min(v, *s.Max)
+	}
+	if s.Kind == KindInt {
+		return int64(math.Round(v))
+	}
+	return v
+}
+
+// decimalsOf is how many digits follow the point when v is written in full.
+func decimalsOf(v float64) int {
+	text := strconv.FormatFloat(v, 'f', -1, 64)
+	if i := strings.IndexByte(text, '.'); i >= 0 {
+		return len(text) - i - 1
+	}
+	return 0
+}
+
 // Changed reports whether v differs from the default.
 func (s Setting) Changed(v Value) bool {
 	return v != s.Default

@@ -2,7 +2,6 @@ package tui
 
 import (
 	"math"
-	"strconv"
 	"strings"
 
 	"github.com/espresso20/cyber-patchwire/internal/mods"
@@ -32,15 +31,6 @@ func sliderText(knob int, plain bool) string {
 	return strings.Repeat(fill, knob) + dot + strings.Repeat(track, sliderCells-1-knob)
 }
 
-// decimalsOf is how many digits follow the point when v is written in full.
-func decimalsOf(v float64) int {
-	text := strconv.FormatFloat(v, 'f', -1, 64)
-	if i := strings.IndexByte(text, '.'); i >= 0 {
-		return len(text) - i - 1
-	}
-	return 0
-}
-
 // numberOf reads a setting value as a float64.
 func numberOf(v mods.Value) float64 {
 	switch x := v.(type) {
@@ -57,25 +47,7 @@ func numberOf(v mods.Value) float64 {
 // stepValue moves cur by n steps (n may be negative), rounds to the step's
 // decimal places and clamps to the range. Ints come back as int64.
 func stepValue(s mods.Setting, cur float64, n int) mods.Value {
-	v := cur + float64(n)*s.Step
-	round := func(x float64) float64 {
-		r, err := strconv.ParseFloat(strconv.FormatFloat(x, 'f', decimalsOf(s.Step), 64), 64)
-		if err != nil {
-			return x
-		}
-		return r
-	}
-	v = round(v)
-	if s.Min != nil {
-		v = max(v, *s.Min)
-	}
-	if s.Max != nil {
-		v = min(v, *s.Max)
-	}
-	if s.Kind == mods.KindInt {
-		return int64(math.Round(v))
-	}
-	return v
+	return s.Normalize(cur + float64(n)*s.Step)
 }
 
 // sliderTail draws the part of a label row after the label: "◀ ━━●── ▶   3.0×".
