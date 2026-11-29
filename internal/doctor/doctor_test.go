@@ -625,3 +625,30 @@ func TestLegacyScriptsFolderWarnsAndIsNotForeign(t *testing.T) {
 		t.Errorf("legacy files listed as foreign: %+v", f)
 	}
 }
+
+func TestGeneratedSettingsFileIsExpectedOnlyWithSettings(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		settings []mods.Setting
+		want     []string
+	}{
+		{"with settings", []mods.Setting{{}}, nil},
+		{"without settings", nil, []string{"extra: patchwire/m/" + mods.GeneratedFile}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			src, owned := filepath.Join(dir, "src"), filepath.Join(dir, "owned")
+			mustWrite(t, filepath.Join(src, "main.reds"), "// m\n")
+			mustWrite(t, filepath.Join(owned, "m", "main.reds"), "// m\n")
+			mustWrite(t, filepath.Join(owned, "m", mods.GeneratedFile), "// generated\n")
+			m := mods.Mod{Name: "m", Path: src, RedsFiles: []string{"main.reds"}, Settings: tc.settings}
+			got, err := syncProblems(owned, []mods.Mod{m})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if strings.Join(got, "|") != strings.Join(tc.want, "|") {
+				t.Errorf("problems = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}

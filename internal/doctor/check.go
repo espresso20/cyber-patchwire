@@ -380,6 +380,10 @@ func syncProblems(owned string, enabled []mods.Mod) ([]string, error) {
 			case actual[rel] == "" && expected[rel] != "":
 				problems = append(problems, "missing: patchwire/"+m.Name+"/"+rel)
 			case expected[rel] == "" && actual[rel] != "":
+				// the build writes the settings file on purpose for a mod with settings
+				if rel == mods.GeneratedFile && len(m.Settings) > 0 {
+					continue
+				}
 				problems = append(problems, "extra: patchwire/"+m.Name+"/"+rel)
 			case actual[rel] != expected[rel]:
 				problems = append(problems, "changed: patchwire/"+m.Name+"/"+rel)
