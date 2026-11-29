@@ -403,3 +403,42 @@ func TestModsFolderRoundTripAndHomeExpansion(t *testing.T) {
 		t.Fatalf("GameDir = %q, the other keys must still load", p.GameDir)
 	}
 }
+
+func TestSavesPathsAndBackupSetting(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	p := Build("/repo", "/game", "", "/ud", "/crash")
+	if p.SavesDir != "/ud/saves" || p.SaveBackupsDir != "/repo/save-backups" || !p.BackupSavesBeforeBuild {
+		t.Fatalf("defaults: %q %q %v", p.SavesDir, p.SaveBackupsDir, p.BackupSavesBeforeBuild)
+	}
+
+	repo := t.TempDir()
+	if err := os.WriteFile(filepath.Join(repo, "config.local.json"), []byte(`{"game_dir": "/games/cp"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	p, err := LoadMode(Dev, repo, noEnv)
+	if err != nil || !p.BackupSavesBeforeBuild {
+		t.Fatalf("absent key must mean true: %v, %v", p.BackupSavesBeforeBuild, err)
+	}
+	if err := SaveBackupBeforeBuild(p, false); err != nil {
+		t.Fatal(err)
+	}
+	data, _ := os.ReadFile(filepath.Join(repo, "config.local.json"))
+	if !strings.Contains(string(data), `"save_backup_before_build": false`) || !strings.Contains(string(data), `"game_dir": "/games/cp"`) {
+		t.Fatalf("saved file = %s", data)
+	}
+	p, err = LoadMode(Dev, repo, noEnv)
+	if err != nil || p.BackupSavesBeforeBuild {
+		t.Fatalf("after off: %v, %v", p.BackupSavesBeforeBuild, err)
+	}
+
+	env := func(k string) (string, bool) {
+		if k == "PATCHWIRE_SAVES_DIR" {
+			return "/elsewhere/saves", true
+		}
+		return "", false
+	}
+	p, err = LoadMode(Dev, repo, env)
+	if err != nil || p.SavesDir != "/elsewhere/saves" {
+		t.Fatalf("env override: %q, %v", p.SavesDir, err)
+	}
+}

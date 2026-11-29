@@ -3,6 +3,7 @@
 /staging/
 /downloaded/
 /backups/
+/save-backups/
 *.archive
 *.zip
 *.7z

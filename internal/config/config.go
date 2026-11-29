@@ -71,6 +71,14 @@ type Paths struct {
 	// ModsFolder is where the player keeps mod downloads, from mods_folder in
 	// config.local.json. Empty when unset.
 	ModsFolder string
+	// SavesDir is the game's save folder, <UserData>/saves. PATCHWIRE_SAVES_DIR
+	// overrides it.
+	SavesDir string
+	// SaveBackupsDir holds the save backups, <data root>/save-backups.
+	SaveBackupsDir string
+	// BackupSavesBeforeBuild is save_backup_before_build in config.local.json.
+	// It defaults to true.
+	BackupSavesBeforeBuild bool
 	// DownloadedDir holds the third-party mods the importer installed, one
 	// folder per mod. It sits beside mods/ in both modes.
 	DownloadedDir string
@@ -145,36 +153,39 @@ func build(mode Mode, repo, gameDir, scc, userData, crashReports string) Paths {
 		configDir, settings = repo, filepath.Join(repo, "settings.json")
 	}
 	return Paths{
-		Mode:                  mode,
-		Repo:                  repo,
-		GameDir:               gameDir,
-		SCC:                   scc,
-		ScriptsRoot:           scriptsRoot,
-		OwnedScripts:          filepath.Join(scriptsRoot, "patchwire"),
-		LegacyOwnedScripts:    filepath.Join(scriptsRoot, "cp2077"),
-		ScriptCache:           filepath.Join(cacheDir, "final.redscripts"),
-		ScriptCacheBK:         filepath.Join(cacheDir, "final.redscripts.bk"),
-		Dylib:                 filepath.Join(gameDir, "engine", "tools", "libscc_lib.dylib"),
-		OverrideArchive:       filepath.Join(gameDir, "archive", "Mac", "patch", "patch_99_patchwire.archive"),
-		LegacyOverrideArchive: filepath.Join(gameDir, "archive", "Mac", "patch", "patch_99_cp2077.archive"),
-		InfoPlist:             filepath.Join(gameDir, "Cyberpunk2077.app", "Contents", "Info.plist"),
-		UserData:              userData,
-		CrashReports:          crashReports,
-		ModsDir:               filepath.Join(repo, "mods"),
-		DownloadedDir:         filepath.Join(repo, "downloaded"),
-		ConfigDir:             configDir,
-		SettingsFile:          settings,
-		BackupsDir:            backups,
-		StockBackup:           stock,
-		StockSHAFile:          stock + ".sha256",
-		StateFile:             filepath.Join(state, "state.json"),
-		StateDir:              state,
-		ArchiveDir:            filepath.Join(gameDir, "archive", "Mac", "mod"),
-		ArchiveLedger:         filepath.Join(state, "archives.json"),
-		ReportsDir:            filepath.Join(repo, "reports"),
-		LogsDir:               logs,
-		ToolLog:               filepath.Join(logs, "patchwire.log"),
-		SteamLaunchURL:        SteamLaunchURL,
+		Mode:                   mode,
+		Repo:                   repo,
+		GameDir:                gameDir,
+		SCC:                    scc,
+		ScriptsRoot:            scriptsRoot,
+		OwnedScripts:           filepath.Join(scriptsRoot, "patchwire"),
+		LegacyOwnedScripts:     filepath.Join(scriptsRoot, "cp2077"),
+		ScriptCache:            filepath.Join(cacheDir, "final.redscripts"),
+		ScriptCacheBK:          filepath.Join(cacheDir, "final.redscripts.bk"),
+		Dylib:                  filepath.Join(gameDir, "engine", "tools", "libscc_lib.dylib"),
+		OverrideArchive:        filepath.Join(gameDir, "archive", "Mac", "patch", "patch_99_patchwire.archive"),
+		LegacyOverrideArchive:  filepath.Join(gameDir, "archive", "Mac", "patch", "patch_99_cp2077.archive"),
+		InfoPlist:              filepath.Join(gameDir, "Cyberpunk2077.app", "Contents", "Info.plist"),
+		UserData:               userData,
+		CrashReports:           crashReports,
+		ModsDir:                filepath.Join(repo, "mods"),
+		DownloadedDir:          filepath.Join(repo, "downloaded"),
+		SavesDir:               filepath.Join(userData, "saves"),
+		SaveBackupsDir:         filepath.Join(repo, "save-backups"),
+		BackupSavesBeforeBuild: true,
+		ConfigDir:              configDir,
+		SettingsFile:           settings,
+		BackupsDir:             backups,
+		StockBackup:            stock,
+		StockSHAFile:           stock + ".sha256",
+		StateFile:              filepath.Join(state, "state.json"),
+		StateDir:               state,
+		ArchiveDir:             filepath.Join(gameDir, "archive", "Mac", "mod"),
+		ArchiveLedger:          filepath.Join(state, "archives.json"),
+		ReportsDir:             filepath.Join(repo, "reports"),
+		LogsDir:                logs,
+		ToolLog:                filepath.Join(logs, "patchwire.log"),
+		SteamLaunchURL:         SteamLaunchURL,
 	}
 }
 
@@ -182,6 +193,8 @@ type localConfig struct {
 	GameDir    string `json:"game_dir"`
 	SCC        string `json:"scc"`
 	ModsFolder string `json:"mods_folder"`
+	// SaveBackupBeforeBuild is a pointer so that an absent key means true.
+	SaveBackupBeforeBuild *bool `json:"save_backup_before_build"`
 }
 
 // Load resolves the paths for the repo at repo. It reads config.local.json
@@ -196,6 +209,7 @@ func LoadMode(mode Mode, repo string, env Env) (Paths, error) {
 	home, _ := os.UserHomeDir()
 	gameDir := filepath.Join(home, "Library", "Application Support", "Steam", "steamapps", "common", "Cyberpunk 2077")
 	var scc, modsFolder string
+	backupSaves := true
 
 	data, err := os.ReadFile(filepath.Join(repo, "config.local.json"))
 	switch {
@@ -209,6 +223,9 @@ func LoadMode(mode Mode, repo string, env Env) (Paths, error) {
 		}
 		scc = cfg.SCC
 		modsFolder = cfg.ModsFolder
+		if cfg.SaveBackupBeforeBuild != nil {
+			backupSaves = *cfg.SaveBackupBeforeBuild
+		}
 	case !errors.Is(err, fs.ErrNotExist):
 		return Paths{}, fmt.Errorf("read config.local.json: %w", err)
 	}
@@ -225,12 +242,27 @@ func LoadMode(mode Mode, repo string, env Env) (Paths, error) {
 	}
 	p := build(mode, repo, gameDir, scc, "", "")
 	p.ModsFolder = ExpandHome(modsFolder)
+	p.BackupSavesBeforeBuild = backupSaves
+	if v, ok := env("PATCHWIRE_SAVES_DIR"); ok && v != "" {
+		p.SavesDir = ExpandHome(v)
+	}
 	return p, nil
 }
 
 // SaveModsFolder writes mods_folder into config.local.json under p.Repo. Other
 // keys are kept. The file is created when missing and written atomically.
 func SaveModsFolder(p Paths, dir string) error {
+	return saveLocalKey(p, "mods_folder", dir)
+}
+
+// SaveBackupBeforeBuild writes save_backup_before_build into config.local.json
+// under p.Repo. Other keys are kept.
+func SaveBackupBeforeBuild(p Paths, on bool) error {
+	return saveLocalKey(p, "save_backup_before_build", on)
+}
+
+// saveLocalKey sets one key in config.local.json, keeping the others.
+func saveLocalKey(p Paths, key string, v any) error {
 	path := filepath.Join(p.Repo, "config.local.json")
 	cfg := map[string]json.RawMessage{}
 	data, err := os.ReadFile(path)
@@ -245,11 +277,11 @@ func SaveModsFolder(p Paths, dir string) error {
 	case !errors.Is(err, fs.ErrNotExist):
 		return fmt.Errorf("read config.local.json: %w", err)
 	}
-	value, err := json.Marshal(dir)
+	value, err := json.Marshal(v)
 	if err != nil {
 		return err
 	}
-	cfg["mods_folder"] = value
+	cfg[key] = value
 	out, err := json.MarshalIndent(cfg, "", "  ")
 	if err != nil {
 		return err
