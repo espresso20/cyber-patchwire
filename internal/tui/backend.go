@@ -72,6 +72,10 @@ type Real struct {
 	Runner        doctor.Runner
 	SteamUserdata string
 	Downloader    setup.Downloader
+	// SavesRunning says whether the game runs. Nil means a real process check.
+	SavesRunning func() (bool, error)
+	// Reveal shows a file in Finder. Nil means open -R.
+	Reveal func(path string) error
 }
 
 // Status implements Backend.
