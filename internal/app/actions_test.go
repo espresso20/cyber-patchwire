@@ -119,6 +119,9 @@ func TestPickGameDir(t *testing.T) {
 
 func TestInstallRedscriptPassThrough(t *testing.T) {
 	a, _, f := newApp(t)
+	if p := a.InstallRedscriptPreview(); !strings.Contains(p, setup.DefaultRelease.Version) || !strings.Contains(p, "1.9 MB") {
+		t.Errorf("preview = %q", p)
+	}
 	res, err := a.InstallRedscript()
 	if err != nil || !res.OK || len(res.Output) != 1 || res.Output[0] != "downloading" ||
 		!strings.Contains(res.Line, setup.DefaultRelease.Version) {
@@ -157,7 +160,7 @@ func TestResetPassThrough(t *testing.T) {
 
 func TestUninstallPassThroughAndEndState(t *testing.T) {
 	a, _, f := newApp(t)
-	f.uninstErr = errors.New("Quit the game first.")
+	f.uninstErr = userError("Quit the game first.")
 	if _, err := a.Uninstall(); err == nil || err.Error() != "Quit the game first." {
 		t.Fatalf("error = %v", err)
 	}
@@ -215,8 +218,13 @@ func TestUninstallPassThroughAndEndState(t *testing.T) {
 
 func TestPreviewsPassThrough(t *testing.T) {
 	a, _, _ := newApp(t)
-	if got := a.ResetPreview(); len(got) == 0 || !strings.HasPrefix(got[0], "Restore the stock cache") {
+	got := a.ResetPreview()
+	if len(got) == 0 || !strings.HasPrefix(got[0], "Restore the stock cache") {
 		t.Errorf("reset preview = %v", got)
+	}
+	all := strings.Join(got, "\n")
+	if strings.Contains(all, "Ask before") || !strings.Contains(all, "Keep scc and libscc_lib.dylib in ") {
+		t.Errorf("the preview promises a question the app does not ask: %v", got)
 	}
 	if got := a.UninstallPreview(); len(got) == 0 {
 		t.Error("uninstall preview is empty")

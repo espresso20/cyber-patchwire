@@ -281,6 +281,27 @@ ol.todo li::marker { font-family: var(--font-mono); color: var(--amber); }
 .log .lv-warn { color: var(--amber); }
 .log .lv-error { color: var(--red); }
 .soon { font: 500 12.5px var(--font-mono); color: var(--dim-2); }
+.bool-ctl { display: flex; align-items: center; gap: 14px; }
+.bool-ctl .switch { flex: none; }
+.dz-msg.ok { color: var(--ok); }
+.dz-msg.bad { color: var(--red); }
+.dz-msg ul { margin: 6px 0 0 18px; color: var(--text); font: 400 13px/1.6 var(--font-body, inherit); }
+.dz-msg .btn { margin-top: 8px; }
+.step-msg { font: 500 12.5px var(--font-mono); margin-top: 10px; color: var(--ok); white-space: pre-line; overflow-wrap: anywhere; }
+.step-msg.bad { color: var(--red); }
+.found { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
+.found li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; font: 500 13px var(--font-mono); color: var(--text); overflow-wrap: anywhere; }
+.found li span { flex: 1 1 260px; min-width: 0; }
+.found .meta { color: var(--dim); }
+.step-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+#gone { position: fixed; inset: 0; z-index: 90; background: var(--bg); overflow-y: auto; display: flex; align-items: flex-start; justify-content: center; padding: 8vh 24px; }
+#gone[hidden] { display: none; }
+#gone .gone-box { max-width: 640px; width: 100%; }
+#gone h1 { font: 700 28px var(--font-display); letter-spacing: .12em; text-transform: uppercase; color: var(--cyan); }
+#gone h2 { font: 700 13px var(--font-display); letter-spacing: .2em; text-transform: uppercase; color: var(--dim); margin: 22px 0 6px; }
+#gone p, #gone li { color: var(--text); font-size: 14.5px; line-height: 1.6; }
+#gone ul, #gone ol { margin: 0 0 0 20px; }
+#gone .log-out { font: 400 12.5px/1.7 var(--font-mono); color: var(--dim); overflow-wrap: anywhere; }
 .log .ok { color: var(--ok); }
 .danger-zone { --c: 14px; --edge: var(--red); --fill: #130A12; padding: 6px 18px; }
 .dz-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding: 16px 0; }
@@ -390,6 +411,7 @@ ol.todo li::marker { font-family: var(--font-mono); color: var(--amber); }
     <section class="screen" id="screen-setup" aria-labelledby="h-setup" hidden>
       <div class="screen-head"><h1 id="h-setup">Setup</h1><p>Checks between a fresh install and a running game.</p></div>
       <div class="summary-line" id="setup-summary"></div>
+      <div class="live" id="setup-msg" role="status"></div>
       <div class="stack" id="setup-list"></div>
     </section>
 
@@ -405,23 +427,39 @@ ol.todo li::marker { font-family: var(--font-mono); color: var(--amber); }
           <div class="dz-row">
             <div class="txt"><h3>Reset to stock</h3><p>Puts the game's original scripts back from the backup. Your mods and settings stay put.</p></div>
             <div class="dz-ctl" id="reset-ctl">
-              <button class="btn danger cut gl" id="btn-reset" type="button" disabled><span class="gt">Reset to stock</span></button>
+              <button class="btn danger cut gl" id="btn-reset" type="button"><span class="gt">Reset to stock</span></button>
             </div>
-            <div class="dz-msg soon" id="reset-msg" role="status">Coming in the next build.</div>
+            <div class="dz-msg" id="reset-msg" role="status"></div>
           </div>
           <div class="dz-row">
             <div class="txt"><h3>Uninstall everything</h3><p>Removes PatchWire from the game folder. Type <b class="mono">uninstall</b> to unlock the button.</p></div>
             <div class="dz-ctl">
-              <input id="uninstall-confirm" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="uninstall" aria-label="Type uninstall to confirm" disabled>
+              <input id="uninstall-confirm" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="uninstall" aria-label="Type uninstall to confirm">
               <button class="btn danger cut gl" id="btn-uninstall" type="button" disabled><span class="gt">Uninstall</span></button>
             </div>
-            <div class="dz-msg soon" id="uninstall-msg" role="status">Coming in the next build.</div>
+            <div class="dz-msg" id="uninstall-msg" role="status"></div>
           </div>
         </div>
       </div>
     </section>
   </main>
 </div>
+
+<section id="gone" hidden aria-labelledby="gone-h">
+  <div class="gone-box">
+    <h1 id="gone-h">PatchWire is uninstalled</h1>
+    <p id="gone-line"></p>
+    <h2>What was removed</h2>
+    <div class="log-out" id="gone-out"></div>
+    <h2>What was kept</h2>
+    <ul id="gone-kept"></ul>
+    <h2>To use PatchWire again</h2>
+    <ol>
+      <li>Close this window and open PatchWire again. Nothing in this window works until you do.</li>
+      <li>Open Setup and do each step that shows Needed: choose the game folder, install redscript, then build. The first build backs up the game's original scripts again.</li>
+    </ol>
+  </div>
+</section>
 
 <div id="splash" role="presentation" aria-hidden="true">
   <div class="splash-logo">
@@ -506,13 +544,21 @@ const api = (function () {
     listMods: function () { return go().ListMods(); },
     status: function () { return go().Status(); },
     setEnabled: function (id, on) { return go().SetEnabled(id, on); },
-    setValue: function (id, key, v) { return go().SetValue(id, key, v); },
+    setValue: function (id, key, v) { return go().SetValue(id, key, v); }, // v is a number, or true/false for a bool setting
     resetValue: function (id, key) { return go().ResetValue(id, key); },
     build: function () { return go().Build(); },
     launch: function () { return go().Launch(); },
     setupSteps: function () { return go().SetupSteps(); },
     doctorChecks: function () { return go().DoctorChecks(); },
     logLines: function () { return go().LogLines(); },
+    findGames: function () { return go().FindGames(); },
+    setGameDir: function (dir) { return go().SetGameDir(dir); },
+    pickGameDir: function () { return go().PickGameDir(); },
+    installPreview: function () { return go().InstallRedscriptPreview(); },
+    installRedscript: function () { return go().InstallRedscript(); },
+    resetPreview: function () { return go().ResetPreview(); },
+    reset: function () { return go().Reset(); },
+    uninstall: function () { return go().Uninstall(); },
     onBuildLine: function (fn) { if (window.runtime && window.runtime.EventsOn) window.runtime.EventsOn("build:line", fn); }
   };
 })();
@@ -668,7 +714,46 @@ if (!NO_DOM) {
     }
   }
 
+  function boolCard(m, s) {
+    const uid = "set-" + m.id + "-" + s.key;
+    const readout = h("output", { class: "readout", for: uid, id: uid + "-out" });
+    const sw = h("button", { class: "switch", type: "button", role: "switch", id: uid, "aria-describedby": uid + "-help" });
+    const resetBtn = h("button", { class: "btn ghost small cut gl", type: "button" }, h("span", { class: "gt", text: "Reset to default (" + formatValue(s, s.default) + ")" }));
+    const card = h("div", { class: "card cut" },
+      h("div", { class: "card-top" }, h("label", { for: uid, text: s.label }), h("div", { class: "bool-ctl" }, readout, sw)),
+      h("div", { class: "card-row" }, h("p", { class: "help", id: uid + "-help", text: s.help }), resetBtn),
+      (s.details && s.details.length) ? h("details", { class: "more" }, h("summary", { text: "More" }), h("div", { class: "body" }, ...s.details.map(function (p) { return h("p", { text: p }); }))) : null
+    );
+    function paint(v) {
+      readout.textContent = formatValue(s, v);
+      readout.classList.toggle("changed", v !== s.default);
+      sw.setAttribute("aria-checked", String(v));
+      resetBtn.disabled = v === s.default;
+      refreshRow(m);
+    }
+    sw.addEventListener("click", async function () {
+      const want = !m.values[s.key];
+      m.values[s.key] = want; paint(want);
+      try {
+        const r = await api.setValue(m.id, s.key, want);
+        if (r.value !== want) { m.values[s.key] = r.value; paint(r.value); }
+      } catch (e) { m.values[s.key] = !want; paint(!want); notice(msgOf(e), true); }
+      refreshStatus();
+    });
+    resetBtn.addEventListener("click", async function () {
+      try {
+        const r = await api.resetValue(m.id, s.key);
+        m.values[s.key] = r.value; paint(r.value);
+        flick(readout);
+      } catch (e) { notice(msgOf(e), true); }
+      refreshStatus();
+    });
+    paint(m.values[s.key]);
+    return card;
+  }
+
   function settingCard(m, s) {
+    if (s.type === "bool") return boolCard(m, s);
     const uid = "set-" + m.id + "-" + s.key;
     const readout = h("output", { class: "readout", for: uid, id: uid + "-out" });
     const input = h("input", { type: "range", id: uid, min: s.min, max: s.max, step: s.step, "aria-describedby": uid + "-help" });
@@ -741,15 +826,86 @@ if (!NO_DOM) {
   /* --- setup --- */
   const STATE_TEXT = { done: "Done", needed: "Needed", blocked: "Blocked", unknown: "Unknown" };
   let openStep = null;
+  let found = null; // candidates from the last "Find the game", kept across redraws
+  let setupMsg = null; // {text, bad}: the outcome of the last fix, shown above the list
+
+  // After a fix: say what happened, then redraw this screen, the strip and the badges.
+  async function afterSetupFix(text) {
+    setupMsg = { text: text, bad: false }; found = null;
+    await renderSetup(); refreshStatus(); refreshBadges();
+  }
+  function stepMsg(box, text, bad) {
+    box.textContent = text; box.classList.toggle("bad", !!bad);
+  }
+  function findGameUI() {
+    const box = h("div", { class: "step-msg", role: "status" });
+    const list = h("ul", { class: "found" });
+    function drawFound() {
+      list.textContent = "";
+      (found || []).forEach(function (c) {
+        const use = h("button", { class: "btn small cut gl", type: "button" }, h("span", { class: "gt", text: "Use this folder" }));
+        use.addEventListener("click", async function () {
+          use.disabled = true;
+          try { const r = await api.setGameDir(c.path); await afterSetupFix(r.line); }
+          catch (e) { use.disabled = false; stepMsg(box, msgOf(e), true); }
+        });
+        list.appendChild(h("li", {}, h("span", { text: c.path }), h("span", { class: "meta", text: [c.source, c.version].filter(Boolean).join("  ") }), use));
+      });
+      if (found && !found.length) stepMsg(box, "No game folder was found in Steam, Applications or GOG. Choose the folder yourself.", true);
+    }
+    const findBtn = h("button", { class: "btn small cut gl", type: "button" }, h("span", { class: "gt", text: "Find the game" }));
+    findBtn.addEventListener("click", async function () {
+      findBtn.disabled = true; stepMsg(box, "Looking\u2026", false);
+      try { found = await api.findGames(); stepMsg(box, found.length ? "Found " + found.length + (found.length === 1 ? " folder." : " folders.") : "", false); drawFound(); }
+      catch (e) { stepMsg(box, msgOf(e), true); }
+      findBtn.disabled = false;
+    });
+    const pickBtn = h("button", { class: "btn small cut gl", type: "button" }, h("span", { class: "gt", text: "Choose a folder\u2026" }));
+    pickBtn.addEventListener("click", async function () {
+      pickBtn.disabled = true;
+      try {
+        const r = await api.pickGameDir();
+        if (r.ok) await afterSetupFix(r.line);
+        else stepMsg(box, "", false);
+      } catch (e) { stepMsg(box, msgOf(e), true); }
+      pickBtn.disabled = false;
+    });
+    drawFound();
+    return h("div", {}, h("div", { class: "step-actions" }, findBtn, pickBtn), list, box);
+  }
+  function installUI() {
+    const box = h("div", { class: "step-msg", role: "status" });
+    const ask = h("p", { class: "what" });
+    const go = h("button", { class: "btn small cut gl", type: "button", hidden: true }, h("span", { class: "gt", text: "Download and install" }));
+    const cancel = h("button", { class: "btn ghost small cut gl", type: "button", hidden: true }, h("span", { class: "gt", text: "Cancel" }));
+    const first = h("button", { class: "btn small cut gl", type: "button" }, h("span", { class: "gt", text: "Install redscript" }));
+    function ready(askNow) {
+      first.hidden = askNow; go.hidden = !askNow; cancel.hidden = !askNow; if (!askNow) ask.textContent = "";
+    }
+    first.addEventListener("click", async function () {
+      try { ask.textContent = await api.installPreview(); ready(true); go.focus(); }
+      catch (e) { stepMsg(box, msgOf(e), true); }
+    });
+    cancel.addEventListener("click", function () { ready(false); first.focus(); });
+    go.addEventListener("click", async function () {
+      go.disabled = true; cancel.disabled = true; stepMsg(box, "Installing\u2026", false);
+      try { const r = await api.installRedscript(); await afterSetupFix(r.line); }
+      catch (e) { go.disabled = false; cancel.disabled = false; ready(false); stepMsg(box, msgOf(e), true); }
+    });
+    return h("div", {}, ask, h("div", { class: "step-actions" }, first, go, cancel), box);
+  }
+
   async function renderSetup() {
     const steps = await api.setupSteps();
     const done = steps.filter(function (s) { return s.state === "done"; }).length;
     setBadge("badge-setup", steps.length - done);
     $("setup-summary").textContent = "";
-    $("setup-summary").append(h("span", { class: "num", text: done + " of " + steps.length + " done" }), h("span", { text: "These checks only read. Fixing a step from here is coming in the next build." }));
+    $("setup-summary").append(h("span", { class: "num", text: done + " of " + steps.length + " done" }), h("span", { text: "Steps that show Needed or Blocked have a button inside them." }));
+    const sm = $("setup-msg");
+    sm.textContent = setupMsg ? setupMsg.text : ""; sm.style.color = setupMsg && setupMsg.bad ? "var(--red)" : "";
     const list = $("setup-list"); list.textContent = "";
     steps.forEach(function (s, i) {
-      const expandable = !!(s.todo || s.what);
+      const expandable = !!(s.todo || s.what || s.action === "find_game" || s.action === "install_redscript");
       const isOpen = expandable && openStep === s.key;
       const stateTag = h("span", { class: "state " + s.state, text: STATE_TEXT[s.state] || "Needed" });
       const head = h("button", { class: "step-btn gl", type: "button", "aria-expanded": String(isOpen), "aria-controls": "step-" + s.key, disabled: !expandable },
@@ -781,9 +937,10 @@ if (!NO_DOM) {
         body.appendChild(live);
       } else if (s.action === "build") {
         body.appendChild(h("button", { class: "btn small cut gl", type: "button", onclick: function () { runJob("build"); } }, h("span", { class: "gt", text: "Build now" })));
-      } else if (s.action === "find_game" || s.action === "install_redscript") {
-        body.appendChild(h("button", { class: "btn small cut gl", type: "button", disabled: true }, h("span", { class: "gt", text: s.action === "find_game" ? "Find the game" : "Install redscript" })));
-        body.appendChild(h("p", { class: "soon", text: "Coming in the next build." }));
+      } else if (s.action === "find_game") {
+        body.appendChild(findGameUI());
+      } else if (s.action === "install_redscript") {
+        body.appendChild(installUI());
       }
       const wrap = h("div", { class: "step cut" + (isOpen ? " open" : "") }, head, body);
       head.addEventListener("click", function () { openStep = isOpen ? null : s.key; renderSetup().then(function () { const b = $("setup-list").querySelectorAll(".step-btn")[i]; if (b) b.focus(); }); });
@@ -814,12 +971,85 @@ if (!NO_DOM) {
     } catch (e) { log.appendChild(h("div", { class: "lv-error", text: msgOf(e) })); }
   }
 
+  /* --- danger zone --- */
+  // Everything on the page reloads from Go: mods and values, the strip, the badges, Doctor.
+  async function refreshAll() {
+    try {
+      ui.mods = await api.listMods(); ui.rows = {};
+      buildList();
+      if (ui.mods.length) select(ui.mods.some(function (m) { return m.id === ui.sel; }) ? ui.sel : ui.mods[0].id, false);
+    } catch (e) { notice(msgOf(e), true); }
+    await refreshStatus(); refreshBadges();
+    if (ui.shown === "doctor") renderDoctor();
+  }
+  function say(box, text, kind) { box.textContent = text; box.className = "dz-msg" + (kind ? " " + kind : ""); }
+
+  const resetCtl = { timer: null };
+  function resetIdle() {
+    clearTimeout(resetCtl.timer); $("reset-msg").style.whiteSpace = "";
+    $("reset-msg").textContent = ""; $("reset-msg").className = "dz-msg";
+    $("btn-reset").disabled = false; $("btn-reset").hidden = false;
+  }
+  $("btn-reset").addEventListener("click", async function () {
+    const box = $("reset-msg"), first = $("btn-reset");
+    let lines;
+    try { lines = await api.resetPreview(); } catch (e) { say(box, msgOf(e), "bad"); return; }
+    first.hidden = true; box.style.whiteSpace = "";
+    box.textContent = ""; box.className = "dz-msg";
+    box.appendChild(h("div", { text: "This will restore the game's original scripts and remove the mod scripts from the game folder:" }));
+    box.appendChild(h("ul", {}, ...lines.map(function (l) { return h("li", { text: l }); })));
+    const confirm = h("button", { class: "btn danger cut gl", type: "button" }, h("span", { class: "gt", text: "Confirm reset" }));
+    box.appendChild(confirm);
+    box.appendChild(h("div", { text: "This button goes away in 5 seconds if you do nothing." }));
+    confirm.focus();
+    clearTimeout(resetCtl.timer);
+    resetCtl.timer = setTimeout(resetIdle, 5000);
+    confirm.addEventListener("click", async function () {
+      clearTimeout(resetCtl.timer);
+      confirm.disabled = true; say(box, "Restoring\u2026", "");
+      try {
+        const r = await api.reset();
+        say(box, [r.line].concat(r.output || [], (r.kept || []).map(function (k) { return "Kept: " + k; })).join("\n"), "ok");
+        box.style.whiteSpace = "pre-line";
+        first.hidden = false;
+        refreshAll();
+      } catch (e) { say(box, msgOf(e), "bad"); first.hidden = false; }
+    });
+  });
+
+  const unInput = $("uninstall-confirm"), unBtn = $("btn-uninstall");
+  unBtn.disabled = true;
+  unInput.addEventListener("input", function () { unBtn.disabled = unInput.value.trim() !== "uninstall"; });
+  unBtn.addEventListener("click", async function () {
+    if (unInput.value.trim() !== "uninstall") return;
+    const box = $("uninstall-msg");
+    unBtn.disabled = true; unInput.disabled = true; say(box, "Uninstalling\u2026", "");
+    try {
+      const r = await api.uninstall();
+      showGone(r);
+    } catch (e) {
+      say(box, msgOf(e), "bad"); unInput.disabled = false; unBtn.disabled = unInput.value.trim() !== "uninstall";
+    }
+  });
+  // The end state: nothing else on the page can be reached until the app is relaunched.
+  function showGone(r) {
+    $("app").inert = true; $("app").setAttribute("aria-hidden", "true");
+    const gone = $("gone");
+    $("gone-line").textContent = r.line;
+    const out = $("gone-out"); out.textContent = "";
+    (r.output || []).forEach(function (l) { out.appendChild(h("div", { text: l })); });
+    const kept = $("gone-kept"); kept.textContent = "";
+    (r.kept || []).forEach(function (k) { kept.appendChild(h("li", { text: k })); });
+    gone.hidden = false; $("gone-h").setAttribute("tabindex", "-1"); $("gone-h").focus();
+  }
+
   /* --- routing --- */
   const SCREENS = ["mods", "setup", "doctor"];
   function route() {
     const name = (location.hash || "").replace("#", "");
     const screen = SCREENS.indexOf(name) >= 0 ? name : "mods";
     ui.shown = screen;
+    if (screen === "setup") setupMsg = null;
     SCREENS.forEach(function (s) { $("screen-" + s).hidden = s !== screen; });
     document.querySelectorAll(".nav a").forEach(function (a) {
       if (a.dataset.screen === screen) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");

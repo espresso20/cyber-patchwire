@@ -2,6 +2,7 @@ package app
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 
 	"github.com/espresso20/cyber-patchwire/internal/setup"
@@ -46,7 +47,7 @@ func (a *App) SetGameDir(dir string) (ActionResult, error) {
 		return ActionResult{}, ErrUninstalled
 	}
 	if strings.TrimSpace(dir) == "" {
-		return ActionResult{}, errors.New("No folder was given.")
+		return ActionResult{}, userError("No folder was given.")
 	}
 	if err := a.be.SetGameDir(dir); err != nil {
 		return ActionResult{}, err
@@ -58,7 +59,7 @@ func (a *App) SetGameDir(dir string) (ActionResult, error) {
 // Cancelling the chooser is not an error: OK is false and Line is empty.
 func (a *App) PickGameDir() (ActionResult, error) {
 	if a.PickDir == nil {
-		return ActionResult{}, errors.New("The folder chooser is not available here.")
+		return ActionResult{}, userError("The folder chooser is not available here.")
 	}
 	dir, err := a.PickDir()
 	if err != nil {
@@ -68,6 +69,14 @@ func (a *App) PickGameDir() (ActionResult, error) {
 		return ActionResult{Output: []string{}}, nil
 	}
 	return a.SetGameDir(dir)
+}
+
+// InstallRedscriptPreview says what InstallRedscript will download, for the
+// question before it, as the terminal app asks it.
+func (a *App) InstallRedscriptPreview() string {
+	r := setup.DefaultRelease
+	return fmt.Sprintf("This downloads redscript %s (%.1f MB) from github.com/jac3km4/redscript and unzips it into the game folder.",
+		r.Version, float64(r.Size)/1e6)
 }
 
 // InstallRedscript downloads and installs the pinned redscript release, the
@@ -107,8 +116,20 @@ func (s *onceSession) Confirm(string) bool {
 
 var _ tui.Session = (*onceSession)(nil)
 
-// ResetPreview lists what Reset to stock will do, before it is confirmed.
-func (a *App) ResetPreview() []string { return a.be.ResetPreview() }
+// ResetPreview lists what Reset to stock will do, before it is confirmed. The
+// terminal app's list says it will ask about the compiler files; this app
+// does not ask, it keeps them, so that line is reworded to say so.
+func (a *App) ResetPreview() []string {
+	lines := a.be.ResetPreview()
+	out := make([]string, 0, len(lines))
+	for _, l := range lines {
+		if rest, ok := strings.CutPrefix(l, "Ask before deleting "); ok {
+			l = "Keep " + rest
+		}
+		out = append(out, l)
+	}
+	return out
+}
 
 // UninstallPreview lists what Uninstall will do, before it is confirmed.
 func (a *App) UninstallPreview() []string { return a.be.UninstallPreview() }
@@ -165,3 +186,7 @@ func (a *App) Uninstalled() bool {
 	defer a.mu.Unlock()
 	return a.gone
 }
+
+// userError is an error whose text is a sentence shown to the person, so it
+// keeps its capital and full stop.
+func userError(msg string) error { return errors.New(msg) }
