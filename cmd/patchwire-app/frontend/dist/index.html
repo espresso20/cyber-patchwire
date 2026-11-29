@@ -338,6 +338,14 @@ ol.todo li::marker { font-family: var(--font-mono); color: var(--amber); }
 .dl-why li { margin: 3px 0; }
 .dl-err { margin-top: 10px; color: var(--red); font-size: 13.5px; }
 .dl-err:empty { display: none; }
+.folder-line { margin: 0; overflow-wrap: anywhere; }
+.folder-line .btn { margin-left: 10px; }
+.setup-card { margin-top: 14px; }
+.setup-card p { margin: 8px 0 0; max-width: 64ch; }
+.setup-tip { margin: 12px 0 0; padding: 8px 14px; border-left: 3px solid var(--cyan); color: var(--dim-2); font-size: 13.5px; max-width: 64ch; }
+.other-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; padding: 6px 0; border-top: 1px solid var(--line); font-size: 13px; }
+.other-file { font: 400 12.5px var(--font-mono); overflow-wrap: anywhere; min-width: 0; }
+.other-why { color: var(--dim); }
 .files { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; font: 400 12px var(--font-mono); }
 .files li { overflow-wrap: anywhere; color: var(--text); }
 .files .to { color: var(--dim-2); }
@@ -599,6 +607,9 @@ const api = (function () {
     findGames: function () { return go().FindGames(); },
     setGameDir: function (dir) { return go().SetGameDir(dir); },
     pickGameDir: function () { return go().PickGameDir(); },
+    modsFolder: function () { return go().ModsFolder(); },
+    pickModsFolder: function () { return go().PickModsFolder(); },
+    createModsFolder: function () { return go().CreateModsFolder(); },
     installPreview: function () { return go().InstallRedscriptPreview(); },
     installRedscript: function () { return go().InstallRedscript(); },
     resetPreview: function () { return go().ResetPreview(); },
@@ -962,9 +973,13 @@ if (!NO_DOM) {
   const KIND_OK = { redscript: 1, archive: 1, mixed: 1 };
   function baseName(p) { return String(p).split(/[\\/]/).pop(); }
 
+  const NO_MODS_FOLDER = "No mods folder chosen yet.";
+  // The home folder shows as ~ (macOS keeps homes under /Users).
+  function shownPath(p) { return String(p || "").replace(/^\/Users\/[^\/]+/, "~"); }
+
   function openAdd(dropped) {
     ui.panel = "add"; ui.sel = null; clearTimeout(ui.rmTimer); markNone();
-    ui.add = { dropped: dropped || [], scan: [], scanning: false, scanErr: "", msg: "", token: 0 };
+    ui.add = { dropped: dropped || [], scan: [], scanning: false, scanErr: "", msg: "", token: 0, folder: "", needsFolder: false };
     renderAdd();
     if (!dropped) scan();
     if (window.matchMedia("(max-width: 900px)").matches) $("detail").scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
@@ -974,12 +989,15 @@ if (!NO_DOM) {
     const tok = ++a.token;
     a.scanning = true; a.scanErr = ""; renderAdd();
     try {
+      const folder = await api.modsFolder();
       const reps = await api.scanDownloads("");
       if (tok !== a.token) return;
-      a.scan = reps || [];
+      a.folder = folder || ""; a.scan = reps || []; a.needsFolder = false;
     } catch (e) {
       if (tok !== a.token) return;
-      a.scan = []; a.scanErr = msgOf(e);
+      a.scan = [];
+      if (msgOf(e) === NO_MODS_FOLDER) { a.needsFolder = true; a.scanErr = ""; }
+      else { a.needsFolder = false; a.scanErr = msgOf(e); }
     }
     a.scanning = false;
     if (ui.panel === "add" && ui.add === a) renderAdd();
@@ -1039,15 +1057,42 @@ if (!NO_DOM) {
     renderAdd();
   }
 
+  // Pick or create the mods folder, then scan. A cancelled chooser changes nothing.
+  async function chooseFolder(call) {
+    const a = ui.add;
+    a.scanErr = "";
+    try {
+      const dir = await call();
+      if (!dir) { renderAdd(); return; }
+    } catch (e) { a.scanErr = msgOf(e); renderAdd(); return; }
+    await scan();
+  }
+
+  function setupCard() {
+    const box = h("div", { class: "dl-card cut setup-card" });
+    box.appendChild(h("h3", { class: "gt", text: "WHERE DO YOU KEEP YOUR MODS?" }));
+    box.appendChild(h("p", { text: "Pick the folder where you save mods you download from Nexus. PatchWire only looks there." }));
+    box.appendChild(h("p", { class: "setup-tip", text: "Tip: give Cyberpunk mods a folder of their own, such as Downloads \u203a Cyberpunk Mods. Save your Nexus downloads there and nothing else gets mixed in." }));
+    const create = h("button", { class: "btn small cut gl", type: "button", onclick: function () { chooseFolder(function () { return api.createModsFolder(); }); } }, h("span", { class: "gt", text: "Create Downloads \u203a Cyberpunk Mods" }));
+    const choose = h("button", { class: "btn small ghost cut gl", type: "button", onclick: function () { chooseFolder(function () { return api.pickModsFolder(); }); } }, h("span", { class: "gt", text: "Choose a folder\u2026" }));
+    box.appendChild(h("div", { class: "add-bar" }, create, choose));
+    box.appendChild(h("p", { class: "add-note", text: "macOS may ask once whether PatchWire can open the folder you pick." }));
+    return box;
+  }
+
   function renderAdd() {
     const a = ui.add; if (!a) return;
     const d = $("detail"); d.textContent = "";
     d.appendChild(h("h2", { class: "gt add-head", text: "Add mods // Black market" }));
-    d.appendChild(h("p", { text: "Looking in Downloads for mods from Nexus." }));
-    d.appendChild(h("p", { class: "add-note", text: "macOS may ask once whether PatchWire can open your Downloads folder." }));
-    const look = h("button", { class: "btn small ghost cut gl", type: "button", onclick: function () { a.msg = ""; scan(); } }, h("span", { class: "gt", text: "Look again" }));
-    if (a.scanning) look.disabled = true;
-    d.appendChild(h("div", { class: "add-bar" }, look, a.scanning ? h("span", { class: "dim", role: "status", text: "Looking\u2026" }) : null));
+    if (a.needsFolder) {
+      d.appendChild(setupCard());
+    } else {
+      const change = h("button", { class: "btn small ghost cut gl", type: "button", onclick: function () { chooseFolder(function () { return api.pickModsFolder(); }); } }, h("span", { class: "gt", text: "Change" }));
+      d.appendChild(h("p", { class: "folder-line" }, "Looking in " + shownPath(a.folder) + " ", change));
+      const look = h("button", { class: "btn small ghost cut gl", type: "button", onclick: function () { a.msg = ""; scan(); } }, h("span", { class: "gt", text: "Look again" }));
+      if (a.scanning) look.disabled = true;
+      d.appendChild(h("div", { class: "add-bar" }, look, a.scanning ? h("span", { class: "dim", role: "status", text: "Looking\u2026" }) : null));
+    }
     if (a.msg) d.appendChild(h("div", { class: "add-msg", role: "status" }, h("span", { text: a.msg }), buildNowBtn()));
     if (a.dropped.length) {
       d.appendChild(h("h3", { class: "col-title set-head", text: "Dropped" }));
@@ -1058,8 +1103,18 @@ if (!NO_DOM) {
       d.appendChild(h("h3", { class: "col-title set-head", text: "In Downloads" }));
     }
     if (a.scanErr) d.appendChild(h("p", { class: "dl-err", role: "alert", text: a.scanErr }));
-    else if (!a.scanning && !a.scan.length) d.appendChild(h("p", { class: "empty", text: "No Nexus downloads found in Downloads. Download a mod from its Nexus page with Manual Download, then click Look again. You can also drop a mod file onto this window." }));
-    a.scan.forEach(function (rep) { d.appendChild(reportCard(rep, installed)); });
+    if (a.needsFolder) return;
+    if (!a.scanErr && !a.scanning && !a.scan.length) d.appendChild(h("p", { class: "empty", text: "Nothing in " + shownPath(a.folder) + " yet. On a mod's Nexus page, click Manual Download and save the file here, then click Look again. You can also drop a mod file onto this window." }));
+    const mine = a.scan.filter(function (rep) { return !rep.other_game; });
+    const others = a.scan.filter(function (rep) { return rep.other_game; });
+    mine.forEach(function (rep) { d.appendChild(reportCard(rep, installed)); });
+    if (others.length) {
+      const more = h("details", { class: "more" }, h("summary", { text: "Not Cyberpunk mods (" + others.length + ")" }));
+      others.forEach(function (rep) {
+        more.appendChild(h("div", { class: "other-row" }, h("span", { class: "other-file", text: rep.filename }), h("span", { class: "other-why", text: "Doesn't look like a Cyberpunk 2077 mod." })));
+      });
+      d.appendChild(more);
+    }
   }
   $("btn-add").addEventListener("click", function () { openAdd(null); });
 
