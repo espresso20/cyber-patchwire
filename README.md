@@ -101,3 +101,24 @@ Output is plain (no colour, ASCII borders) when stdout is not a terminal, when
 - `PATCHWIRE_SPLASH` (`image`, `pixels`, `pixels256`, `ascii`, `off`) forces the startup splash tier; size limits still apply and `off` hides it.
 - Logs: `logs/patchwire.log` (one line per action) and `logs/build-<timestamp>.log`
   (scc output). Build state is in `state/state.json`.
+
+## Desktop app
+
+`PatchWire.app` is a window over the same code as the terminal app, so both read
+and write the same `config/settings.json` and `state/`. Mods, the status strip,
+Build and Launch work. Setup and Doctor show real read-only results; their
+fixes, Reset and Uninstall are not in the window yet and stay in the terminal app.
+
+Install the Wails CLI once, then build:
+
+```
+go install github.com/wailsapp/wails/v2/cmd/wails@latest
+make app              # writes cmd/patchwire-app/build/bin/PatchWire.app
+open cmd/patchwire-app/build/bin/PatchWire.app
+make app-dev          # wails dev: the window with live reload of the page
+```
+
+The repo path is compiled into the app, so it still finds its folder when copied
+to `/Applications`. `PATCHWIRE_REPO` overrides it. The app is built for this
+Mac's architecture and is not notarised, so macOS may ask you to approve it the
+first time (right-click, Open).
