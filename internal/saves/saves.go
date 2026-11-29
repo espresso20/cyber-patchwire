@@ -39,10 +39,10 @@ const (
 )
 
 // ErrNoSaves means the save folder is missing or holds no files.
-var ErrNoSaves = errors.New("There are no saves to back up.")
+var ErrNoSaves = userErrorf("There are no saves to back up.")
 
 // ErrGameRunning is what Restore returns while the game is running.
-var ErrGameRunning = errors.New("Quit Cyberpunk 2077 before restoring saves.")
+var ErrGameRunning = userErrorf("Quit Cyberpunk 2077 before restoring saves.")
 
 var idRE = regexp.MustCompile(`^saves-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-(manual|pre-build|pre-restore)$`)
 
@@ -419,7 +419,7 @@ func addFile(zw *zip.Writer, f fileEntry) error {
 
 func (s *Store) find(id string) (Backup, error) {
 	if !idRE.MatchString(id) {
-		return Backup{}, fmt.Errorf("%q is not a backup id.", id)
+		return Backup{}, userErrorf("%q is not a backup id.", id)
 	}
 	list, err := s.List()
 	if err != nil {
