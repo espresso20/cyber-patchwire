@@ -16,6 +16,7 @@ import (
 	"github.com/espresso20/cyber-patchwire/internal/actionlog"
 	"github.com/espresso20/cyber-patchwire/internal/config"
 	"github.com/espresso20/cyber-patchwire/internal/importer"
+	"github.com/espresso20/cyber-patchwire/internal/modarchive"
 	"github.com/espresso20/cyber-patchwire/internal/mods"
 	"github.com/espresso20/cyber-patchwire/internal/state"
 )
@@ -130,7 +131,7 @@ func run(p config.Paths, opts Options) (Result, error) {
 	for _, w := range set.warnings {
 		notify(w)
 	}
-	enabled, names, signature := set.enabled, set.names, set.signature
+	enabled, scripted, names, signature := set.enabled, set.scripted, set.names, set.signature
 
 	currentCache, err := sha256OrEmpty(p.ScriptCache)
 	if err != nil {
@@ -158,20 +159,30 @@ func run(p config.Paths, opts Options) (Result, error) {
 	if legacyRemoved {
 		touched = append(touched, p.LegacyOwnedScripts)
 	}
-	dep, err := mods.Deploy(p.OwnedScripts, enabled)
+	dep, err := mods.Deploy(p.OwnedScripts, scripted)
 	if err != nil {
 		return Result{}, err
 	}
 	touched = append(touched, p.OwnedScripts)
-	notify(fmt.Sprintf("Deployed %d mod(s) to %s.", len(enabled), p.OwnedScripts))
+	notify(fmt.Sprintf("Deployed %d mod(s) to %s.", len(scripted), p.OwnedScripts))
 	for _, entry := range dep.Removed {
 		notify("Removed stale entry: " + entry)
+	}
+	archivesChanged, err := modarchive.Deploy(p, enabled, notify)
+	if err != nil {
+		return Result{}, err
+	}
+	if archivesChanged {
+		touched = append(touched, p.ArchiveDir, p.ArchiveLedger)
 	}
 
 	result := Result{Status: "ok", Enabled: names}
 
-	if len(enabled) == 0 {
+	if len(scripted) == 0 {
 		note := "No enabled mods: stock cache restored, scc not run."
+		if len(enabled) > 0 {
+			note = "No enabled redscript mods: stock cache restored, scc not run."
+		}
 		result.Notes = append(result.Notes, note)
 		notify(note)
 		sha, err := Sha256File(p.ScriptCache)
@@ -263,6 +274,7 @@ func run(p config.Paths, opts Options) (Result, error) {
 // catalog warnings and the signature that skip-if-unchanged compares.
 type modSet struct {
 	enabled   []mods.Mod
+	scripted  []mods.Mod // the enabled mods that have redscript
 	names     []string
 	warnings  []string
 	signature map[string]string
@@ -279,6 +291,7 @@ func discoverMods(p config.Paths, zeroMods bool) (modSet, error) {
 			return modSet{}, err
 		}
 		set.enabled = cat.Enabled()
+		set.scripted = cat.Scripted()
 		set.warnings = cat.Warnings()
 	}
 	set.signature = map[string]string{}
@@ -286,6 +299,12 @@ func discoverMods(p config.Paths, zeroMods bool) (modSet, error) {
 	for _, m := range set.enabled {
 		set.signature[m.Name] = m.SHA256
 		set.names = append(set.names, m.Name)
+		// Archive files are part of the build too: placing or dropping one
+		// must make the build pending. The "archive:" prefix cannot clash with
+		// a mod name.
+		for _, a := range m.Archives {
+			set.signature["archive:"+strings.ToLower(a.Name)] = a.SHA256
+		}
 	}
 	return set, nil
 }

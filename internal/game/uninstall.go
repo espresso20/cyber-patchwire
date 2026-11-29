@@ -12,6 +12,7 @@ import (
 	"github.com/espresso20/cyber-patchwire/internal/actionlog"
 	"github.com/espresso20/cyber-patchwire/internal/build"
 	"github.com/espresso20/cyber-patchwire/internal/config"
+	"github.com/espresso20/cyber-patchwire/internal/modarchive"
 	"github.com/espresso20/cyber-patchwire/internal/state"
 )
 
@@ -77,6 +78,11 @@ func Uninstall(p config.Paths, opts UninstallOptions) error {
 			return fail(err)
 		}
 		done(p.OwnedScripts)
+	}
+	gone, err := modarchive.RemoveOwned(p, notify)
+	touched = append(touched, gone...)
+	if err != nil {
+		return fail(err)
 	}
 	if exists(p.LegacyOwnedScripts) {
 		if filepath.Dir(p.LegacyOwnedScripts) != p.ScriptsRoot {
@@ -191,6 +197,9 @@ func UninstallPreview(p config.Paths) []string {
 	}
 	if exists(p.LegacyOwnedScripts) {
 		lines = append(lines, "Delete "+p.LegacyOwnedScripts+" (the old scripts folder from before the rename).")
+	}
+	if owned := modarchive.Owned(p); len(owned) > 0 {
+		lines = append(lines, "Delete the archive files PatchWire placed in "+p.ArchiveDir+": "+strings.Join(owned, ", ")+".")
 	}
 	if isFile(p.ScriptCacheBK) {
 		lines = append(lines, "Delete "+p.ScriptCacheBK+".")

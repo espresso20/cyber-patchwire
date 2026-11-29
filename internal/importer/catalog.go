@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -55,12 +56,22 @@ func (im *Importer) Catalog() (mods.Catalog, error) {
 // Discover is Catalog for callers that only hold the paths.
 func Discover(p config.Paths) (mods.Catalog, error) { return New(p).Catalog() }
 
-// toMod turns a manifest into the mods.Mod the build deploys. Only the
-// redscript files are deployed; the stored files must still exist.
+// toMod turns a manifest into the mods.Mod the build deploys: the redscript
+// files and the .archive files. The stored files must still exist.
 func (im *Importer) toMod(m Manifest) (mods.Mod, error) {
 	dir := im.dir(m.Slug)
 	var reds []string
+	var archives []mods.Archive
 	for _, f := range m.Files {
+		if strings.EqualFold(path.Ext(f.Path), ".archive") {
+			src := filepath.Join(dir, filepath.FromSlash(f.Path))
+			info, err := os.Stat(src)
+			if err != nil || info.Size() != f.Size {
+				return mods.Mod{}, fmt.Errorf("the stored file %s is missing or changed", f.Path)
+			}
+			archives = append(archives, mods.Archive{Name: path.Base(f.Path), Path: src, SHA256: f.SHA256})
+			continue
+		}
 		if !strings.HasPrefix(lower(f.Path), redsRoot+"/") || !strings.HasSuffix(lower(f.Path), ".reds") {
 			continue
 		}
@@ -69,14 +80,14 @@ func (im *Importer) toMod(m Manifest) (mods.Mod, error) {
 		}
 		reds = append(reds, f.Path[len(redsRoot)+1:])
 	}
-	if len(reds) == 0 {
-		return mods.Mod{}, errors.New("no .reds files are stored")
+	if len(reds) == 0 && len(archives) == 0 {
+		return mods.Mod{}, errors.New("no .reds or .archive files are stored")
 	}
 	title := m.Name
 	if title == "" {
 		title = m.Slug
 	}
-	mod, err := mods.NewExternal(m.Slug, filepath.Join(dir, filepath.FromSlash(redsRoot)), title, summary(m), m.Enabled, reds)
+	mod, err := mods.NewExternal(m.Slug, filepath.Join(dir, filepath.FromSlash(redsRoot)), title, summary(m), m.Enabled, reds, archives)
 	if err != nil {
 		return mods.Mod{}, err
 	}

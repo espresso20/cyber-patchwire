@@ -12,6 +12,7 @@ import (
 	"github.com/espresso20/cyber-patchwire/internal/actionlog"
 	"github.com/espresso20/cyber-patchwire/internal/build"
 	"github.com/espresso20/cyber-patchwire/internal/config"
+	"github.com/espresso20/cyber-patchwire/internal/modarchive"
 	"github.com/espresso20/cyber-patchwire/internal/state"
 )
 
@@ -118,7 +119,11 @@ func Reset(p config.Paths, opts ResetOptions) error {
 	if notify == nil {
 		notify = func(string) {}
 	}
-	if !opts.Confirm("Restore the stock cache, delete the patchwire folder in r6/scripts, and delete final.redscripts.bk? [y/N] ") {
+	prompt := "Restore the stock cache, delete the patchwire folder in r6/scripts, and delete final.redscripts.bk? [y/N] "
+	if n := len(modarchive.Owned(p)); n > 0 {
+		prompt = fmt.Sprintf("Restore the stock cache, delete the patchwire folder in r6/scripts, delete final.redscripts.bk, and delete the %d archive file(s) PatchWire placed in the game? [y/N] ", n)
+	}
+	if !opts.Confirm(prompt) {
 		notify("Reset cancelled.")
 		return nil
 	}
@@ -141,6 +146,11 @@ func Reset(p config.Paths, opts ResetOptions) error {
 		}
 		notify("Deleted " + p.OwnedScripts + ".")
 		touched = append(touched, p.OwnedScripts)
+	}
+	gone, err := modarchive.RemoveOwned(p, notify)
+	touched = append(touched, gone...)
+	if err != nil {
+		return err
 	}
 	if exists(p.LegacyOwnedScripts) {
 		if filepath.Dir(p.LegacyOwnedScripts) != p.ScriptsRoot {

@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/espresso20/cyber-patchwire/internal/actionlog"
+	"github.com/espresso20/cyber-patchwire/internal/modarchive"
 	"github.com/espresso20/cyber-patchwire/internal/mods"
 )
 
@@ -194,19 +195,26 @@ func (im *Importer) conflict(rep Report, replaces *Manifest, existing []Manifest
 	newDest := map[string]bool{}
 	newSrc := map[string]bool{}
 	for _, f := range rep.Files {
-		newDest[f.Dest] = true
+		newDest[lower(f.Dest)] = true
 		newSrc[lower(f.Path)] = true
+	}
+	// Archive files already in the game that PatchWire did not place. The
+	// folder is case-insensitive, so names are compared lower-cased.
+	for _, name := range modarchive.Unmanaged(im.P) {
+		if newDest[lower(path.Join(archiveTargetDir, name))] {
+			return name, fmt.Sprintf("Conflicts with %s, which is already in %s and isn't managed by PatchWire.", name, archiveTargetDir)
+		}
 	}
 	// Bundled mods: every file they deploy.
 	if cat, err := mods.Discover(im.P.ModsDir, im.P.SettingsFile); err == nil {
 		base := im.deployBase()
 		for _, b := range cat.Mods {
 			for _, rel := range b.RedsFiles {
-				if newDest[path.Join(base, b.Name, rel)] {
+				if newDest[lower(path.Join(base, b.Name, rel))] {
 					return b.Name, fmt.Sprintf("Conflicts with the bundled mod '%s', which already provides %s.", b.Name, path.Join(base, b.Name, rel))
 				}
 			}
-			if len(b.Settings) > 0 && newDest[path.Join(base, b.Name, mods.GeneratedFile)] {
+			if len(b.Settings) > 0 && newDest[lower(path.Join(base, b.Name, mods.GeneratedFile))] {
 				return b.Name, fmt.Sprintf("Conflicts with the bundled mod '%s'.", b.Name)
 			}
 		}
@@ -216,7 +224,7 @@ func (im *Importer) conflict(rep Report, replaces *Manifest, existing []Manifest
 			continue
 		}
 		for _, f := range m.Files {
-			if newDest[f.Dest] || newSrc[lower(f.Path)] {
+			if newDest[lower(f.Dest)] || newSrc[lower(f.Path)] {
 				return m.Name, fmt.Sprintf("Conflicts with the downloaded mod '%s' (%s), which already provides %s.", m.Name, m.Slug, f.Path)
 			}
 		}

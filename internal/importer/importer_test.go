@@ -135,7 +135,9 @@ func TestRefusals(t *testing.T) {
 		{"tweakxl", files("r6/tweaks/m/t.yaml", "a: 1"), KindTweakXL, []string{"TweakXL"}},
 		{"tweakxl tweak ext", files("r6/tweaks/m/t.tweak", "a"), KindTweakXL, []string{"TweakXL"}},
 		{"redmod", files("mods/M/info.json", "{}", "mods/M/archives/a.archive", "a"), KindREDmod, []string{"REDmod"}},
-		{"archive only", files("archive/pc/mod/m.archive", "a"), KindArchive, []string{"Archive mods aren't supported yet."}},
+		{"archive in a subfolder", files("archive/pc/mod/sub/m.archive", "a"), KindUnknown, []string{"Unrecognised layout", "sub/m.archive"}},
+		{"archive in an unknown folder", files("stuff/m.archive", "a", "more/n.archive", "b"), KindUnknown, []string{"Unrecognised layout"}},
+		{"two archives, one name", files("archive/pc/mod/M.archive", "a", "archive/Mac/mod/m.archive", "b"), KindArchive, []string{"Two archive files would both be installed as"}},
 		{"unrecognised", files("stuff/other.bin", "a"), KindUnknown, []string{"Unrecognised layout", "other.bin"}},
 		{"nothing installable", files("readme.txt", "a"), KindUnknown, []string{"Unrecognised layout"}},
 		{"exe", files("m.exe", "MZ"), KindExecutable, []string{"executable code"}},
@@ -198,20 +200,20 @@ func TestMixedArchiveListsEveryBlocker(t *testing.T) {
 		t.Errorf("kind %s, want the most specific blocker (red4ext)", r.Kind)
 	}
 	low := strings.ToLower(joined(r))
-	for _, w := range []string{"red4ext", "tweakxl", "cyber engine tweaks", "codeware", "archive mods aren't supported yet", "unrecognised layout"} {
+	for _, w := range []string{"red4ext", "tweakxl", "cyber engine tweaks", "codeware", "unrecognised layout"} {
 		if !strings.Contains(low, w) {
 			t.Errorf("reasons lack %q: %s", w, joined(r))
 		}
 	}
-	if len(r.Reasons) < 6 {
+	if len(r.Reasons) < 5 {
 		t.Errorf("want one reason per blocker, got %d: %v", len(r.Reasons), r.Reasons)
 	}
 }
 
-func TestRedscriptPlusArchiveIsMixedAndRefused(t *testing.T) {
+func TestRedscriptPlusArchiveIsMixedAndInstallable(t *testing.T) {
 	e := newEnv(t)
 	r := inspectOne(t, e, files("r6/scripts/M/m.reds", goodReds, "archive/pc/mod/m.archive", "a")...)
-	if r.Verdict != VerdictRefused || r.Kind != KindMixed || !strings.Contains(joined(r), "Archive mods aren't supported yet.") {
+	if r.Verdict != VerdictOK || r.Kind != KindMixed {
 		t.Fatalf("%s %s %s", r.Verdict, r.Kind, joined(r))
 	}
 }

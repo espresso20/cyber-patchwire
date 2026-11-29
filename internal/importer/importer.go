@@ -242,7 +242,7 @@ func (im *Importer) deployDest(slug string) func(stripped string) string {
 		if strings.HasPrefix(lp, "r6/scripts/") {
 			return path.Join(base, slug, stripped[len("r6/scripts/"):])
 		}
-		return path.Join(archiveTargetDir, stripped[len("archive/pc/mod/"):])
+		return path.Join(archiveTargetDir, path.Base(stripped))
 	}
 }
 

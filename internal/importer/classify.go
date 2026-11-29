@@ -8,21 +8,41 @@ import (
 	"strings"
 )
 
-// archiveSupported says whether .archive mods may be installed. It is false
-// until an in-game test shows which folder the unmodified Mac game loads
-// loose archives from. Flipping it also needs the build to place the files
-// (it only places redscript), so it is not a one-line switch yet.
-const archiveSupported = false
+// archiveSupported says whether .archive mods may be installed. The unmodified
+// Mac game loads them from archiveTargetDir (tested in game on 2026-11-29).
+const archiveSupported = true
 
-// archiveTargetDir is where loose .archive files go, game-relative, once
-// archiveSupported is true. The value is a guess until that test is done.
-const archiveTargetDir = "archive/pc/mod"
+// archiveTargetDir is where loose .archive files go, game-relative. The folder
+// is not in a stock install; the build creates it.
+const archiveTargetDir = "archive/Mac/mod"
+
+// archiveSourceDirs are the folders a mod may ship its .archive files in:
+// the Windows layout, the Mac layout, and (no folder at all) the root. All of
+// them map to archiveTargetDir, flat. Subfolders are not accepted.
+var archiveSourceDirs = []string{"archive/pc/mod/", "archive/mac/mod/"}
+
+// archiveFileName reports whether lowercased path lp is a .archive file in one
+// of the accepted layouts.
+func archiveFileName(lp string) bool {
+	if !strings.HasSuffix(lp, ".archive") {
+		return false
+	}
+	if !strings.Contains(lp, "/") {
+		return true
+	}
+	for _, d := range archiveSourceDirs {
+		if rest, ok := strings.CutPrefix(lp, d); ok && rest != "" && !strings.Contains(rest, "/") {
+			return true
+		}
+	}
+	return false
+}
 
 // Kind is what a download is.
 type Kind string
 
-// The kinds a download can be classified as. Everything except KindRedscript
-// is refused today; KindArchive is refused only while archiveSupported is false.
+// The kinds a download can be classified as. Redscript, archive and mixed
+// downloads can be installed; the rest are refused.
 const (
 	KindRedscript  Kind = "redscript"
 	KindArchive    Kind = "archive"
@@ -159,7 +179,7 @@ func classify(names []string, reds map[string][]byte) classification {
 			blockers[KindTweakXL] = append(blockers[KindTweakXL], p)
 		case len(parts) >= 2 && parts[0] == "mods" && redmodRoots[parts[0]+"/"+parts[1]]:
 			blockers[KindREDmod] = append(blockers[KindREDmod], p)
-		case ext == ".archive" && strings.HasPrefix(lp, archiveTargetDir+"/"):
+		case archiveFileName(lp):
 			archives = append(archives, n)
 		case ext == ".reds" && strings.HasPrefix(lp, "r6/scripts/") && len(parts) > 2:
 			scripts = append(scripts, n)
@@ -195,6 +215,9 @@ func classify(names []string, reds map[string][]byte) classification {
 	if len(archives) > 0 && !archiveSupported {
 		c.Reasons = append(c.Reasons, "Archive mods aren't supported yet.")
 	}
+	if dup := duplicateArchive(archives, stripped); dup != "" {
+		c.Reasons = append(c.Reasons, "Two archive files would both be installed as "+dup+".")
+	}
 	if len(unknown) > 0 {
 		c.Reasons = append(c.Reasons, "Unrecognised layout: "+examples(unknown)+" isn't something PatchWire installs.")
 	}
@@ -221,6 +244,20 @@ func classify(names []string, reds map[string][]byte) classification {
 		}
 	}
 	return c
+}
+
+// duplicateArchive returns a file name that two archives would both install
+// as (the game's folder is case-insensitive), or "".
+func duplicateArchive(archives []string, stripped map[string]string) string {
+	seen := map[string]bool{}
+	for _, n := range archives {
+		base := path.Base(stripped[n])
+		if seen[lower(base)] {
+			return base
+		}
+		seen[lower(base)] = true
+	}
+	return ""
 }
 
 func hasAppBundle(parts []string) bool {

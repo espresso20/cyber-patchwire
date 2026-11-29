@@ -15,6 +15,7 @@ import (
 	"github.com/espresso20/cyber-patchwire/internal/config"
 	"github.com/espresso20/cyber-patchwire/internal/game"
 	"github.com/espresso20/cyber-patchwire/internal/importer"
+	"github.com/espresso20/cyber-patchwire/internal/modarchive"
 	"github.com/espresso20/cyber-patchwire/internal/mods"
 	"github.com/espresso20/cyber-patchwire/internal/state"
 	"github.com/espresso20/cyber-patchwire/internal/steam"
@@ -158,7 +159,7 @@ func Checks(p config.Paths, r Runner, steamUserdata string) ([]Check, error) {
 	if _, err := os.Stat(p.LegacyOwnedScripts); err == nil {
 		add("WARN", "old scripts folder", "old cp2077 scripts folder present; the next build removes it", p.LegacyOwnedScripts)
 	}
-	enabled := cat.Enabled()
+	enabled := cat.Scripted()
 	problems, err := syncProblems(p.OwnedScripts, enabled)
 	if err != nil {
 		return nil, err
@@ -167,6 +168,10 @@ func Checks(p config.Paths, r Runner, steamUserdata string) ([]Check, error) {
 		add("WARN", "owned scripts", fmt.Sprintf("%d difference(s) from enabled mods (run build)", len(problems)), problems...)
 	} else {
 		add("PASS", "owned scripts", fmt.Sprintf("in sync with %d enabled mod(s)", len(enabled)))
+	}
+
+	for _, name := range modarchive.Unmanaged(p) {
+		add("INFO", "archive files", "Not managed by PatchWire: "+name)
 	}
 
 	if len(cat.Invalid) > 0 {
