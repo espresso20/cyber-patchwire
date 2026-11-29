@@ -113,14 +113,16 @@ func summary(m Manifest) string {
 	return strings.Join(parts, " · ")
 }
 
-// Scan lists the candidate downloads in dir, not recursively: archives whose
-// name has the Nexus shape, newest file first, each with its inspection. It
-// runs only when called and writes nothing.
+// Scan lists the candidate downloads in dir, not recursively, newest file
+// first, each with its inspection. In the user's ~/Downloads only archives
+// whose name has the Nexus shape count; in any other folder every archive
+// does. It runs only when called and writes nothing.
 func (im *Importer) Scan(dir string) ([]Report, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return nil, err
 	}
+	nexusOnly := filepath.Clean(dir) == filepath.Clean(DefaultDownloads())
 	type cand struct {
 		path string
 		mod  time.Time
@@ -128,7 +130,7 @@ func (im *Importer) Scan(dir string) ([]Report, error) {
 	}
 	var cands []cand
 	for _, e := range entries {
-		if e.IsDir() || !isArchiveName(e.Name()) || !ParseFilename(e.Name()).Matched {
+		if e.IsDir() || !isArchiveName(e.Name()) || (nexusOnly && !ParseFilename(e.Name()).Matched) {
 			continue
 		}
 		info, err := e.Info()

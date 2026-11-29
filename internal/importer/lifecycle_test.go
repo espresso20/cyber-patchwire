@@ -284,6 +284,7 @@ func TestScan(t *testing.T) {
 		"Fresh Mod-2-1-0-1700000000.zip=ok",
 		"Cet Mod-3-1-0-1690000000.zip=refused",
 		"Old Mod-1-1-0-1600000000.zip=installed",
+		"not nexus.zip=ok",
 	}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Fatalf("scan:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))

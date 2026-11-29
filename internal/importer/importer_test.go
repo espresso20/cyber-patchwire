@@ -135,16 +135,16 @@ func TestRefusals(t *testing.T) {
 		{"tweakxl", files("r6/tweaks/m/t.yaml", "a: 1"), KindTweakXL, []string{"TweakXL"}},
 		{"tweakxl tweak ext", files("r6/tweaks/m/t.tweak", "a"), KindTweakXL, []string{"TweakXL"}},
 		{"redmod", files("mods/M/info.json", "{}", "mods/M/archives/a.archive", "a"), KindREDmod, []string{"REDmod"}},
-		{"archive in a subfolder", files("archive/pc/mod/sub/m.archive", "a"), KindUnknown, []string{"Unrecognised layout", "sub/m.archive"}},
-		{"archive in an unknown folder", files("stuff/m.archive", "a", "more/n.archive", "b"), KindUnknown, []string{"Unrecognised layout"}},
+		{"archive in a subfolder", files("archive/pc/mod/sub/m.archive", "a"), KindUnknown, []string{"PatchWire doesn't recognise these files", "sub/m.archive"}},
+		{"archive in an unknown folder", files("stuff/m.archive", "a", "more/n.archive", "b"), KindUnknown, []string{"doesn't look like a Cyberpunk 2077 mod"}},
 		{"two archives, one name", files("archive/pc/mod/M.archive", "a", "archive/Mac/mod/m.archive", "b"), KindArchive, []string{"Two archive files would both be installed as"}},
-		{"unrecognised", files("stuff/other.bin", "a"), KindUnknown, []string{"Unrecognised layout", "other.bin"}},
-		{"nothing installable", files("readme.txt", "a"), KindUnknown, []string{"Unrecognised layout"}},
-		{"exe", files("m.exe", "MZ"), KindExecutable, []string{"executable code"}},
+		{"unrecognised", files("stuff/other.bin", "a"), KindUnknown, []string{"doesn't look like a Cyberpunk 2077 mod"}},
+		{"nothing installable", files("readme.txt", "a"), KindUnknown, []string{"doesn't look like a Cyberpunk 2077 mod"}},
+		{"exe", files("m.exe", "MZ"), KindExecutable, []string{"doesn't look like a Cyberpunk 2077 mod"}},
 		{"asi", files("bin/x64/plugins/m.asi", "MZ"), KindExecutable, []string{"executable code"}},
-		{"dylib", files("m.dylib", "x"), KindExecutable, []string{"executable code"}},
-		{"app bundle", files("M.app/Contents/MacOS/m", "x"), KindExecutable, []string{"executable code"}},
-		{"redscript elsewhere", files("scripts/m.reds", "x"), KindUnknown, []string{"Unrecognised layout"}},
+		{"dylib", files("m.dylib", "x"), KindExecutable, []string{"doesn't look like a Cyberpunk 2077 mod"}},
+		{"app bundle", files("M.app/Contents/MacOS/m", "x"), KindExecutable, []string{"doesn't look like a Cyberpunk 2077 mod"}},
+		{"redscript elsewhere", files("scripts/m.reds", "x"), KindUnknown, []string{"PatchWire doesn't recognise these files", "m.reds"}}, // the wrapper strip makes it a bare root .reds
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -200,7 +200,7 @@ func TestMixedArchiveListsEveryBlocker(t *testing.T) {
 		t.Errorf("kind %s, want the most specific blocker (red4ext)", r.Kind)
 	}
 	low := strings.ToLower(joined(r))
-	for _, w := range []string{"red4ext", "tweakxl", "cyber engine tweaks", "codeware", "unrecognised layout"} {
+	for _, w := range []string{"red4ext", "tweakxl", "cyber engine tweaks", "codeware", "doesn't recognise these files"} {
 		if !strings.Contains(low, w) {
 			t.Errorf("reasons lack %q: %s", w, joined(r))
 		}
@@ -327,5 +327,54 @@ func TestArchiveLayoutsAllReportTheSameDestination(t *testing.T) {
 		if r.Verdict != VerdictOK || r.Kind != KindArchive || len(r.Files) != 1 || r.Files[0].Dest != "archive/Mac/mod/Song.archive" {
 			t.Fatalf("%s: %s %s %+v %s", src, r.Verdict, r.Kind, r.Files, joined(r))
 		}
+	}
+}
+
+func TestOtherGameArchiveGetsOneReasonAndANonZeroSize(t *testing.T) {
+	e := newEnv(t)
+	r := inspectOne(t, e, files(
+		"BepInEx/core/x.dll", "MZ",
+		"BepInEx/config/x.cfg", "a=1",
+	)...)
+	if r.Verdict != VerdictRefused || !r.OtherGame {
+		t.Fatalf("verdict %s other_game %v: %v", r.Verdict, r.OtherGame, r.Reasons)
+	}
+	if len(r.Reasons) != 1 || r.Reasons[0] != "This doesn't look like a Cyberpunk 2077 mod." {
+		t.Fatalf("reasons = %q", r.Reasons)
+	}
+	if r.Size != int64(len("MZ")+len("a=1")) {
+		t.Fatalf("refused size = %d, want the total of the entries", r.Size)
+	}
+}
+
+func TestCyberpunkModsAreNotOtherGame(t *testing.T) {
+	cases := map[string][]zent{
+		"redscript": files("r6/scripts/M/m.reds", goodReds),
+		"archive":   files("archive/pc/mod/m.archive", "a"),
+		"cet":       files("bin/x64/plugins/cyber_engine_tweaks/mods/m/init.lua", "x"),
+	}
+	for name, entries := range cases {
+		e := newEnv(t)
+		r := inspectOne(t, e, entries...)
+		if r.OtherGame {
+			t.Errorf("%s: other_game set for a Cyberpunk mod: %v", name, r.Reasons)
+		}
+	}
+}
+
+func TestScanDownloadsKeepsNexusNamesOnly(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	e := newEnv(t)
+	dl := filepath.Join(home, "Downloads")
+	_ = os.MkdirAll(dl, 0o755)
+	mkZip(t, dl, "Nexus Mod-5-1-0-1700000000.zip", files("r6/scripts/N/n.reds", goodReds)...)
+	mkZip(t, dl, "plain.zip", files("r6/scripts/P/p.reds", goodReds)...)
+	reps, err := e.im.Scan(dl)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(reps) != 1 || reps[0].Filename != "Nexus Mod-5-1-0-1700000000.zip" {
+		t.Fatalf("Downloads scan = %+v, want the Nexus-named archive only", reps)
 	}
 }

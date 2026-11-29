@@ -219,7 +219,7 @@ func classify(names []string, reds map[string][]byte) classification {
 		c.Reasons = append(c.Reasons, "Two archive files would both be installed as "+dup+".")
 	}
 	if len(unknown) > 0 {
-		c.Reasons = append(c.Reasons, "Unrecognised layout: "+examples(unknown)+" isn't something PatchWire installs.")
+		c.Reasons = append(c.Reasons, "PatchWire doesn't recognise these files: "+examples(unknown)+".")
 	}
 	if len(scripts) == 0 && len(archives) == 0 && len(c.Reasons) == 0 {
 		c.Reasons = append(c.Reasons, "Unrecognised layout: no .reds files under r6/scripts/ were found.")
@@ -244,6 +244,34 @@ func classify(names []string, reds map[string][]byte) classification {
 		}
 	}
 	return c
+}
+
+// cyberpunkRoots are the folders a Cyberpunk 2077 mod installs into, after the
+// wrapper strip, lowercased with the slash.
+var cyberpunkRoots = []string{"r6/", "archive/", "bin/x64/", "red4ext/", "mods/", "engine/"}
+
+// cyberpunkRootFiles are the file types a mod may ship loose at the root.
+var cyberpunkRootFiles = map[string]bool{".reds": true, ".archive": true, ".xl": true, ".lua": true, ".yaml": true, ".tweak": true}
+
+// otherGameReason is the one reason for an archive with no Cyberpunk path.
+const otherGameReason = "This doesn't look like a Cyberpunk 2077 mod."
+
+// looksLikeCyberpunk reports whether any file in the archive, after the
+// wrapper strip, is under a Cyberpunk root or is a bare file of a mod type at
+// the top.
+func looksLikeCyberpunk(names []string) bool {
+	for _, p := range stripWrapper(names) {
+		lp := lower(p)
+		for _, root := range cyberpunkRoots {
+			if strings.HasPrefix(lp, root) {
+				return true
+			}
+		}
+		if !strings.Contains(lp, "/") && cyberpunkRootFiles[path.Ext(lp)] {
+			return true
+		}
+	}
+	return false
 }
 
 // duplicateArchive returns a file name that two archives would both install

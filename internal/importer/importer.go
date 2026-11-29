@@ -58,10 +58,15 @@ type Report struct {
 	Verdict  Verdict `json:"verdict"`
 	// Reasons are plain sentences. They explain a refusal, and say what an
 	// update replaces.
-	Reasons []string   `json:"reasons"`
-	Files   []FileInfo `json:"files"`
-	Size    int64      `json:"size"` // total uncompressed size of Files
-	SHA256  string     `json:"sha256"`
+	Reasons []string `json:"reasons"`
+	// OtherGame is set when the archive has no Cyberpunk path at all, so it is
+	// probably a mod for another game. Its one reason says so.
+	OtherGame bool       `json:"other_game"`
+	Files     []FileInfo `json:"files"`
+	// Size is the uncompressed size of the archive's entries. For a refused
+	// report that is all of them; for the others it is the size of Files.
+	Size   int64  `json:"size"`
+	SHA256 string `json:"sha256"`
 	// Installed is the matching manifest for the installed and update verdicts.
 	Installed *Manifest `json:"installed,omitempty"`
 }
@@ -123,6 +128,7 @@ func (im *Importer) inspect(file string) (Report, *plan, error) {
 
 	names, sizes, reds, err := readListing(file)
 	if err != nil {
+		rep.Size = info.Size()
 		var ue *unsafeError
 		if errors.As(err, &ue) {
 			rep.Reasons = []string{"This archive isn't safe to unpack: " + strings.Join(ue.reasons, "; ") + "."}
@@ -131,11 +137,20 @@ func (im *Importer) inspect(file string) (Report, *plan, error) {
 		}
 		return rep, nil, nil
 	}
+	var entriesSize int64
+	for _, n := range sizes {
+		entriesSize += n
+	}
+	rep.Size = entriesSize
 
 	c := classify(names, reds)
 	rep.Kind = c.Kind
 	if len(c.Reasons) > 0 {
 		rep.Reasons = c.Reasons
+		if !looksLikeCyberpunk(names) {
+			rep.OtherGame = true
+			rep.Reasons = []string{otherGameReason}
+		}
 		return rep, nil, nil
 	}
 
@@ -149,7 +164,7 @@ func (im *Importer) inspect(file string) (Report, *plan, error) {
 			rep.Slug = m.Slug
 			rep.Installed = m
 			rep.Reasons = []string{"Already installed."}
-			rep.Files, rep.Size = filesOf(c.Wanted, sizes, im.deployDest(m.Slug))
+			rep.Files, _ = filesOf(c.Wanted, sizes, im.deployDest(m.Slug))
 			return rep, nil, nil
 		}
 		if nn.ModID != 0 && m.NexusID == nn.ModID {
@@ -160,13 +175,15 @@ func (im *Importer) inspect(file string) (Report, *plan, error) {
 		rep.Slug = replaces.Slug
 		rep.Installed = replaces
 	}
-	rep.Files, rep.Size = filesOf(c.Wanted, sizes, im.deployDest(rep.Slug))
+	rep.Files, _ = filesOf(c.Wanted, sizes, im.deployDest(rep.Slug))
 
 	if other, why := im.conflict(rep, replaces, existing); other != "" {
 		rep.Reasons = []string{why}
-		rep.Files, rep.Size = []FileInfo{}, 0
+		rep.Files = []FileInfo{}
+		rep.Size = entriesSize
 		return rep, nil, nil
 	}
+	rep.Size = filesSize(rep.Files)
 
 	rep.Verdict = VerdictOK
 	if replaces != nil {
@@ -253,6 +270,14 @@ func (im *Importer) deployBase() string {
 		return filepath.ToSlash(rel)
 	}
 	return "r6/scripts/patchwire"
+}
+
+func filesSize(files []FileInfo) int64 {
+	var total int64
+	for _, f := range files {
+		total += f.Size
+	}
+	return total
 }
 
 func filesOf(wanted map[string]string, sizes map[string]int64, dest func(string) string) ([]FileInfo, int64) {
