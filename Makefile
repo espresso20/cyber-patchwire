@@ -30,10 +30,11 @@ run:
 
 check: fmt-check lint test
 
-# app builds PatchWire.app into $(APP). The repo path is compiled in, so the
-# app still finds its folder after it is copied to /Applications.
+# app builds PatchWire.app into $(APP). Built in place it finds the repo by
+# walking up from the executable (dev mode). A copy in /Applications finds no
+# repo and runs in installed mode, on the mods embedded in the binary.
 app:
-	cd $(APP_DIR) && $(WAILS) build -ldflags "-X main.builtRepo=$(CURDIR)"
+	cd $(APP_DIR) && $(WAILS) build
 	@echo "Built $(APP)"
 
 app-dev:

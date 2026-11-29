@@ -9,6 +9,7 @@ import (
 	"os"
 
 	"github.com/espresso20/cyber-patchwire/internal/app"
+	"github.com/espresso20/cyber-patchwire/internal/boot"
 	"github.com/espresso20/cyber-patchwire/internal/config"
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
@@ -20,10 +21,6 @@ import (
 //go:embed all:frontend/dist
 var assets embed.FS
 
-// builtRepo is the repo folder the app was built from, set by make app with
-// -ldflags. It is the fallback when the app is not inside the repo any more.
-var builtRepo string
-
 func main() {
 	if err := run(); err != nil {
 		fmt.Fprintln(os.Stderr, "Error: "+err.Error())
@@ -34,17 +31,11 @@ func main() {
 func run() error {
 	exe, _ := os.Executable()
 	cwd, _ := os.Getwd()
-	// A mismatch is shown in a dialog once the window runtime is up.
-	repo, repoErr := app.ResolveRepo(config.OSEnv, exe, cwd, builtRepo)
+	// A start-up failure is shown in a dialog once the window runtime is up.
+	paths, repoErr := boot.Paths(config.OSEnv, exe, cwd)
 	a := app.New(app.Unavailable(repoErr))
 	if repoErr == nil {
-		paths, err := config.Load(repo, config.OSEnv)
-		if err != nil {
-			repoErr = err
-			a = app.New(app.Unavailable(err))
-		} else {
-			a = app.New(app.NewReal(paths))
-		}
+		a = app.New(app.NewReal(paths))
 	}
 	return wails.Run(&options.App{
 		Title:            "PatchWire",

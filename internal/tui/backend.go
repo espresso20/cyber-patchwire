@@ -247,7 +247,7 @@ func (r *Real) SetGameDir(dir string) error {
 	if err := setup.SaveGameDir(r.P.Repo, dir); err != nil {
 		return err
 	}
-	p, err := config.Load(r.P.Repo, config.OSEnv)
+	p, err := config.LoadMode(r.P.Mode, r.P.Repo, config.OSEnv)
 	if err != nil {
 		return err
 	}

@@ -25,8 +25,34 @@ const BuildTimeoutSeconds = 180
 // MinFreeBytes is the free disk space below which doctor warns.
 const MinFreeBytes = 2 * 1024 * 1024 * 1024
 
+// Mode is how PatchWire finds its mods and keeps its data. It is chosen once
+// at startup.
+type Mode int
+
+const (
+	// Dev means a repo checkout was found. Mods, settings, state, logs and the rest
+	// live in the repo, as they always have.
+	Dev Mode = iota
+	// Installed means no repo was found. The bundled mods ship in the binary and
+	// user data lives in the data root, ~/Library/Application Support/PatchWire.
+	Installed
+)
+
+// String is the word the doctor line shows.
+func (m Mode) String() string {
+	if m == Installed {
+		return "installed"
+	}
+	return "dev"
+}
+
 // Paths holds every file and folder the tool reads or writes.
 type Paths struct {
+	// Mode says whether Repo is a repo checkout (Dev) or the data root
+	// (Installed).
+	Mode Mode
+	// Repo is the folder that holds config.local.json, staging/ and the rest of
+	// the tool's own data: the repo in Dev mode, the data root in Installed mode.
 	Repo                  string
 	GameDir               string
 	SCC                   string
@@ -77,6 +103,17 @@ func OSEnv(key string) (string, bool) {
 // Build derives every path from the repo and game folders. It does no I/O.
 // An empty scc, userData or crashReports takes the default location.
 func Build(repo, gameDir, scc, userData, crashReports string) Paths {
+	return build(Dev, repo, gameDir, scc, userData, crashReports)
+}
+
+// BuildInstalled is Build for installed mode: root is the data root. Settings
+// sit directly in it, and the mods folder holds the bundled mods the tool
+// copies out of the binary.
+func BuildInstalled(root, gameDir, scc, userData, crashReports string) Paths {
+	return build(Installed, root, gameDir, scc, userData, crashReports)
+}
+
+func build(mode Mode, repo, gameDir, scc, userData, crashReports string) Paths {
 	home, _ := os.UserHomeDir()
 	if userData == "" {
 		userData = filepath.Join(home, "Library", "Application Support", "CD Projekt Red", "Cyberpunk 2077")
@@ -93,7 +130,12 @@ func Build(repo, gameDir, scc, userData, crashReports string) Paths {
 	stock := filepath.Join(backups, "final.redscripts.stock")
 	state := filepath.Join(repo, "state")
 	logs := filepath.Join(repo, "logs")
+	configDir, settings := filepath.Join(repo, "config"), filepath.Join(repo, "config", "settings.json")
+	if mode == Installed {
+		configDir, settings = repo, filepath.Join(repo, "settings.json")
+	}
 	return Paths{
+		Mode:                  mode,
 		Repo:                  repo,
 		GameDir:               gameDir,
 		SCC:                   scc,
@@ -109,8 +151,8 @@ func Build(repo, gameDir, scc, userData, crashReports string) Paths {
 		UserData:              userData,
 		CrashReports:          crashReports,
 		ModsDir:               filepath.Join(repo, "mods"),
-		ConfigDir:             filepath.Join(repo, "config"),
-		SettingsFile:          filepath.Join(repo, "config", "settings.json"),
+		ConfigDir:             configDir,
+		SettingsFile:          settings,
 		BackupsDir:            backups,
 		StockBackup:           stock,
 		StockSHAFile:          stock + ".sha256",
@@ -131,6 +173,12 @@ type localConfig struct {
 // Load resolves the paths for the repo at repo. It reads config.local.json
 // when present and applies the environment overrides.
 func Load(repo string, env Env) (Paths, error) {
+	return LoadMode(Dev, repo, env)
+}
+
+// LoadMode is Load for either mode. root is the repo (Dev) or the data root
+// (Installed).
+func LoadMode(mode Mode, repo string, env Env) (Paths, error) {
 	home, _ := os.UserHomeDir()
 	gameDir := filepath.Join(home, "Library", "Application Support", "Steam", "steamapps", "common", "Cyberpunk 2077")
 	var scc string
@@ -160,7 +208,7 @@ func Load(repo string, env Env) (Paths, error) {
 	if scc != "" {
 		scc = ExpandHome(scc)
 	}
-	return Build(repo, gameDir, scc, "", ""), nil
+	return build(mode, repo, gameDir, scc, "", ""), nil
 }
 
 // ExpandHome replaces a leading "~/" with the home directory.
@@ -212,6 +260,24 @@ func ResolveRepo(env Env, executable, cwd string) (string, error) {
 		}
 	}
 	return "", errors.New("repo not found: run patchwire from inside the repo, or set PATCHWIRE_REPO")
+}
+
+// Resolve chooses the mode, once, at startup. A repo found by ResolveRepo
+// means Dev, and the returned root is the repo. Otherwise it is Installed and
+// the root is the data root: PATCHWIRE_HOME when set, else
+// ~/Library/Application Support/PatchWire. Resolve does no writes.
+func Resolve(env Env, executable, cwd string) (Mode, string, error) {
+	if repo, err := ResolveRepo(env, executable, cwd); err == nil {
+		return Dev, repo, nil
+	}
+	if v, ok := env("PATCHWIRE_HOME"); ok && v != "" {
+		return Installed, ExpandHome(v), nil
+	}
+	home, err := os.UserHomeDir()
+	if err != nil || home == "" {
+		return Installed, "", errors.New("cannot find your home folder; set PATCHWIRE_HOME to a folder for PatchWire's data")
+	}
+	return Installed, filepath.Join(home, "Library", "Application Support", "PatchWire"), nil
 }
 
 // walkUpForRepo walks up from start to the first folder that holds the repo's

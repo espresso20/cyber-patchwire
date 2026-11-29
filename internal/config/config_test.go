@@ -290,3 +290,83 @@ func TestLegacyRepoEnvFallsBack(t *testing.T) {
 		t.Fatalf("got %q, %v; want the PATCHWIRE_REPO value", got, err)
 	}
 }
+
+func TestResolveMode(t *testing.T) {
+	root := t.TempDir()
+	repo, err := filepath.EvalSymlinks(makeRepo(t, filepath.Join(root, "repo"), true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	home := filepath.Join(root, "home")
+	t.Setenv("HOME", home)
+	exeIn := filepath.Join(repo, "bin", "patchwire")
+	exeOut := filepath.Join(root, "Applications", "PatchWire.app", "Contents", "MacOS", "PatchWire")
+	nowhere := filepath.Join(root, "nowhere")
+	if err := os.MkdirAll(filepath.Dir(exeIn), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(exeIn, nil, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	envOf := func(kv ...string) Env {
+		return func(k string) (string, bool) {
+			for i := 0; i < len(kv); i += 2 {
+				if kv[i] == k {
+					return kv[i+1], true
+				}
+			}
+			return "", false
+		}
+	}
+	appSupport := filepath.Join(home, "Library", "Application Support", "PatchWire")
+	tests := []struct {
+		name     string
+		env      Env
+		exe, cwd string
+		mode     Mode
+		root     string
+	}{
+		{"PATCHWIRE_REPO set", envOf("PATCHWIRE_REPO", "/elsewhere"), exeOut, nowhere, Dev, "/elsewhere"},
+		{"walk-up from the executable", noEnv, exeIn, nowhere, Dev, repo},
+		{"walk-up from the working directory", noEnv, exeOut, repo, Dev, repo},
+		{"nothing found", noEnv, exeOut, nowhere, Installed, appSupport},
+		{"PATCHWIRE_HOME override", envOf("PATCHWIRE_HOME", "/data/pw"), exeOut, nowhere, Installed, "/data/pw"},
+		{"PATCHWIRE_HOME with a tilde", envOf("PATCHWIRE_HOME", "~/pw"), exeOut, nowhere, Installed, filepath.Join(home, "pw")},
+		{"a repo beats PATCHWIRE_HOME", envOf("PATCHWIRE_HOME", "/data/pw"), exeIn, nowhere, Dev, repo},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			mode, got, err := Resolve(tc.env, tc.exe, tc.cwd)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if mode != tc.mode || got != tc.root {
+				t.Errorf("got %v %q, want %v %q", mode, got, tc.mode, tc.root)
+			}
+		})
+	}
+}
+
+func TestInstalledLayout(t *testing.T) {
+	p := BuildInstalled("/data", "/game", "", "/ud", "/crash")
+	want := map[string][2]string{
+		"SettingsFile": {p.SettingsFile, "/data/settings.json"},
+		"ModsDir":      {p.ModsDir, "/data/mods"},
+		"StateFile":    {p.StateFile, "/data/state/state.json"},
+		"BackupsDir":   {p.BackupsDir, "/data/backups"},
+		"ReportsDir":   {p.ReportsDir, "/data/reports"},
+		"ToolLog":      {p.ToolLog, "/data/logs/patchwire.log"},
+		"Repo":         {p.Repo, "/data"},
+	}
+	for name, v := range want {
+		if v[0] != v[1] {
+			t.Errorf("%s = %q, want %q", name, v[0], v[1])
+		}
+	}
+	if p.Mode != Installed {
+		t.Errorf("mode = %v", p.Mode)
+	}
+	if d := Build("/repo", "/game", "", "", ""); d.Mode != Dev || d.SettingsFile != "/repo/config/settings.json" {
+		t.Errorf("dev layout changed: %v %q", d.Mode, d.SettingsFile)
+	}
+}

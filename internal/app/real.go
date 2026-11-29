@@ -2,9 +2,7 @@ package app
 
 import (
 	"bufio"
-	"errors"
 	"os"
-	"path/filepath"
 
 	"github.com/espresso20/cyber-patchwire/internal/build"
 	"github.com/espresso20/cyber-patchwire/internal/config"
@@ -85,27 +83,6 @@ func (r *Real) LogLines(maxLines int) []string {
 		}
 	}
 	return lines
-}
-
-// ResolveRepo finds the PatchWire folder. It tries what the command line
-// tries (PATCHWIRE_REPO, then the repo holding the executable, then the
-// working directory) and then builtRepo, the folder the app was built from.
-// An app started from Finder has no useful working directory, and once it is
-// copied out of the repo the executable's own folder no longer leads home,
-// so the built-in path is what keeps it working.
-func ResolveRepo(env config.Env, executable, cwd, builtRepo string) (string, error) {
-	repo, err := config.ResolveRepo(env, executable, cwd)
-	if err == nil {
-		return repo, nil
-	}
-	if builtRepo != "" {
-		if found, ferr := config.FindRepo(builtRepo); ferr == nil {
-			return found, nil
-		}
-		return "", errors.New("PatchWire folder not found. It was " + filepath.Clean(builtRepo) +
-			" when this app was built. Set PATCHWIRE_REPO or rebuild the app with make app")
-	}
-	return "", err
 }
 
 // Unavailable is the Backend used when the PatchWire folder cannot be found.

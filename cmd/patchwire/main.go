@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/espresso20/cyber-patchwire/internal/boot"
 	"github.com/espresso20/cyber-patchwire/internal/build"
 	"github.com/espresso20/cyber-patchwire/internal/cli"
 	"github.com/espresso20/cyber-patchwire/internal/config"
@@ -30,12 +31,9 @@ func run() int {
 		}
 		rest = append(rest, a)
 	}
-	repo, err := findRepo()
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "Error: "+err.Error())
-		return 1
-	}
-	paths, err := config.Load(repo, config.OSEnv)
+	exe, _ := os.Executable()
+	cwd, _ := os.Getwd()
+	paths, err := boot.Paths(config.OSEnv, exe, cwd)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "Error: "+err.Error())
 		return 1
@@ -89,12 +87,4 @@ func flagsFor(noColor bool) []string {
 
 func isTerminal(f *os.File) bool {
 	return term.IsTerminal(int(f.Fd()))
-}
-
-// findRepo picks the repo: PATCHWIRE_REPO, then the executable's repo, then the
-// working directory's repo. See config.ResolveRepo.
-func findRepo() (string, error) {
-	exe, _ := os.Executable()
-	cwd, _ := os.Getwd()
-	return config.ResolveRepo(config.OSEnv, exe, cwd)
 }
