@@ -262,11 +262,7 @@ func run(p config.Paths, opts Options) (Result, error) {
 	if err := logf("build", "ok", touched); err != nil {
 		return Result{}, err
 	}
-	lead := "Build done."
-	if result.Warnings != nil && *result.Warnings == 0 {
-		lead = "Build preem."
-	}
-	notify(fmt.Sprintf(lead+" %d mod(s) slotted, scc exit 0, warnings %s, errors %s.", len(enabled), intText(result.Warnings), intText(result.Errors)))
+	notify(SlottedLine(len(enabled), result.Warnings))
 	return result, nil
 }
 
@@ -379,6 +375,29 @@ func lastSummary(output string) (*int, *int) {
 		}
 	}
 	return w, e
+}
+
+// SlottedLine is the one-line outcome of a successful build, used by the CLI,
+// the terminal app and the desktop app. "Build preem." is only for an scc run
+// that reported zero warnings. When scc gave no count there is no warnings
+// clause, rather than a "? warnings".
+func SlottedLine(mods int, warnings *int) string {
+	word := "mods"
+	if mods == 1 {
+		word = "mod"
+	}
+	if warnings == nil {
+		return fmt.Sprintf("Build done. %d %s slotted.", mods, word)
+	}
+	lead := "Build done."
+	if *warnings == 0 {
+		lead = "Build preem."
+	}
+	w := "warnings"
+	if *warnings == 1 {
+		w = "warning"
+	}
+	return fmt.Sprintf("%s %d %s slotted, %d %s.", lead, mods, word, *warnings, w)
 }
 
 func intText(v *int) string {

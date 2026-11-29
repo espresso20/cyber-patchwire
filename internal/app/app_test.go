@@ -327,7 +327,7 @@ func TestBuildResults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !got.OK || got.Line != "Build preem. 1 mod slotted, 2 warnings" || got.Warnings != 2 || got.Error != "" {
+	if !got.OK || got.Line != "Build done. 1 mod slotted, 2 warnings." || got.Warnings != 2 || got.Error != "" {
 		t.Errorf("ok = %+v", got)
 	}
 	if len(events) != 1 || events[0] != "build:line:Compiling 1 file" || len(got.Output) != 1 {

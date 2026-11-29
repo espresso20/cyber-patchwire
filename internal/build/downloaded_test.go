@@ -139,3 +139,24 @@ func TestSafeModeBuildsWithoutDownloadedMods(t *testing.T) {
 		t.Fatal("safe mode deployed a downloaded mod")
 	}
 }
+
+func TestSlottedLine(t *testing.T) {
+	n := func(v int) *int { return &v }
+	cases := []struct {
+		mods int
+		w    *int
+		want string
+	}{
+		{1, n(0), "Build preem. 1 mod slotted, 0 warnings."},
+		{2, n(0), "Build preem. 2 mods slotted, 0 warnings."},
+		{2, n(1), "Build done. 2 mods slotted, 1 warning."},
+		{3, n(4), "Build done. 3 mods slotted, 4 warnings."},
+		{1, nil, "Build done. 1 mod slotted."},
+		{0, nil, "Build done. 0 mods slotted."},
+	}
+	for _, c := range cases {
+		if got := SlottedLine(c.mods, c.w); got != c.want {
+			t.Errorf("SlottedLine(%d, %v) = %q, want %q", c.mods, c.w, got, c.want)
+		}
+	}
+}

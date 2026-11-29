@@ -471,7 +471,7 @@ func (a *App) describe(res build.Result, sess *session) BuildResult {
 	switch res.Status {
 	case "ok":
 		out.OK = true
-		out.Line = fmt.Sprintf("Build preem. %s slotted, %s", plural(out.Mods, "mod"), plural(out.Warnings, "warning"))
+		out.Line = build.SlottedLine(out.Mods, res.Warnings)
 	case "skipped":
 		out.OK, out.Skipped = true, true
 		out.Line = fmt.Sprintf("Nothing changed. %s already slotted.", plural(out.Mods, "mod"))
