@@ -1,6 +1,12 @@
 GO ?= go
 BIN := bin/patchwire
 
+# Signing identity and notary profile for `make release`. Local, not committed:
+# copy release.local.mk.example to release.local.mk and fill it in.
+-include release.local.mk
+
+VERSION ?= $(shell git describe --tags --always --dirty)
+
 # The desktop app (Wails v2). Install the CLI once:
 #   go install github.com/wailsapp/wails/v2/cmd/wails@latest
 WAILS ?= $(shell command -v wails || echo $(HOME)/go/bin/wails)
