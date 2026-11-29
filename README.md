@@ -110,6 +110,9 @@ patchwire status                       # read-only: game version, cache, mods, l
 patchwire mods list
 patchwire mods new <name> --description "..."
 patchwire mods enable|disable|show|edit <name>
+patchwire mods remove <slug> [--yes]   # downloaded mods only (asks first)
+patchwire add <file> [--yes]           # install a mod you downloaded (.zip, .7z, .rar)
+patchwire add --scan [folder]          # list the mod downloads in a folder (default ~/Downloads)
 patchwire mods settings <mod>          # list a mod's settings
 patchwire mods set <mod> <key> <value> # validated against type and range
 patchwire build [--force] [--adopt-stock]
@@ -124,6 +127,20 @@ Output is plain (no colour, ASCII borders) when stdout is not a terminal, when
 
 - Mods live in `mods/<name>/` as `.reds` files plus an optional `mod.json`.
   Enabled mods are copied into `r6/scripts/patchwire/` on build.
+- Mods you download by hand (Nexus zips in `~/Downloads`) are added with
+  `patchwire add`. PatchWire opens the archive without running anything, and
+  installs it only when it can run on the unmodified Mac game: redscript mods
+  (`.reds` under `r6/scripts/`) that don't need Codeware or Mod Settings.
+  Everything else is refused with the reason (Cyber Engine Tweaks, RED4ext,
+  ArchiveXL, TweakXL, REDmod, executables, unrecognised layouts), and `.archive`
+  mods are refused for now. Archives are checked first: no `..` or absolute
+  paths, no links, at most 200 MB and 5,000 files. Installed mods are kept in
+  `downloaded/<slug>/` (dev mode: in the repo; installed mode: in the data
+  folder) with a `patchwire.json` that lists every file. They show up under
+  "Downloaded" in the Mods list and deploy through the same build as the
+  bundled mods, so Reset and Uninstall remove them from the game. Installing,
+  switching on or off and removing change nothing in the game until the next
+  build.
 - Mod settings go in `config/settings.json` (dev mode) or `settings.json` in the
   data folder (installed mode). Mod folders are never changed for settings.
 - The stock cache is backed up to `backups/final.redscripts.stock` on first use.
