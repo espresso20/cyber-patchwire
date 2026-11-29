@@ -92,11 +92,12 @@ Researched 2026-11-27 (game v2.5.0, Steam):
     yet. Read it before using it.
 - **REDmod: probably not supported.** Nothing claims it works, and no
   `redmod` tooling ships in the install.
-- **Archive mods:** there is no `archive/Mac/mod/` folder. It's the likely
-  path, by analogy with `archive/pc/mod`, but nothing documents it. Test
-  with one real mod.
+- **Archive mods: work.** Tested in game 2026-11-29 on 2.5.0: a `.archive` in
+  `archive/Mac/mod/` loads. A stock install has no such folder, so the build
+  creates it. PatchWire records each archive it places in `state/archives.json`
+  and only ever deletes those files; anything else in the folder is yours.
 
-Scope: private redscript (`.reds`) mods written in this repo. No downloaded mods, no `.archive` mods. Anything that needs Codeware/ArchiveXL/TweakXL/CET/RED4ext is out.
+Scope: redscript (`.reds`) mods written in this repo, and downloaded redscript and `.archive` mods. Anything that needs Codeware/ArchiveXL/TweakXL/CET/RED4ext is out.
 
 ## Status
 
