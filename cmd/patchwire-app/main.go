@@ -69,7 +69,7 @@ func run() error {
 			WindowIsTranslucent:  false,
 			About: &mac.AboutInfo{
 				Title:   "PatchWire",
-				Message: "Private redscript mods for Cyberpunk 2077 on macOS.",
+				Message: "Private redscript mods for Cyberpunk 2077 on macOS.\n\nFan-made tool. Not affiliated with or endorsed by CD PROJEKT RED. Cyberpunk 2077 is a trademark of CD PROJEKT S.A.",
 			},
 		},
 	})

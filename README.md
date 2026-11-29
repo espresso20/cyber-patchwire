@@ -1,10 +1,42 @@
 # PatchWire
 
-Mod system for Cyberpunk 2077 on macOS. Not affiliated with CD PROJEKT RED.
+Mod system for Cyberpunk 2077 on macOS.
+
+Fan-made tool. Not affiliated with or endorsed by CD PROJEKT RED. Cyberpunk 2077 is a trademark of CD PROJEKT S.A.
 
 Chrome for your game: a private, local mod manager for Cyberpunk 2077 on macOS
 (native Steam build). No fixer, no corpo middleman. Replaces Nexus/Vortex/MO2
 for my own use.
+
+## Install
+
+Download `PatchWire.app` (or the `patchwire` binary) and run it, or build it
+yourself (see Develop). It needs no checkout. The bundled mods are inside the
+program, and your data lives in `~/Library/Application Support/PatchWire/`:
+`config.local.json`, `settings.json`, `state/`, `logs/`, `backups/`, `reports/`
+and `staging/` (the redscript download). The bundled mods are copied to `mods/`
+there on each start; your own enabled/disabled choices are kept. Set
+`PATCHWIRE_HOME` to use another data folder. `patchwire doctor check` and the
+Doctor screen show the mode and the data folder on their first line.
+
+The app is not notarised, so macOS may ask you to approve it the first time
+(right-click, Open).
+
+## Develop
+
+Clone the repo and build from it. When PatchWire finds the checkout (through
+`PATCHWIRE_REPO`, by walking up from the executable, or from the working
+directory), it runs in dev mode: mods are read from `mods/` in the repo, so
+editing a mod needs no rebuild, and settings, state, logs and backups stay in
+the repo (`config/settings.json`, `state/`, `logs/`, `backups/`). `mods/` is
+also embedded into the binary (`mods/embed.go`) for installed mode; a test
+checks the two match.
+
+```
+make build         # bin/patchwire
+make check         # format, lint, tests
+make app           # PatchWire.app (needs the Wails CLI, see below)
+```
 
 ## Known layout (Steam, native Mac)
 
@@ -92,8 +124,8 @@ Output is plain (no colour, ASCII borders) when stdout is not a terminal, when
 
 - Mods live in `mods/<name>/` as `.reds` files plus an optional `mod.json`.
   Enabled mods are copied into `r6/scripts/patchwire/` on build.
-- Mod settings go in `config/settings.json`, which is gitignored. Mod folders
-  are never changed for settings.
+- Mod settings go in `config/settings.json` (dev mode) or `settings.json` in the
+  data folder (installed mode). Mod folders are never changed for settings.
 - The stock cache is backed up to `backups/final.redscripts.stock` on first use.
   Build restores it before each compile, and restores it again after a failed compile.
 - Paths can be overridden with `config.local.json` (keys `game_dir`, `scc`) or the
@@ -105,7 +137,7 @@ Output is plain (no colour, ASCII borders) when stdout is not a terminal, when
 ## Desktop app
 
 `PatchWire.app` is a window over the same code as the terminal app, so both read
-and write the same `config/settings.json` and `state/`. Mods, the status strip,
+and write the same settings and `state/`. Mods, the status strip,
 Build and Launch work. Setup can find the game folder and install redscript,
 and Doctor can reset to stock or uninstall. The window needs no network: its
 fonts ship inside it (SIL OFL, see `cmd/patchwire-app/frontend/dist/fonts/OFL.txt`).
@@ -120,10 +152,11 @@ open cmd/patchwire-app/build/bin/PatchWire.app
 make app-dev          # wails dev: the window with live reload of the page
 ```
 
-The repo path is compiled into the app, so it still finds its folder when copied
-to `/Applications`. `PATCHWIRE_REPO` overrides it. The app is built for this
-Mac's architecture and is not notarised, so macOS may ask you to approve it the
-first time (right-click, Open).
+Run from `cmd/patchwire-app/build/bin/` inside a checkout, the app is in dev mode
+and uses the repo's folders. A copy in `/Applications` finds no repo and runs in
+installed mode (see Install). `PATCHWIRE_REPO` forces dev mode. The app is built
+for this Mac's architecture and is not notarised, so macOS may ask you to
+approve it the first time (right-click, Open).
 
 ## Licence
 
