@@ -214,8 +214,8 @@ func TestAddScan(t *testing.T) {
 			t.Errorf("scan lacks %q:\n%s", want, out)
 		}
 	}
-	if strings.Contains(out, "random.zip") {
-		t.Errorf("scan listed a file without the Nexus shape:\n%s", out)
+	if !strings.Contains(out, "random.zip") {
+		t.Errorf("a folder other than ~/Downloads should list any archive:\n%s", out)
 	}
 	h.run("add", "--yes", filepath.Join(h.downloads(), "Pretty Mod-31-1-0-1700000000.zip"))
 	if _, out, _ = h.run("add", "--scan", h.downloads()); !strings.Contains(out, "installed") {
@@ -224,5 +224,34 @@ func TestAddScan(t *testing.T) {
 	empty := t.TempDir()
 	if _, out, _ = h.run("add", "--scan", empty); !strings.Contains(out, "Nothing that looks like a Nexus download") {
 		t.Errorf("empty scan:\n%s", out)
+	}
+}
+
+func TestAddFolderSavesAndChecks(t *testing.T) {
+	h := newHarness(t, "")
+	dir := t.TempDir()
+	code, out, _ := h.run("add", "--folder", dir)
+	if code != 0 || !strings.Contains(out, "Mods folder set to "+dir+".") {
+		t.Fatalf("%d %s", code, out)
+	}
+	saved, err := os.ReadFile(filepath.Join(h.p.Repo, "config.local.json"))
+	if err != nil || !strings.Contains(string(saved), `"mods_folder"`) || !strings.Contains(string(saved), dir) {
+		t.Fatalf("config.local.json = %q, %v", saved, err)
+	}
+	missing := filepath.Join(t.TempDir(), "nope")
+	if code, _, errOut := h.run("add", "--folder", missing); code != 1 || !strings.Contains(errOut, "does not exist") {
+		t.Fatalf("missing folder: %d %s", code, errOut)
+	}
+}
+
+func TestAddScanDefaultsToDownloads(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	h := newHarness(t, "")
+	dl := filepath.Join(home, "Downloads")
+	zipAt(t, dl, "Pretty Mod-31-1-0-1700000000.zip", map[string]string{"r6/scripts/P/p.reds": "module P\n"})
+	zipAt(t, dl, "random.zip", map[string]string{"r6/scripts/a/a.reds": "x"})
+	if _, out, _ := h.run("add", "--scan"); !strings.Contains(out, "Pretty Mod-31-1-0-1700000000.zip") || strings.Contains(out, "random.zip") {
+		t.Fatalf("~/Downloads must keep the Nexus-only rule:\n%s", out)
 	}
 }

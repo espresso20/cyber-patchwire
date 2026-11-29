@@ -3,6 +3,7 @@ package cli
 import (
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 
@@ -14,15 +15,26 @@ import (
 
 func (a *App) addCmd() *cobra.Command {
 	var yes, scan bool
+	var folder string
 	c := &cobra.Command{
 		Use:   "add <file>",
 		Short: "install a mod you downloaded (zip, 7z or rar), or list the candidates in a folder",
 		Long: "Inspect a mod download, say whether it can run on the unmodified Mac game, and install it after you confirm.\n" +
-			"With --scan, list the mod downloads in a folder (default ~/Downloads) instead.",
+			"With --scan, list the mod downloads in a folder instead: the folder given, else your mods folder, else ~/Downloads.\n" +
+			"With --folder, save the folder you keep mod downloads in as your mods folder.",
 		Args: cobra.MaximumNArgs(1),
-		RunE: func(_ *cobra.Command, args []string) error {
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if cmd.Flags().Changed("folder") {
+				if len(args) != 0 || scan {
+					return errors.New("--folder takes no file and can't be combined with --scan")
+				}
+				return a.setModsFolder(folder)
+			}
 			if scan {
-				dir := importer.DefaultDownloads()
+				dir := a.Paths.ModsFolder
+				if dir == "" {
+					dir = importer.DefaultDownloads()
+				}
 				if len(args) == 1 {
 					dir = config.ExpandHome(args[0])
 				}
@@ -35,8 +47,30 @@ func (a *App) addCmd() *cobra.Command {
 		},
 	}
 	c.Flags().BoolVarP(&yes, "yes", "y", false, "install without asking")
-	c.Flags().BoolVar(&scan, "scan", false, "list the mod downloads in a folder (default ~/Downloads)")
+	c.Flags().BoolVar(&scan, "scan", false, "list the mod downloads in a folder (default: your mods folder, else ~/Downloads)")
+	c.Flags().StringVar(&folder, "folder", "", "save the folder you keep mod downloads in as your mods folder")
 	return c
+}
+
+// setModsFolder checks that dir is an existing folder and saves it as the
+// mods folder.
+func (a *App) setModsFolder(dir string) error {
+	dir, err := filepath.Abs(config.ExpandHome(strings.TrimSpace(dir)))
+	if err != nil {
+		return err
+	}
+	info, err := os.Stat(dir)
+	if err != nil {
+		return fmt.Errorf("%s does not exist", dir)
+	}
+	if !info.IsDir() {
+		return fmt.Errorf("%s is not a folder", dir)
+	}
+	if err := config.SaveModsFolder(a.Paths, dir); err != nil {
+		return err
+	}
+	a.say("Mods folder set to " + dir + ".")
+	return nil
 }
 
 func (a *App) addFile(file string, yes bool) error {
