@@ -137,7 +137,11 @@ func (r *Real) InstallDownload(path string) (importer.Manifest, error) {
 
 // ErrNoModsFolder is what ScanDownloads returns for an empty dir when the
 // player has not chosen a mods folder yet.
-var ErrNoModsFolder = errors.New("No mods folder chosen yet.")
+var ErrNoModsFolder = userError("No mods folder chosen yet.")
+
+// userError is an error whose text is a sentence for the person, so it keeps
+// its capital and full stop.
+func userError(msg string) error { return errors.New(msg) }
 
 // ScanDownloads lists the candidate mod downloads in dir, each inspected. An
 // empty dir means the mods folder, and ErrNoModsFolder when none is chosen.
