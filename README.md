@@ -38,6 +38,28 @@ make check         # format, lint, tests
 make app           # PatchWire.app (needs the Wails CLI, see below)
 ```
 
+## Releasing
+
+Release builds are signed with Developer ID and notarised by Apple, so they open
+on any Apple-silicon Mac without a Gatekeeper warning. The signing identity and
+notary profile are personal, so they live in a local file that git ignores.
+
+1. Copy `release.local.mk.example` to `release.local.mk` and fill it in:
+   `SIGN_IDENTITY` is your "Developer ID Application" identity, and
+   `NOTARY_PROFILE` is the name of a notarytool keychain profile.
+2. If you do not have a notarytool profile, create one. It prompts for an
+   app-specific password from appleid.apple.com:
+   ```
+   xcrun notarytool store-credentials <name> --apple-id <apple id> --team-id <team id>
+   ```
+3. Run `make release`. It builds the app and CLI, signs both, notarises and
+   staples the app, notarises the CLI, and checks the app with `spctl` and
+   `stapler`.
+4. The outputs are in `dist/`:
+   - `PatchWire-<version>-macos-arm64.zip`: the app, stapled.
+   - `patchwire-cli-<version>-macos-arm64.zip`: the CLI. A bare binary cannot be
+     stapled, so Gatekeeper checks it online.
+
 ## Known layout (Steam, native Mac)
 
 - Game root: `~/Library/Application Support/Steam/steamapps/common/Cyberpunk 2077`
