@@ -400,13 +400,6 @@ func SlottedLine(mods int, warnings *int) string {
 	return fmt.Sprintf("%s %d %s slotted, %d %s.", lead, mods, word, *warnings, w)
 }
 
-func intText(v *int) string {
-	if v == nil {
-		return "None"
-	}
-	return fmt.Sprint(*v)
-}
-
 func newLogPath(p config.Paths, now time.Time) (string, error) {
 	if err := os.MkdirAll(p.LogsDir, 0o755); err != nil {
 		return "", err
