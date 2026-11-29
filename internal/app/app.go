@@ -13,6 +13,7 @@ import (
 	"github.com/espresso20/cyber-patchwire/internal/build"
 	"github.com/espresso20/cyber-patchwire/internal/doctor"
 	"github.com/espresso20/cyber-patchwire/internal/game"
+	"github.com/espresso20/cyber-patchwire/internal/importer"
 	"github.com/espresso20/cyber-patchwire/internal/mods"
 	"github.com/espresso20/cyber-patchwire/internal/setup"
 	"github.com/espresso20/cyber-patchwire/internal/state"
@@ -25,6 +26,12 @@ import (
 type Backend interface {
 	Catalog() (mods.Catalog, error)
 	SetEnabled(name string, on bool) error
+	// InspectDownload reads a downloaded archive and says whether it can be
+	// installed. ScanDownloads does that for each candidate in a folder.
+	InspectDownload(path string) (importer.Report, error)
+	InstallDownload(path string) (importer.Manifest, error)
+	ScanDownloads(dir string) ([]importer.Report, error)
+	RemoveDownload(slug string) error
 	SetSetting(mod, key string, v mods.Value) error
 	ResetSetting(mod, key string) error
 	Build(s tui.Session) (build.Result, error)
@@ -122,12 +129,15 @@ type ModInfo struct {
 	Settings []SettingInfo  `json:"settings"`
 	Values   map[string]any `json:"values"`
 	Warnings []string       `json:"warnings,omitempty"`
+	// Downloaded is true for a mod installed from a download. It has no
+	// settings, and RemoveDownload deletes it.
+	Downloaded bool `json:"downloaded"`
 }
 
 func modInfo(m mods.Mod) ModInfo {
 	info := ModInfo{
 		ID: m.Name, Title: m.Title, Summary: m.SummaryTemplate, About: m.About,
-		Enabled: m.Enabled, Values: m.Values, Warnings: m.Warnings,
+		Enabled: m.Enabled, Values: m.Values, Warnings: m.Warnings, Downloaded: m.Downloaded,
 		Settings: make([]SettingInfo, 0, len(m.Settings)),
 	}
 	if info.About == nil {
@@ -168,6 +178,43 @@ func (a *App) SetEnabled(id string, on bool) error {
 		return ErrUninstalled
 	}
 	return a.be.SetEnabled(id, on)
+}
+
+// InspectDownload reads the archive at path and reports what installing it
+// would do: its name, version, kind, a verdict (ok, refused, installed or
+// update) with plain-sentence reasons, and the files it would place. It writes
+// nothing.
+func (a *App) InspectDownload(path string) (importer.Report, error) {
+	return a.be.InspectDownload(path)
+}
+
+// ScanDownloads lists the mod downloads in dir, newest first, each inspected.
+// An empty dir means ~/Downloads. It reads only when called.
+func (a *App) ScanDownloads(dir string) ([]importer.Report, error) {
+	return a.be.ScanDownloads(dir)
+}
+
+// InstallDownload installs the archive at path. The mod reaches the game on
+// the next build, so Status reports a pending build afterwards. A refused
+// download comes back as an error whose text is the reasons.
+func (a *App) InstallDownload(path string) (importer.Manifest, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.gone {
+		return importer.Manifest{}, ErrUninstalled
+	}
+	return a.be.InstallDownload(path)
+}
+
+// RemoveDownload deletes a downloaded mod by its id. The game copy goes at the
+// next build.
+func (a *App) RemoveDownload(id string) error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.gone {
+		return ErrUninstalled
+	}
+	return a.be.RemoveDownload(id)
 }
 
 // ValueResult is what the page gets back after a value is saved: the value as

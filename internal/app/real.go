@@ -8,6 +8,7 @@ import (
 	"github.com/espresso20/cyber-patchwire/internal/config"
 	"github.com/espresso20/cyber-patchwire/internal/doctor"
 	"github.com/espresso20/cyber-patchwire/internal/game"
+	"github.com/espresso20/cyber-patchwire/internal/importer"
 	"github.com/espresso20/cyber-patchwire/internal/mods"
 	"github.com/espresso20/cyber-patchwire/internal/setup"
 	"github.com/espresso20/cyber-patchwire/internal/state"
@@ -92,10 +93,20 @@ func Unavailable(reason error) Backend { return unavailable{reason} }
 
 type unavailable struct{ err error }
 
-func (u unavailable) Catalog() (mods.Catalog, error)             { return mods.Catalog{}, u.err }
-func (u unavailable) SetEnabled(string, bool) error              { return u.err }
-func (u unavailable) SetSetting(_, _ string, _ mods.Value) error { return u.err }
-func (u unavailable) ResetSetting(_, _ string) error             { return u.err }
+func (u unavailable) Catalog() (mods.Catalog, error) { return mods.Catalog{}, u.err }
+func (u unavailable) SetEnabled(string, bool) error  { return u.err }
+func (u unavailable) InspectDownload(string) (importer.Report, error) {
+	return importer.Report{}, u.err
+}
+
+func (u unavailable) InstallDownload(string) (importer.Manifest, error) {
+	return importer.Manifest{}, u.err
+}
+
+func (u unavailable) ScanDownloads(string) ([]importer.Report, error) { return nil, u.err }
+func (u unavailable) RemoveDownload(string) error                     { return u.err }
+func (u unavailable) SetSetting(_, _ string, _ mods.Value) error      { return u.err }
+func (u unavailable) ResetSetting(_, _ string) error                  { return u.err }
 func (u unavailable) Build(tui.Session) (build.Result, error) {
 	return build.Result{}, u.err
 }

@@ -14,6 +14,7 @@ import (
 	"github.com/espresso20/cyber-patchwire/internal/config"
 	"github.com/espresso20/cyber-patchwire/internal/doctor"
 	"github.com/espresso20/cyber-patchwire/internal/game"
+	"github.com/espresso20/cyber-patchwire/internal/importer"
 	"github.com/espresso20/cyber-patchwire/internal/mods"
 	"github.com/espresso20/cyber-patchwire/internal/setup"
 	"github.com/espresso20/cyber-patchwire/internal/state"
@@ -69,7 +70,7 @@ func newRepo(t *testing.T) repo {
 // which is what a real build does.
 func (r repo) recordBuild(t *testing.T) {
 	t.Helper()
-	cat, err := mods.Discover(r.p.ModsDir, r.p.SettingsFile)
+	cat, err := importer.Discover(r.p)
 	if err != nil {
 		t.Fatal(err)
 	}
