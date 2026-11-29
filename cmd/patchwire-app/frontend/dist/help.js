@@ -37,7 +37,7 @@ const HELP_PAGES = [
     group: "START HERE",
     title: "Build, then launch",
     body: `
-<p class="hp-lead">Mods are not in the game until you build. Build flashes the chrome you picked.</p>
+<p class="hp-lead">Nothing you change here reaches the game until you build.</p>
 <p>A build compiles your switched-on mods and puts them in the game. Switching a mod, moving a slider, installing, updating or removing a mod: none of it reaches the game until the next build.</p>
 <ol>
 <li>Make your changes on <a href="#mods" class="hp-go">Mods</a>.</li>
@@ -173,7 +173,7 @@ const HELP_PAGES = [
     body: `
 <p class="hp-lead">PatchWire copies your saves before it changes anything.</p>
 <h3>Automatic</h3>
-<p>While <span class="chip">Back up saves before every build</span> is on (it starts on), every build, and every Launch that builds, begins with a backup of your saves. It skips the backup if your saves have not changed since the newest one. PatchWire keeps the newest five <span class="chip">Before build</span> backups and deletes older ones. If a backup fails, the build stops.</p>
+<p>Every build backs up your saves first, including the build Launch does for you. The switch for this, <span class="chip">Back up saves before every build</span>, is on from the start. It skips the backup if your saves have not changed since the newest one. PatchWire keeps the newest five <span class="chip">Before build</span> backups and deletes older ones. If a backup fails, the build stops.</p>
 <h3>Back up now</h3>
 <ol>
 <li>Open <a href="#saves" class="hp-go">Saves</a>.</li>
