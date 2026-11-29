@@ -13,7 +13,7 @@ WAILS ?= $(shell command -v wails || echo $(HOME)/go/bin/wails)
 APP_DIR := cmd/patchwire-app
 APP := $(APP_DIR)/build/bin/PatchWire.app
 
-.PHONY: build test lint fmt fmt-check run check app app-dev
+.PHONY: build test lint fmt fmt-check run check app app-dev release
 
 build:
 	$(GO) build -o $(BIN) ./cmd/patchwire
@@ -45,3 +45,52 @@ app:
 
 app-dev:
 	cd $(APP_DIR) && $(WAILS) dev
+
+# release builds, signs (Developer ID, hardened runtime), notarises and staples
+# PatchWire.app, and notarises the CLI. Outputs go to dist/. Needs
+# release.local.mk (see README, "Releasing").
+DIST := dist
+CLI_BIN := $(BIN)
+APP_ZIP := $(DIST)/PatchWire-$(VERSION)-macos-arm64.zip
+CLI_ZIP := $(DIST)/patchwire-cli-$(VERSION)-macos-arm64.zip
+NOTARIZE_ZIP := $(DIST)/PatchWire-notarize.zip
+
+release:
+	@if [ -z "$(SIGN_IDENTITY)" ] || [ -z "$(NOTARY_PROFILE)" ]; then \
+		echo "Set SIGN_IDENTITY and NOTARY_PROFILE in release.local.mk (see release.local.mk.example)."; \
+		exit 1; \
+	fi
+	$(MAKE) app build
+	set -e; \
+	mkdir -p $(DIST); \
+	rm -f $(APP_ZIP) $(CLI_ZIP) $(NOTARIZE_ZIP); \
+	codesign --force --options runtime --timestamp --sign "$(SIGN_IDENTITY)" $(APP); \
+	codesign --force --options runtime --timestamp --sign "$(SIGN_IDENTITY)" $(CLI_BIN); \
+	codesign --verify --strict --verbose=2 $(APP); \
+	codesign --verify --strict --verbose=2 $(CLI_BIN); \
+	ditto -c -k --keepParent $(APP) $(NOTARIZE_ZIP); \
+	out=$$(xcrun notarytool submit $(NOTARIZE_ZIP) --keychain-profile "$(NOTARY_PROFILE)" --wait 2>&1) || true; \
+	echo "$$out"; \
+	id=$$(echo "$$out" | awk '/^ *id:/ {print $$2; exit}'); \
+	status=$$(echo "$$out" | awk '/^ *status:/ {print $$2; exit}'); \
+	if [ "$$status" != "Accepted" ]; then \
+		echo "App notarisation not accepted (status: $$status, id: $$id). Log:"; \
+		xcrun notarytool log "$$id" --keychain-profile "$(NOTARY_PROFILE)" || true; \
+		exit 1; \
+	fi; \
+	xcrun stapler staple $(APP); \
+	ditto -c -k --keepParent $(APP) $(APP_ZIP); \
+	rm -f $(NOTARIZE_ZIP); \
+	ditto -c -k $(CLI_BIN) $(CLI_ZIP); \
+	out=$$(xcrun notarytool submit $(CLI_ZIP) --keychain-profile "$(NOTARY_PROFILE)" --wait 2>&1) || true; \
+	echo "$$out"; \
+	id=$$(echo "$$out" | awk '/^ *id:/ {print $$2; exit}'); \
+	status=$$(echo "$$out" | awk '/^ *status:/ {print $$2; exit}'); \
+	if [ "$$status" != "Accepted" ]; then \
+		echo "CLI notarisation not accepted (status: $$status, id: $$id). Log:"; \
+		xcrun notarytool log "$$id" --keychain-profile "$(NOTARY_PROFILE)" || true; \
+		exit 1; \
+	fi; \
+	spctl -a -vvv -t exec $(APP); \
+	xcrun stapler validate $(APP); \
+	ls -l $(APP_ZIP) $(CLI_ZIP) | awk '{print $$5, $$9}'
