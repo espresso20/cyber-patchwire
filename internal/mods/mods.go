@@ -45,7 +45,7 @@ type Mod struct {
 	// Downloaded is set for a third-party mod the importer installed. It has no
 	// mod.json and no settings; its files live under downloaded/<name>/.
 	Downloaded bool
-	SHA256          string
+	SHA256     string
 }
 
 // Invalid is a mod folder that is skipped, with the reason.

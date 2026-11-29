@@ -70,18 +70,18 @@ type Paths struct {
 	ModsDir               string
 	// DownloadedDir holds the third-party mods the importer installed, one
 	// folder per mod. It sits beside mods/ in both modes.
-	DownloadedDir         string
-	ConfigDir             string
-	SettingsFile          string
-	BackupsDir            string
-	StockBackup           string
-	StockSHAFile          string
-	StateFile             string
-	StateDir              string
-	ReportsDir            string
-	LogsDir               string
-	ToolLog               string
-	SteamLaunchURL        string
+	DownloadedDir  string
+	ConfigDir      string
+	SettingsFile   string
+	BackupsDir     string
+	StockBackup    string
+	StockSHAFile   string
+	StateFile      string
+	StateDir       string
+	ReportsDir     string
+	LogsDir        string
+	ToolLog        string
+	SteamLaunchURL string
 }
 
 // Env is the subset of the process environment that config reads.
