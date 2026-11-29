@@ -124,3 +124,8 @@ The repo path is compiled into the app, so it still finds its folder when copied
 to `/Applications`. `PATCHWIRE_REPO` overrides it. The app is built for this
 Mac's architecture and is not notarised, so macOS may ask you to approve it the
 first time (right-click, Open).
+
+## Licence
+
+PatchWire is free software under the GNU General Public License v3.0. See [LICENSE](LICENSE).
+The bundled fonts are under the SIL Open Font License (`cmd/patchwire-app/frontend/dist/fonts/OFL.txt`).
