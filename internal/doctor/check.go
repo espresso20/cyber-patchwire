@@ -368,6 +368,7 @@ func CheckReport(p config.Paths, r Runner, steamUserdata string) ([]Check, int, 
 	if err != nil {
 		return nil, 0, err
 	}
+	checks = append([]Check{modeCheck(p)}, checks...)
 	code := 0
 	for _, c := range checks {
 		if c.Status == "FAIL" {
@@ -378,6 +379,15 @@ func CheckReport(p config.Paths, r Runner, steamUserdata string) ([]Check, int, 
 		return nil, 0, err
 	}
 	return checks, code, nil
+}
+
+// modeCheck is the first doctor line: the mode and where the data lives.
+func modeCheck(p config.Paths) Check {
+	root := p.Repo
+	if home, err := os.UserHomeDir(); err == nil && home != "" && strings.HasPrefix(root, home+string(filepath.Separator)) {
+		root = "~" + strings.TrimPrefix(root, home)
+	}
+	return Check{Status: "INFO", Label: "Mode", Detail: p.Mode.String() + " \u00b7 Data: " + root}
 }
 
 // RunCheck prints every check line through notify, records the action and
