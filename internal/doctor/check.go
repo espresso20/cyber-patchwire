@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strings"
 	"syscall"
+	"time"
 
 	"github.com/espresso20/cyber-patchwire/internal/actionlog"
 	"github.com/espresso20/cyber-patchwire/internal/build"
@@ -17,6 +18,7 @@ import (
 	"github.com/espresso20/cyber-patchwire/internal/importer"
 	"github.com/espresso20/cyber-patchwire/internal/modarchive"
 	"github.com/espresso20/cyber-patchwire/internal/mods"
+	"github.com/espresso20/cyber-patchwire/internal/saves"
 	"github.com/espresso20/cyber-patchwire/internal/state"
 	"github.com/espresso20/cyber-patchwire/internal/steam"
 )
@@ -200,6 +202,10 @@ func Checks(p config.Paths, r Runner, steamUserdata string) ([]Check, error) {
 		add("PASS", "free disk space", fmt.Sprintf("%.1f GB free", freeGB))
 	}
 
+	if label, status, detail, ok := saveBackupCheck(p); ok {
+		add(status, label, detail)
+	}
+
 	if rc, _, _ := r.Run([]string{"pgrep", "-x", "steam_osx"}, 0); rc == 0 {
 		add("PASS", "Steam", "running")
 	} else {
@@ -209,6 +215,22 @@ func Checks(p config.Paths, r Runner, steamUserdata string) ([]Check, error) {
 	status, detail := LaunchOptionsCheck(steamUserdata)
 	add(status, "steam launch options", detail)
 	return out, nil
+}
+
+// saveBackupCheck says how many save backups there are. A WARN when saves
+// exist and no backup does; nothing when there are neither.
+func saveBackupCheck(p config.Paths) (label, status, detail string, ok bool) {
+	in, err := saves.ForPaths(p).Info()
+	if err != nil {
+		return "Save backups", "WARN", "could not read: " + err.Error(), true
+	}
+	switch {
+	case in.Newest != nil:
+		return "Save backups", "INFO", fmt.Sprintf("%d, newest %s", in.BackupCount, saves.Ago(time.Now(), *in.Newest)), true
+	case in.Count > 0:
+		return "Save backups", "WARN", "No save backups yet. Run: patchwire saves backup", true
+	}
+	return "", "", "", false
 }
 
 // LaunchOptionsCheck reads -skipStartScreen from the app's launch options in
