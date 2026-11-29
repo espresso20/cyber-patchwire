@@ -43,16 +43,19 @@ type FileInfo struct {
 
 // Report is what Inspect found in one download.
 type Report struct {
-	File     string    `json:"file"`     // path of the archive
-	Filename string    `json:"filename"` // its base name
-	Name     string    `json:"name"`
-	Slug     string    `json:"slug"`
-	NexusID  int       `json:"nexus_id,omitempty"`
-	Version  string    `json:"version,omitempty"`
-	Uploaded time.Time `json:"uploaded,omitzero"`   // from the Nexus file name
-	Modified time.Time `json:"downloaded,omitzero"` // file modification time
-	Kind     Kind      `json:"kind"`
-	Verdict  Verdict   `json:"verdict"`
+	File     string `json:"file"`     // path of the archive
+	Filename string `json:"filename"` // its base name
+	Name     string `json:"name"`
+	Slug     string `json:"slug"`
+	NexusID  int    `json:"nexus_id,omitempty"`
+	Version  string `json:"version,omitempty"`
+	// Uploaded is the upload time in the Nexus file name and Modified the file's
+	// own time, both RFC 3339 or empty. They are strings so the app's generated
+	// bindings need no time type.
+	Uploaded string  `json:"uploaded,omitempty"`
+	Modified string  `json:"downloaded,omitempty"`
+	Kind     Kind    `json:"kind"`
+	Verdict  Verdict `json:"verdict"`
 	// Reasons are plain sentences. They explain a refusal, and say what an
 	// update replaces.
 	Reasons []string   `json:"reasons"`
@@ -114,7 +117,7 @@ func (im *Importer) inspect(file string) (Report, *plan, error) {
 	nn := ParseFilename(file)
 	rep := Report{
 		File: file, Filename: filepath.Base(file), Name: nn.Name, Slug: Slug(nn.Name),
-		NexusID: nn.ModID, Version: nn.Version, Uploaded: nn.Uploaded, Modified: info.ModTime(),
+		NexusID: nn.ModID, Version: nn.Version, Uploaded: rfc3339(nn.Uploaded), Modified: rfc3339(info.ModTime()),
 		Kind: KindUnknown, Verdict: VerdictRefused, SHA256: sum, Reasons: []string{}, Files: []FileInfo{},
 	}
 
@@ -178,6 +181,13 @@ func (im *Importer) inspect(file string) (Report, *plan, error) {
 		pl.manifest.Enabled = replaces.Enabled
 	}
 	return rep, pl, nil
+}
+
+func rfc3339(t time.Time) string {
+	if t.IsZero() {
+		return ""
+	}
+	return t.Format(time.RFC3339)
 }
 
 func versionText(v string) string {
