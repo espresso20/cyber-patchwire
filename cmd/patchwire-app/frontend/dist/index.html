@@ -380,6 +380,33 @@ ol.todo li::marker { font-family: var(--font-mono); color: var(--amber); }
 @keyframes jitter { 0%, 44% { transform: none; } 45% { transform: translate(3px, 0); } 53% { transform: translate(-3px, 1px); } 61% { transform: translate(2px, 0); } 69%, 100% { transform: none; } }
 .splash-hint { position: absolute; bottom: 22px; left: 0; right: 0; text-align: center; font: 500 11px var(--font-mono); letter-spacing: .2em; color: var(--dim-2); text-transform: uppercase; }
 
+
+/* ---------- saves ---------- */
+.sv-head { margin-top: 0; max-width: 880px; }
+.sv-path { font-size: 13px; color: var(--dim); overflow-wrap: anywhere; }
+.sv-facts { display: flex; flex-wrap: wrap; gap: 4px 22px; margin-top: 8px; font: 500 15px var(--font-mono); }
+.sv-toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+.sv-toggle .switch { flex: none; }
+.sv-make { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.sv-make input { flex: 1 1 220px; min-width: 0; background: #07070D; border: 1px solid var(--line-2); padding: 9px 12px; font: 500 14px var(--font-mono); color: var(--text); }
+.sv-make input:focus-visible { outline: 2px solid var(--cyan); outline-offset: 1px; }
+.sv-msg { margin-top: 10px; font: 500 13px var(--font-mono); color: var(--amber); }
+.sv-msg:empty { display: none; }
+.sv-msg.ok { color: var(--ok); }
+.sv-msg.bad { color: var(--red); }
+.sv-card { --c: 12px; --fill: var(--panel-2); --edge: var(--line); padding: 14px 16px; }
+.sv-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; }
+.sv-when { font: 700 15px var(--font-display); letter-spacing: .08em; text-transform: uppercase; }
+.sv-label { color: var(--text); overflow-wrap: anywhere; min-width: 0; }
+.sv-facts2 { font: 500 12.5px var(--font-mono); color: var(--dim); margin-top: 6px; }
+.sv-row { display: flex; flex-wrap: wrap; gap: 8px 10px; margin-top: 12px; }
+.sv-note { margin-top: 10px; color: var(--text); font-size: 13.5px; max-width: 64ch; }
+.sv-note:empty { display: none; }
+.sv-note .btn { margin-top: 8px; }
+.tag.reason-pre-build { color: var(--cyan); }
+.tag.reason-pre-restore { color: var(--amber); }
+.tag.reason-manual { color: var(--ok); }
+
 /* ---------- phones ---------- */
 @media (max-width: 900px) {
   .mods-grid { grid-template-columns: minmax(0, 1fr); }
@@ -425,6 +452,7 @@ ol.todo li::marker { font-family: var(--font-mono); color: var(--amber); }
       <a class="cut gl" href="#mods" data-screen="mods" aria-current="page"><span class="idx">01</span><span class="lbl gt">Mods</span></a>
       <a class="cut gl" href="#setup" data-screen="setup"><span class="idx">02</span><span class="lbl gt">Setup</span><span class="badge" id="badge-setup" hidden>1</span></a>
       <a class="cut gl" href="#doctor" data-screen="doctor"><span class="idx">03</span><span class="lbl gt">Doctor</span><span class="badge" id="badge-doctor" hidden>1</span></a>
+      <a class="cut gl" href="#saves" data-screen="saves"><span class="idx">04</span><span class="lbl gt">Saves</span></a>
     </nav>
     <div class="side-foot"><b>PATCHWIRE</b><br>macOS</div>
   </aside>
@@ -492,6 +520,25 @@ ol.todo li::marker { font-family: var(--font-mono); color: var(--amber); }
           </div>
         </div>
       </div>
+    </section>
+
+    <section class="screen" id="screen-saves" aria-labelledby="h-saves" hidden>
+      <div class="screen-head"><h1 id="h-saves">Saves // Insurance</h1><p>Your saves, backed up before every build. Restore one if a mod or a crash eats a playthrough.</p></div>
+      <div class="card cut sv-head">
+        <div class="sv-path mono" id="sv-path"></div>
+        <div class="sv-facts"><span id="sv-count"></span><span id="sv-last"></span></div>
+        <div class="sv-toggle">
+          <label for="sv-toggle" id="sv-toggle-l">Back up saves before every build</label>
+          <button class="switch" id="sv-toggle" type="button" role="switch" aria-checked="true" aria-labelledby="sv-toggle-l"></button>
+        </div>
+        <div class="sv-make">
+          <input id="sv-label" type="text" maxlength="60" autocomplete="off" spellcheck="false" placeholder="Label (optional)" aria-label="Label for this backup, optional">
+          <button class="btn cut gl" id="sv-backup" type="button"><span class="gt">Back up now</span></button>
+        </div>
+        <div class="sv-msg" id="sv-msg" role="status"></div>
+      </div>
+      <div class="panel-h"><h2>Backups</h2></div>
+      <div class="stack" id="sv-list"></div>
     </section>
   </main>
 </div>
@@ -619,6 +666,13 @@ const api = (function () {
     scanDownloads: function (dir) { return go().ScanDownloads(dir); },
     installDownload: function (path) { return go().InstallDownload(path); },
     removeDownload: function (id) { return go().RemoveDownload(id); },
+    savesInfo: function () { return go().SavesInfo(); },
+    listBackups: function () { return go().ListBackups(); },
+    backupNow: function (label) { return go().BackupNow(label); },
+    restoreBackup: function (id) { return go().RestoreBackup(id); },
+    deleteBackup: function (id) { return go().DeleteBackup(id); },
+    setBackupBeforeBuild: function (on) { return go().SetBackupBeforeBuild(on); },
+    revealBackup: function (id) { return go().RevealBackup(id); },
     openURL: function (url) { if (window.runtime && window.runtime.BrowserOpenURL) window.runtime.BrowserOpenURL(url); },
     // Wails reports real paths for files dropped on the window; HTML5 dataTransfer does not in WKWebView.
     onFileDrop: function (fn) { if (window.runtime && window.runtime.OnFileDrop) window.runtime.OnFileDrop(fn, false); },
@@ -725,6 +779,7 @@ if (!NO_DOM) {
     refreshBadges();
     if (ui.shown === "setup") renderSetup();
     if (ui.shown === "doctor") renderDoctor();
+    if (ui.shown === "saves") renderSaves(true);
   }
   $("btn-build").addEventListener("click", function () { runJob("build"); });
   $("btn-launch").addEventListener("click", function () { runJob("launch"); });
@@ -1360,8 +1415,122 @@ if (!NO_DOM) {
     gone.hidden = false; $("gone-h").setAttribute("tabindex", "-1"); $("gone-h").focus();
   }
 
+  /* --- saves --- */
+  const REASON_TEXT = { "manual": "Manual", "pre-build": "Before build", "pre-restore": "Before restore" };
+  // Decimal units, like Finder and the build line.
+  function bytesText(n) {
+    const units = ["B", "KB", "MB", "GB", "TB"];
+    let f = n, i = 0;
+    while (f >= 1000 && i < units.length - 1) { f /= 1000; i++; }
+    if (i === 0) return n + " B";
+    return (f >= 100 ? f.toFixed(0) : f.toFixed(1)) + " " + units[i];
+  }
+  function agoText(iso) {
+    const t = new Date(iso).getTime();
+    if (isNaN(t)) return "unknown";
+    const s = Math.max(0, (Date.now() - t) / 1000);
+    function u(n, w) { n = Math.floor(n); return n + " " + w + (n === 1 ? "" : "s") + " ago"; }
+    if (s < 60) return "just now";
+    if (s < 3600) return u(s / 60, "minute");
+    if (s < 86400) return u(s / 3600, "hour");
+    if (s < 30 * 86400) return u(s / 86400, "day");
+    return new Date(t).toLocaleDateString();
+  }
+  function whenText(iso) {
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return iso || "unknown";
+    return d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) + " " + d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  }
+  function svSay(text, kind) { const m = $("sv-msg"); m.textContent = text; m.className = "sv-msg" + (kind ? " " + kind : ""); }
+
+  function backupCard(b) {
+    const idle = { timer: null };
+    const restore = h("button", { class: "btn small cut gl", type: "button" }, h("span", { class: "gt", text: "Restore" }));
+    const del = h("button", { class: "btn small danger cut gl", type: "button" }, h("span", { class: "gt", text: "Delete" }));
+    const reveal = h("button", { class: "btn small ghost cut gl", type: "button" }, h("span", { class: "gt", text: "Show in Finder" }));
+    const note = h("div", { class: "sv-note", role: "status" });
+    const err = h("div", { class: "dl-err", role: "alert" });
+    function lapse() { clearTimeout(idle.timer); note.textContent = ""; restore.hidden = false; del.hidden = false; reveal.hidden = false; }
+    function ask(text, label, danger, run) {
+      restore.hidden = true; del.hidden = true; reveal.hidden = true; err.textContent = "";
+      note.textContent = "";
+      note.appendChild(h("div", { text: text }));
+      const go = h("button", { class: "btn small cut gl" + (danger ? " danger" : ""), type: "button" }, h("span", { class: "gt", text: label }));
+      note.appendChild(go);
+      note.appendChild(h("div", { class: "dim", text: " This button goes away in 5 seconds if you do nothing." }));
+      go.focus();
+      clearTimeout(idle.timer); idle.timer = setTimeout(lapse, 5000);
+      go.addEventListener("click", async function () {
+        clearTimeout(idle.timer); go.disabled = true;
+        try { await run(); }
+        catch (e) { lapse(); err.textContent = msgOf(e); }
+      });
+    }
+    restore.addEventListener("click", function () {
+      ask("Restoring replaces every save in the folder with this backup. A backup of your current saves is made first. If Steam Cloud is on, Steam may ask which saves to keep the next time you launch. Choose the local ones.",
+        "Confirm restore", false, async function () {
+          note.textContent = "Restoring\u2026";
+          await api.restoreBackup(b.id);
+          svSay("Saves restored from " + whenText(b.created) + ". A backup of the previous saves was made first.", "ok");
+          await renderSaves(true);
+        });
+    });
+    del.addEventListener("click", function () {
+      ask("This deletes the backup from your disk. It cannot be undone.", "Confirm delete", true, async function () {
+        await api.deleteBackup(b.id);
+        svSay("Backup deleted.", "ok");
+        await renderSaves(true);
+      });
+    });
+    reveal.addEventListener("click", async function () {
+      err.textContent = "";
+      try { await api.revealBackup(b.id); } catch (e) { err.textContent = msgOf(e); }
+    });
+    return h("div", { class: "sv-card cut", "data-id": b.id },
+      h("div", { class: "sv-top" },
+        h("span", { class: "sv-when", text: whenText(b.created) }),
+        h("span", { class: "tag reason-" + b.reason, text: REASON_TEXT[b.reason] || b.reason }),
+        b.label ? h("span", { class: "sv-label", text: b.label }) : null),
+      h("div", { class: "sv-facts2", text: b.saveCount + (b.saveCount === 1 ? " save" : " saves") + " \u00b7 " + bytesText(b.sizeBytes) + " \u2192 " + bytesText(b.zipBytes) }),
+      h("div", { class: "sv-row" }, restore, del, reveal),
+      note, err);
+  }
+
+  async function renderSaves(keepMsg) {
+    if (!keepMsg) svSay("", "");
+    const list = $("sv-list");
+    try {
+      const info = await api.savesInfo();
+      $("sv-path").textContent = info.dir;
+      $("sv-count").textContent = info.exists && info.count > 0 ? info.count + (info.count === 1 ? " save" : " saves") + " \u00b7 " + bytesText(info.sizeBytes) : "No saves found in this folder yet";
+      $("sv-last").textContent = info.lastBackup ? "Last backup: " + agoText(info.lastBackup) : "No backups yet";
+      $("sv-toggle").setAttribute("aria-checked", String(info.backupBeforeBuild));
+      const backups = await api.listBackups();
+      list.textContent = "";
+      if (!backups.length) list.appendChild(h("p", { class: "empty", text: "No backups yet. PatchWire backs up your saves before each build, or click Back up now." }));
+      backups.forEach(function (b) { list.appendChild(backupCard(b)); });
+    } catch (e) { list.textContent = ""; list.appendChild(h("p", { class: "empty", text: msgOf(e) })); }
+  }
+  $("sv-backup").addEventListener("click", async function () {
+    const btn = $("sv-backup"), label = $("sv-label");
+    btn.disabled = true; svSay("Backing up\u2026", "");
+    try {
+      const b = await api.backupNow(label.value);
+      label.value = "";
+      svSay("Backed up " + b.saveCount + (b.saveCount === 1 ? " save" : " saves") + " (" + bytesText(b.sizeBytes) + " \u2192 " + bytesText(b.zipBytes) + ").", "ok");
+      await renderSaves(true);
+    } catch (e) { svSay(msgOf(e), "bad"); }
+    btn.disabled = false;
+  });
+  $("sv-toggle").addEventListener("click", async function () {
+    const sw = $("sv-toggle"), want = sw.getAttribute("aria-checked") !== "true";
+    sw.setAttribute("aria-checked", String(want));
+    try { await api.setBackupBeforeBuild(want); svSay(want ? "Saves will be backed up before every build." : "Saves will not be backed up before builds.", "ok"); }
+    catch (e) { sw.setAttribute("aria-checked", String(!want)); svSay(msgOf(e), "bad"); }
+  });
+
   /* --- routing --- */
-  const SCREENS = ["mods", "setup", "doctor"];
+  const SCREENS = ["mods", "setup", "doctor", "saves"];
   function route() {
     const name = (location.hash || "").replace("#", "");
     const screen = SCREENS.indexOf(name) >= 0 ? name : "mods";
@@ -1373,6 +1542,7 @@ if (!NO_DOM) {
     });
     if (screen === "setup") renderSetup();
     if (screen === "doctor") renderDoctor();
+    if (screen === "saves") renderSaves();
     window.scrollTo(0, 0);
   }
   document.querySelectorAll(".nav a").forEach(function (a) { a.addEventListener("click", function () { flick(a); }); });
