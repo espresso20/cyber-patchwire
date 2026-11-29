@@ -5,7 +5,7 @@
  *   <a href="#saves"> to open a screen, <a href="#help/<id>"> to open a page,
  *   <div class="hp-call tip|warn|danger"><span class="hp-ctag">TAG</span><div>text</div></div>.
  * Nothing here is fetched and nothing runs, so the same text can be exported to a wiki.
- * Every statement is checked against the code; see the accuracy notes in the commit message.
+ * Every statement was checked against the code. Re-check the code before changing a claim.
  */
 const HELP_PAGES = [
   {
