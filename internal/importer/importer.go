@@ -165,6 +165,7 @@ func (im *Importer) inspect(file string) (Report, *plan, error) {
 			rep.Installed = m
 			rep.Reasons = []string{"Already installed."}
 			rep.Files, _ = filesOf(c.Wanted, sizes, im.deployDest(m.Slug))
+			rep.Size = filesSize(rep.Files)
 			return rep, nil, nil
 		}
 		if nn.ModID != 0 && m.NexusID == nn.ModID {
