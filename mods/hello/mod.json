@@ -6,5 +6,5 @@
     "A test that shows the message \"patchwire: hello mod loaded\" on screen about 5 seconds after you load a save.",
     "It does not change your character. If you see the message, PatchWire's mods are working. You can turn it off once you have seen it."
   ],
-  "enabled": true
+  "enabled": false
 }
