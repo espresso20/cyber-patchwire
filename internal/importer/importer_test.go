@@ -319,3 +319,13 @@ func TestInspectRejectsNonArchives(t *testing.T) {
 		t.Fatal("want an error for a missing file")
 	}
 }
+
+func TestArchiveLayoutsAllReportTheSameDestination(t *testing.T) {
+	for _, src := range []string{"archive/pc/mod/Song.archive", "archive/Mac/mod/Song.archive", "Song.archive"} {
+		e := newEnv(t)
+		r := inspectOne(t, e, files(src, "a")...)
+		if r.Verdict != VerdictOK || r.Kind != KindArchive || len(r.Files) != 1 || r.Files[0].Dest != "archive/Mac/mod/Song.archive" {
+			t.Fatalf("%s: %s %s %+v %s", src, r.Verdict, r.Kind, r.Files, joined(r))
+		}
+	}
+}

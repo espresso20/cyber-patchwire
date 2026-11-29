@@ -75,3 +75,30 @@ func TestBisectCanFindADownloadedCulprit(t *testing.T) {
 		t.Fatalf("the original set was not restored: %d enabled", len(cat.Enabled()))
 	}
 }
+
+func TestCheckListsUnmanagedArchivesAsInfo(t *testing.T) {
+	g := newTestGame(t)
+	g.addMod("a", true)
+	if err := os.MkdirAll(g.p.ArchiveDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, n := range []string{"Main Menu Music.archive", ".DS_Store", "notes.txt"} {
+		if err := os.WriteFile(filepath.Join(g.p.ArchiveDir, n), []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	env, _, runner, _ := g.env()
+	checks, _, err := CheckReport(g.p, runner, env.SteamUserdata)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []Check
+	for _, c := range checks {
+		if c.Label == "archive files" {
+			got = append(got, c)
+		}
+	}
+	if len(got) != 1 || got[0].Status != "INFO" || got[0].Detail != "Not managed by PatchWire: Main Menu Music.archive" {
+		t.Fatalf("archive checks: %+v", got)
+	}
+}
