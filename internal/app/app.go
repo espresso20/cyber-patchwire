@@ -1,0 +1,499 @@
+// Package app is the back end of the desktop app. Its methods are bound to the
+// window by Wails, so every exported method on App is callable from the page.
+// It holds no logic of its own for mods, builds or the game: it calls the same
+// code the terminal app calls, through the same Backend.
+package app
+
+import (
+	"errors"
+	"fmt"
+	"strings"
+	"sync"
+
+	"github.com/espresso20/cyber-patchwire/internal/build"
+	"github.com/espresso20/cyber-patchwire/internal/doctor"
+	"github.com/espresso20/cyber-patchwire/internal/game"
+	"github.com/espresso20/cyber-patchwire/internal/mods"
+	"github.com/espresso20/cyber-patchwire/internal/setup"
+	"github.com/espresso20/cyber-patchwire/internal/state"
+	"github.com/espresso20/cyber-patchwire/internal/tui"
+)
+
+// Backend is the part of the terminal app's backend this app uses, plus three
+// small reads for the status strip and the log. tui.Real is the real one (see
+// NewReal); tests use a fake.
+type Backend interface {
+	Catalog() (mods.Catalog, error)
+	SetEnabled(name string, on bool) error
+	SetSetting(mod, key string, v mods.Value) error
+	ResetSetting(mod, key string) error
+	Build(s tui.Session) (build.Result, error)
+	Launch(s tui.Session) (game.LaunchResult, error)
+	// Pending reports whether the next build would rebuild.
+	Pending() bool
+	Setup() []setup.Step
+	Checks() ([]doctor.Check, int, error)
+	GameVersion() string
+	// RedscriptVersion is the compiler version from the newest build log.
+	RedscriptVersion() string
+	LastBuild() (*state.Build, error)
+	// LogLines is the tail of the newest build log.
+	LogLines(limit int) []string
+}
+
+// App is what the window talks to.
+type App struct {
+	be Backend
+
+	// Emit sends an event to the page. Wails sets it at startup. It may be nil.
+	Emit func(event string, data ...any)
+
+	// mu serialises everything that writes, so a slider tick cannot land in
+	// the middle of a build.
+	mu      sync.Mutex
+	running bool
+}
+
+// New returns an App over be.
+func New(be Backend) *App { return &App{be: be} }
+
+// ErrBusy is returned while a build is running.
+var ErrBusy = errors.New("a build is already running")
+
+// EventBuildLine carries one line of build output, as a string.
+const EventBuildLine = "build:line"
+
+func (a *App) emit(event string, data ...any) {
+	if a.Emit != nil {
+		a.Emit(event, data...)
+	}
+}
+
+// RangeInfo is one tier of a setting's note.
+type RangeInfo struct {
+	UpTo *float64 `json:"up_to,omitempty"`
+	Tone string   `json:"tone"`
+	Text string   `json:"text"`
+}
+
+// SettingInfo is one setting, in the shape the page draws.
+type SettingInfo struct {
+	Key     string      `json:"key"`
+	Type    string      `json:"type"`
+	Default any         `json:"default"`
+	Min     *float64    `json:"min,omitempty"`
+	Max     *float64    `json:"max,omitempty"`
+	Step    float64     `json:"step"`
+	Unit    string      `json:"unit,omitempty"`
+	Label   string      `json:"label"`
+	Help    string      `json:"help"`
+	Details []string    `json:"details,omitempty"`
+	Preview []string    `json:"preview,omitempty"`
+	Ranges  []RangeInfo `json:"ranges,omitempty"`
+}
+
+// ModInfo is one mod with its current values.
+type ModInfo struct {
+	ID       string         `json:"id"`
+	Title    string         `json:"title"`
+	Summary  string         `json:"summary"` // template, {value} still in it
+	About    []string       `json:"about"`
+	Enabled  bool           `json:"enabled"`
+	Settings []SettingInfo  `json:"settings"`
+	Values   map[string]any `json:"values"`
+	Warnings []string       `json:"warnings,omitempty"`
+}
+
+func modInfo(m mods.Mod) ModInfo {
+	info := ModInfo{
+		ID: m.Name, Title: m.Title, Summary: m.SummaryTemplate, About: m.About,
+		Enabled: m.Enabled, Values: m.Values, Warnings: m.Warnings,
+		Settings: make([]SettingInfo, 0, len(m.Settings)),
+	}
+	if info.About == nil {
+		info.About = []string{}
+	}
+	for _, s := range m.Settings {
+		si := SettingInfo{
+			Key: s.Key, Type: string(s.Kind), Default: s.Default, Min: s.Min, Max: s.Max,
+			Step: s.Step, Unit: s.Unit, Label: s.Label, Help: s.Help,
+			Details: s.Details, Preview: s.Preview,
+		}
+		for _, r := range s.Ranges {
+			si.Ranges = append(si.Ranges, RangeInfo{UpTo: r.UpTo, Tone: r.Tone, Text: r.Text})
+		}
+		info.Settings = append(info.Settings, si)
+	}
+	return info
+}
+
+// ListMods returns every valid mod with its settings and current values.
+func (a *App) ListMods() ([]ModInfo, error) {
+	cat, err := a.be.Catalog()
+	if err != nil {
+		return nil, err
+	}
+	out := make([]ModInfo, 0, len(cat.Mods))
+	for _, m := range cat.Mods {
+		out = append(out, modInfo(m))
+	}
+	return out, nil
+}
+
+// SetEnabled turns a mod on or off.
+func (a *App) SetEnabled(id string, on bool) error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.be.SetEnabled(id, on)
+}
+
+// ValueResult is what the page gets back after a value is saved: the value as
+// stored (rounded and clamped) and the summary line redrawn for it.
+type ValueResult struct {
+	Value   any    `json:"value"`
+	Summary string `json:"summary"`
+}
+
+func (a *App) find(id, key string) (mods.Mod, mods.Setting, error) {
+	cat, err := a.be.Catalog()
+	if err != nil {
+		return mods.Mod{}, mods.Setting{}, err
+	}
+	for _, m := range cat.Mods {
+		if m.Name != id {
+			continue
+		}
+		for _, s := range m.Settings {
+			if s.Key == key {
+				return m, s, nil
+			}
+		}
+		return mods.Mod{}, mods.Setting{}, fmt.Errorf("%s has no setting %q", id, key)
+	}
+	return mods.Mod{}, mods.Setting{}, fmt.Errorf("no mod named %q", id)
+}
+
+// SetValue saves a number for a setting. It is rounded to the setting's step
+// and clamped to its range, the way the terminal app's slider does it, so
+// the page can send whatever the slider holds.
+func (a *App) SetValue(id, key string, v float64) (ValueResult, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	_, s, err := a.find(id, key)
+	if err != nil {
+		return ValueResult{}, err
+	}
+	if s.Kind == mods.KindBool {
+		return ValueResult{}, fmt.Errorf("%s.%s is on or off, not a number", id, key)
+	}
+	if err := a.be.SetSetting(id, key, s.Normalize(v)); err != nil {
+		return ValueResult{}, err
+	}
+	return a.result(id, s)
+}
+
+// ResetValue puts a setting back to its default and returns that default.
+func (a *App) ResetValue(id, key string) (ValueResult, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	_, s, err := a.find(id, key)
+	if err != nil {
+		return ValueResult{}, err
+	}
+	if err := a.be.ResetSetting(id, key); err != nil {
+		return ValueResult{}, err
+	}
+	return a.result(id, s)
+}
+
+// result re-reads the mod, so the page shows what was stored, not what it sent.
+func (a *App) result(id string, s mods.Setting) (ValueResult, error) {
+	m, _, err := a.find(id, s.Key)
+	if err != nil {
+		return ValueResult{}, err
+	}
+	return ValueResult{Value: m.Values[s.Key], Summary: m.Summary}, nil
+}
+
+// Build states, as the page reads them.
+const (
+	BuildOK      = "ok"
+	BuildPending = "pending"
+	BuildFailed  = "failed"
+	BuildNever   = "never"
+)
+
+// StatusInfo feeds the strip along the top of the window.
+type StatusInfo struct {
+	Game       string `json:"game"`
+	Redscript  string `json:"redscript"`
+	ModsOn     int    `json:"modsOn"`
+	ModsTotal  int    `json:"modsTotal"`
+	BuildState string `json:"buildState"` // ok, pending, failed or never
+	BuildOK    bool   `json:"buildOk"`    // true only when BuildState is ok
+	LastBuild  string `json:"lastBuild"`  // RFC 3339, "" when never built
+}
+
+// Status reads the strip. Pending comes from build.WouldRebuild, the same
+// test the terminal app uses: the mods or their values differ from the last
+// successful build, or the live cache is not the one that build wrote.
+func (a *App) Status() (StatusInfo, error) {
+	cat, err := a.be.Catalog()
+	if err != nil {
+		return StatusInfo{}, err
+	}
+	last, err := a.be.LastBuild()
+	if err != nil {
+		return StatusInfo{}, err
+	}
+	st := StatusInfo{
+		Game:      orDash(a.be.GameVersion()),
+		Redscript: orDash(a.be.RedscriptVersion()),
+		ModsOn:    len(cat.Enabled()),
+		ModsTotal: len(cat.Mods),
+	}
+	switch {
+	case last == nil:
+		st.BuildState = BuildNever
+	case last.Result == "failed":
+		st.BuildState = BuildFailed
+		st.LastBuild = last.Time
+	case a.be.Pending():
+		st.BuildState = BuildPending
+		st.LastBuild = last.Time
+	default:
+		st.BuildState = BuildOK
+		st.LastBuild = last.Time
+	}
+	st.BuildOK = st.BuildState == BuildOK
+	return st, nil
+}
+
+func orDash(s string) string {
+	if s == "" {
+		return "unknown"
+	}
+	return s
+}
+
+// BuildResult is the outcome of Build or Launch.
+type BuildResult struct {
+	OK       bool     `json:"ok"`
+	Skipped  bool     `json:"skipped"` // nothing had changed, so nothing was compiled
+	Launched bool     `json:"launched"`
+	Mods     int      `json:"mods"`
+	Warnings int      `json:"warnings"`
+	Line     string   `json:"line"`  // the one line to show on success
+	Error    string   `json:"error"` // plain text, "" on success
+	Output   []string `json:"output"`
+	LogPath  string   `json:"logPath,omitempty"`
+}
+
+// session answers the build code's questions. The desktop app never confirms
+// anything on its own, so every question is a no.
+type session struct {
+	emit func(string, ...any)
+	mu   sync.Mutex
+	out  []string
+}
+
+func (s *session) Say(line string) {
+	s.mu.Lock()
+	s.out = append(s.out, line)
+	s.mu.Unlock()
+	s.emit(EventBuildLine, line)
+}
+
+func (*session) Confirm(string) bool { return false }
+
+func (*session) Input(string) (string, error) { return "", errors.New("no input in this view") }
+
+func (s *session) lines() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]string{}, s.out...)
+}
+
+func (a *App) begin() (*session, error) {
+	a.mu.Lock()
+	if a.running {
+		a.mu.Unlock()
+		return nil, ErrBusy
+	}
+	a.running = true
+	a.mu.Unlock()
+	return &session{emit: a.emit}, nil
+}
+
+func (a *App) end() {
+	a.mu.Lock()
+	a.running = false
+	a.mu.Unlock()
+}
+
+// Build runs the real build. Output lines go to the page as "build:line"
+// events while it runs. A failed build is a result with OK false and the
+// text in Error, not a returned error; an error means it could not start.
+func (a *App) Build() (BuildResult, error) {
+	sess, err := a.begin()
+	if err != nil {
+		return BuildResult{}, err
+	}
+	defer a.end()
+	res, err := a.be.Build(sess)
+	if err != nil {
+		return BuildResult{}, err
+	}
+	return a.describe(res, sess), nil
+}
+
+// Launch builds when something changed, then starts the game through Steam.
+func (a *App) Launch() (BuildResult, error) {
+	sess, err := a.begin()
+	if err != nil {
+		return BuildResult{}, err
+	}
+	defer a.end()
+	lr, err := a.be.Launch(sess)
+	if err != nil {
+		return BuildResult{}, err
+	}
+	out := a.describe(lr.Build, sess)
+	if lr.Failed {
+		out.OK = false
+		return out, nil
+	}
+	out.Launched = lr.Built
+	if out.Launched {
+		out.Line += " Starting the game through Steam."
+	}
+	return out, nil
+}
+
+func (a *App) describe(res build.Result, sess *session) BuildResult {
+	out := BuildResult{Output: sess.lines(), LogPath: res.LogPath, Mods: len(res.Enabled)}
+	if res.Warnings != nil {
+		out.Warnings = *res.Warnings
+	}
+	switch res.Status {
+	case "ok":
+		out.OK = true
+		out.Line = fmt.Sprintf("Build preem. %s slotted, %s", plural(out.Mods, "mod"), plural(out.Warnings, "warning"))
+	case "skipped":
+		out.OK, out.Skipped = true, true
+		out.Line = fmt.Sprintf("Nothing changed. %s already slotted.", plural(out.Mods, "mod"))
+	case "cancelled":
+		out.Error = "The build was cancelled. Nothing was changed."
+	default:
+		out.Error = failureText(res, out.Output)
+	}
+	return out
+}
+
+func failureText(res build.Result, output []string) string {
+	text := "The build failed."
+	if res.Errors != nil && *res.Errors > 0 {
+		text = fmt.Sprintf("The build failed with %s.", plural(*res.Errors, "error"))
+	}
+	var detail []string
+	for _, l := range output {
+		if strings.Contains(l, "ERROR") || strings.Contains(strings.ToLower(l), "error") {
+			detail = append(detail, l)
+		}
+	}
+	if len(detail) > 0 {
+		text += " " + strings.Join(detail[:min(len(detail), 3)], " ")
+	}
+	if res.LogPath != "" {
+		text += " Log: " + res.LogPath
+	}
+	return text
+}
+
+func plural(n int, word string) string {
+	if n == 1 {
+		return fmt.Sprintf("%d %s", n, word)
+	}
+	return fmt.Sprintf("%d %ss", n, word)
+}
+
+// StepInfo is one Setup step.
+type StepInfo struct {
+	Key    string   `json:"key"`
+	Title  string   `json:"title"`
+	State  string   `json:"state"` // done, needed, blocked or unknown
+	Detail string   `json:"detail"`
+	What   string   `json:"what,omitempty"`
+	Todo   []string `json:"todo,omitempty"`
+	Action string   `json:"action,omitempty"`
+	Copy   string   `json:"copy,omitempty"`
+}
+
+// SetupSteps runs the read-only setup checks.
+func (a *App) SetupSteps() []StepInfo {
+	steps := a.be.Setup()
+	out := make([]StepInfo, 0, len(steps))
+	for _, s := range steps {
+		si := StepInfo{
+			Key: s.Key, Title: s.Title, Detail: s.Detail, What: s.What, Todo: s.Todo, Action: s.Action,
+			State: map[setup.State]string{setup.Done: "done", setup.Needed: "needed", setup.Blocked: "blocked"}[s.State],
+		}
+		if si.State == "" {
+			si.State = "unknown"
+		}
+		if s.Action == "copy_launch_option" {
+			si.Copy = setup.LaunchOption
+		}
+		out = append(out, si)
+	}
+	return out
+}
+
+// CheckInfo is one Doctor check.
+type CheckInfo struct {
+	Title  string   `json:"title"`
+	State  string   `json:"state"` // ok, warn, fail or info
+	Detail string   `json:"detail"`
+	Extra  []string `json:"extra,omitempty"`
+}
+
+// DoctorChecks runs the read-only health checks.
+func (a *App) DoctorChecks() ([]CheckInfo, error) {
+	checks, _, err := a.be.Checks()
+	if err != nil {
+		return nil, err
+	}
+	out := make([]CheckInfo, 0, len(checks))
+	for _, c := range checks {
+		state := map[string]string{"PASS": "ok", "WARN": "warn", "FAIL": "fail"}[c.Status]
+		if state == "" {
+			state = "info"
+		}
+		out = append(out, CheckInfo{Title: c.Label, State: state, Detail: c.Detail, Extra: c.Extra})
+	}
+	return out, nil
+}
+
+// LogLine is one line of the log panel. Level is info, warn, error or "".
+type LogLine struct {
+	Level string `json:"level"`
+	Text  string `json:"text"`
+}
+
+// LogLines is the tail of the newest build log.
+func (a *App) LogLines() []LogLine {
+	var out []LogLine
+	for _, l := range a.be.LogLines(60) {
+		level := ""
+		switch {
+		case strings.HasPrefix(l, "[INFO"):
+			level = "info"
+		case strings.HasPrefix(l, "[WARN"):
+			level = "warn"
+		case strings.HasPrefix(l, "[ERROR"):
+			level = "error"
+		}
+		out = append(out, LogLine{Level: level, Text: l})
+	}
+	return out
+}
