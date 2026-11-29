@@ -84,7 +84,7 @@ func (im *Importer) toMod(m Manifest) (mods.Mod, error) {
 }
 
 func summary(m Manifest) string {
-	parts := []string{"Downloaded"}
+	parts := []string{"downloaded"}
 	if m.Version != "" {
 		parts = append(parts, "v"+m.Version)
 	}

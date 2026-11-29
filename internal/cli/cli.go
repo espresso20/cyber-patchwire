@@ -20,6 +20,7 @@ import (
 	"github.com/espresso20/cyber-patchwire/internal/config"
 	"github.com/espresso20/cyber-patchwire/internal/doctor"
 	"github.com/espresso20/cyber-patchwire/internal/game"
+	"github.com/espresso20/cyber-patchwire/internal/importer"
 	"github.com/espresso20/cyber-patchwire/internal/mods"
 	"github.com/espresso20/cyber-patchwire/internal/setup"
 	"github.com/espresso20/cyber-patchwire/internal/ui"
@@ -105,7 +106,7 @@ func (a *App) root() *cobra.Command {
 		SilenceErrors: true,
 	}
 	root.PersistentFlags().BoolVar(&a.noColor, "no-color", false, "plain output: no colour, ASCII borders (also NO_COLOR)")
-	root.AddCommand(a.statusCmd(), a.modsCmd(), a.buildCmd(), a.launchCmd(), a.resetCmd(), a.doctorCmd(), a.setupCmd())
+	root.AddCommand(a.statusCmd(), a.modsCmd(), a.buildCmd(), a.launchCmd(), a.resetCmd(), a.doctorCmd(), a.setupCmd(), a.addCmd())
 	return root
 }
 
@@ -314,7 +315,7 @@ func (a *App) uninstall(yes bool) error {
 func (a *App) modsCmd() *cobra.Command {
 	c := &cobra.Command{
 		Use:   "mods",
-		Short: "list, enable, disable, create, show or edit mods",
+		Short: "list, enable, disable, create, show, edit or remove mods",
 		Args:  cobra.NoArgs,
 		RunE:  func(*cobra.Command, []string) error { return a.modsList() },
 	}
@@ -332,6 +333,7 @@ func (a *App) modsCmd() *cobra.Command {
 		a.settingsCmd(),
 		a.setCmd(),
 		a.editCmd(),
+		a.removeCmd(),
 	)
 	return c
 }
@@ -342,6 +344,17 @@ func (a *App) toggleCmd(verb, short string, enabled bool) *cobra.Command {
 		Short: short,
 		Args:  cobra.ExactArgs(1),
 		RunE: func(_ *cobra.Command, args []string) error {
+			if im := importer.New(a.Paths); im.Has(args[0]) {
+				if err := im.SetEnabled(args[0], enabled); err != nil {
+					return err
+				}
+				word, lead := "disabled", "Jacked out."
+				if enabled {
+					word, lead = "enabled", "Slotted in."
+				}
+				a.say(fmt.Sprintf("%s Downloaded mod '%s' %s. It changes in the game on the next build.", lead, args[0], word))
+				return nil
+			}
 			path, err := mods.SetEnabled(a.Paths.ModsDir, args[0], enabled)
 			if err != nil {
 				return err
@@ -390,6 +403,20 @@ func (a *App) showCmd() *cobra.Command {
 		Short: "list a mod's files",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(_ *cobra.Command, args []string) error {
+			if im := importer.New(a.Paths); im.Has(args[0]) {
+				list, err := im.List()
+				if err != nil {
+					return err
+				}
+				for _, m := range list {
+					if m.Slug == args[0] {
+						for _, f := range m.Files {
+							a.say(f.Path)
+						}
+					}
+				}
+				return nil
+			}
 			files, err := mods.Files(a.Paths.ModsDir, args[0])
 			if err != nil {
 				return err
@@ -502,7 +529,7 @@ func runCommand(argv []string) error {
 }
 
 func (a *App) modsList() error {
-	cat, err := mods.Discover(a.Paths.ModsDir, a.Paths.SettingsFile)
+	cat, err := importer.Discover(a.Paths)
 	if err != nil {
 		return err
 	}
@@ -531,7 +558,7 @@ func (a *App) modsList() error {
 
 // findMod returns the valid mod named name, with its settings resolved.
 func (a *App) findMod(name string) (mods.Mod, error) {
-	cat, err := mods.Discover(a.Paths.ModsDir, a.Paths.SettingsFile)
+	cat, err := importer.Discover(a.Paths)
 	if err != nil {
 		return mods.Mod{}, err
 	}

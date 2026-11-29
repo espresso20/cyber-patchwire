@@ -12,8 +12,8 @@ import (
 
 func withDownloaded(be *fakeBackend) *fakeBackend {
 	be.mods = append(be.mods, mods.Mod{
-		Name: "better-minimap", Title: "Better Minimap", Summary: "Downloaded · v1.0 · Nexus mod 12507",
-		Description: "Downloaded · v1.0 · Nexus mod 12507", Enabled: true, Downloaded: true, Values: map[string]mods.Value{},
+		Name: "better-minimap", Title: "Better Minimap", Summary: "downloaded · v1.0 · Nexus mod 12507",
+		Description: "downloaded · v1.0 · Nexus mod 12507", Enabled: true, Downloaded: true, Values: map[string]mods.Value{},
 	})
 	return be
 }
