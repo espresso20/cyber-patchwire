@@ -13,7 +13,7 @@ import (
 	"github.com/espresso20/cyber-patchwire/internal/build"
 	"github.com/espresso20/cyber-patchwire/internal/config"
 	"github.com/espresso20/cyber-patchwire/internal/doctor"
-	"github.com/espresso20/cyber-patchwire/internal/mods"
+	"github.com/espresso20/cyber-patchwire/internal/importer"
 	"github.com/espresso20/cyber-patchwire/internal/state"
 	"github.com/espresso20/cyber-patchwire/internal/ui"
 )
@@ -241,7 +241,7 @@ func launchOptionStep(steamUserdata string) Step {
 // Action opens the Mods screen.
 func modsStep(p config.Paths) Step {
 	s := Step{Key: "mods", Title: "Choose your mods", State: Done, Action: "open_mods"}
-	cat, err := mods.Discover(p.ModsDir, p.SettingsFile)
+	cat, err := importer.Discover(p)
 	if err != nil {
 		s.Detail = err.Error()
 		return s

@@ -16,7 +16,7 @@ import (
 	"github.com/espresso20/cyber-patchwire/internal/build"
 	"github.com/espresso20/cyber-patchwire/internal/config"
 	"github.com/espresso20/cyber-patchwire/internal/game"
-	"github.com/espresso20/cyber-patchwire/internal/mods"
+	"github.com/espresso20/cyber-patchwire/internal/importer"
 	"github.com/espresso20/cyber-patchwire/internal/state"
 )
 
@@ -471,7 +471,7 @@ func Crash(p config.Paths, r Runner, steamUserdata string, notify func(string), 
 		return 0, err
 	}
 
-	cat, err := mods.Discover(p.ModsDir, p.SettingsFile)
+	cat, err := importer.Discover(p)
 	if err != nil {
 		return 0, err
 	}

@@ -11,7 +11,7 @@ import (
 	"github.com/espresso20/cyber-patchwire/internal/actionlog"
 	"github.com/espresso20/cyber-patchwire/internal/build"
 	"github.com/espresso20/cyber-patchwire/internal/config"
-	"github.com/espresso20/cyber-patchwire/internal/mods"
+	"github.com/espresso20/cyber-patchwire/internal/importer"
 	"github.com/espresso20/cyber-patchwire/internal/state"
 	"github.com/espresso20/cyber-patchwire/internal/ui"
 )
@@ -50,7 +50,7 @@ func Status(p config.Paths) (Snapshot, error) {
 	if err != nil {
 		return Snapshot{}, err
 	}
-	cat, err := mods.Discover(p.ModsDir, p.SettingsFile)
+	cat, err := importer.Discover(p)
 	if err != nil {
 		return Snapshot{}, err
 	}

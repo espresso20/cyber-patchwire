@@ -14,6 +14,7 @@ import (
 	"github.com/espresso20/cyber-patchwire/internal/build"
 	"github.com/espresso20/cyber-patchwire/internal/config"
 	"github.com/espresso20/cyber-patchwire/internal/game"
+	"github.com/espresso20/cyber-patchwire/internal/importer"
 	"github.com/espresso20/cyber-patchwire/internal/mods"
 	"github.com/espresso20/cyber-patchwire/internal/state"
 	"github.com/espresso20/cyber-patchwire/internal/steam"
@@ -150,7 +151,7 @@ func Checks(p config.Paths, r Runner, steamUserdata string) ([]Check, error) {
 		add("PASS", "foreign scripts", "none in r6/scripts outside patchwire/")
 	}
 
-	cat, err := mods.Discover(p.ModsDir, p.SettingsFile)
+	cat, err := importer.Discover(p)
 	if err != nil {
 		return nil, err
 	}

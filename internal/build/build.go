@@ -15,6 +15,7 @@ import (
 
 	"github.com/espresso20/cyber-patchwire/internal/actionlog"
 	"github.com/espresso20/cyber-patchwire/internal/config"
+	"github.com/espresso20/cyber-patchwire/internal/importer"
 	"github.com/espresso20/cyber-patchwire/internal/mods"
 	"github.com/espresso20/cyber-patchwire/internal/state"
 )
@@ -267,12 +268,13 @@ type modSet struct {
 	signature map[string]string
 }
 
-// discoverMods reads the mods folder and settings and builds the signature.
+// discoverMods reads the mods folder, the downloaded mods and the settings,
+// and builds the signature.
 // It only reads, so WouldRebuild can call it too.
 func discoverMods(p config.Paths, zeroMods bool) (modSet, error) {
 	var set modSet
 	if !zeroMods {
-		cat, err := mods.Discover(p.ModsDir, p.SettingsFile)
+		cat, err := importer.Discover(p)
 		if err != nil {
 			return modSet{}, err
 		}

@@ -7,6 +7,7 @@ import (
 	"github.com/espresso20/cyber-patchwire/internal/actionlog"
 	"github.com/espresso20/cyber-patchwire/internal/build"
 	"github.com/espresso20/cyber-patchwire/internal/config"
+	"github.com/espresso20/cyber-patchwire/internal/importer"
 	"github.com/espresso20/cyber-patchwire/internal/mods"
 	"github.com/espresso20/cyber-patchwire/internal/state"
 )
@@ -89,13 +90,19 @@ func saveSession(p config.Paths, sess map[string]any) error {
 // setEnabledFlags sets the enabled flag of each named mod, writing mod.json
 // only where the flag changes.
 func setEnabledFlags(p config.Paths, wanted map[string]bool) error {
-	cat, err := mods.Discover(p.ModsDir, p.SettingsFile)
+	cat, err := importer.Discover(p)
 	if err != nil {
 		return err
 	}
 	for _, m := range cat.Mods {
 		want, ok := wanted[m.Name]
 		if !ok || m.Enabled == want {
+			continue
+		}
+		if m.Downloaded {
+			if err := importer.New(p).SetEnabled(m.Name, want); err != nil {
+				return err
+			}
 			continue
 		}
 		if _, err := mods.SetEnabled(p.ModsDir, m.Name, want); err != nil {
@@ -106,7 +113,7 @@ func setEnabledFlags(p config.Paths, wanted map[string]bool) error {
 }
 
 func restoreOriginal(p config.Paths, original []string) error {
-	cat, err := mods.Discover(p.ModsDir, p.SettingsFile)
+	cat, err := importer.Discover(p)
 	if err != nil {
 		return err
 	}
@@ -165,7 +172,7 @@ func Bisect(p config.Paths, env Env, abort bool) (int, error) {
 	}
 
 	if sess == nil {
-		cat, err := mods.Discover(p.ModsDir, p.SettingsFile)
+		cat, err := importer.Discover(p)
 		if err != nil {
 			return 0, err
 		}
