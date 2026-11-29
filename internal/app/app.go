@@ -32,6 +32,16 @@ type Backend interface {
 	// Pending reports whether the next build would rebuild.
 	Pending() bool
 	Setup() []setup.Step
+	// FindGames lists the game folders found in Steam, Applications and GOG.
+	FindGames() []setup.Candidate
+	// SetGameDir checks dir, saves it as game_dir and reloads the paths.
+	SetGameDir(dir string) error
+	// InstallRedscript downloads and installs the pinned redscript release.
+	InstallRedscript(s tui.Session) error
+	Reset(s tui.Session) error
+	ResetPreview() []string
+	Uninstall(s tui.Session) error
+	UninstallPreview() []string
 	Checks() ([]doctor.Check, int, error)
 	GameVersion() string
 	// RedscriptVersion is the compiler version from the newest build log.
@@ -52,6 +62,13 @@ type App struct {
 	// the middle of a build.
 	mu      sync.Mutex
 	running bool
+	// gone is set once Uninstall has succeeded. Nothing that writes runs
+	// after that, so a stale window cannot rebuild what was just removed.
+	gone bool
+
+	// PickDir opens the system folder chooser and returns the folder, or ""
+	// when the person cancels. main sets it. It may be nil.
+	PickDir func() (string, error)
 }
 
 // New returns an App over be.
@@ -59,6 +76,9 @@ func New(be Backend) *App { return &App{be: be} }
 
 // ErrBusy is returned while a build is running.
 var ErrBusy = errors.New("a build is already running")
+
+// ErrUninstalled is returned by everything that writes once Uninstall has run.
+var ErrUninstalled = errors.New("PatchWire has been uninstalled. Close and reopen the app to start again")
 
 // EventBuildLine carries one line of build output, as a string.
 const EventBuildLine = "build:line"
@@ -144,6 +164,9 @@ func (a *App) ListMods() ([]ModInfo, error) {
 func (a *App) SetEnabled(id string, on bool) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	if a.gone {
+		return ErrUninstalled
+	}
 	return a.be.SetEnabled(id, on)
 }
 
@@ -173,20 +196,36 @@ func (a *App) find(id, key string) (mods.Mod, mods.Setting, error) {
 	return mods.Mod{}, mods.Setting{}, fmt.Errorf("no mod named %q", id)
 }
 
-// SetValue saves a number for a setting. It is rounded to the setting's step
-// and clamped to its range, the way the terminal app's slider does it, so
-// the page can send whatever the slider holds.
-func (a *App) SetValue(id, key string, v float64) (ValueResult, error) {
+// SetValue saves a value for a setting. A number is rounded to the setting's
+// step and clamped to its range, the way the terminal app's slider does it, so
+// the page can send whatever the slider holds. A bool setting takes true or
+// false and nothing else.
+func (a *App) SetValue(id, key string, v any) (ValueResult, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	if a.gone {
+		return ValueResult{}, ErrUninstalled
+	}
 	_, s, err := a.find(id, key)
 	if err != nil {
 		return ValueResult{}, err
 	}
-	if s.Kind == mods.KindBool {
-		return ValueResult{}, fmt.Errorf("%s.%s is on or off, not a number", id, key)
+	var stored mods.Value
+	switch x := v.(type) {
+	case bool:
+		if s.Kind != mods.KindBool {
+			return ValueResult{}, fmt.Errorf("%s.%s is a number, not on or off", id, key)
+		}
+		stored = x
+	case float64:
+		if s.Kind == mods.KindBool {
+			return ValueResult{}, fmt.Errorf("%s.%s is on or off, not a number", id, key)
+		}
+		stored = s.Normalize(x)
+	default:
+		return ValueResult{}, fmt.Errorf("%s.%s needs a number or true or false", id, key)
 	}
-	if err := a.be.SetSetting(id, key, s.Normalize(v)); err != nil {
+	if err := a.be.SetSetting(id, key, stored); err != nil {
 		return ValueResult{}, err
 	}
 	return a.result(id, s)
@@ -196,6 +235,9 @@ func (a *App) SetValue(id, key string, v float64) (ValueResult, error) {
 func (a *App) ResetValue(id, key string) (ValueResult, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	if a.gone {
+		return ValueResult{}, ErrUninstalled
+	}
 	_, s, err := a.find(id, key)
 	if err != nil {
 		return ValueResult{}, err
@@ -316,6 +358,10 @@ func (s *session) lines() []string {
 
 func (a *App) begin() (*session, error) {
 	a.mu.Lock()
+	if a.gone {
+		a.mu.Unlock()
+		return nil, ErrUninstalled
+	}
 	if a.running {
 		a.mu.Unlock()
 		return nil, ErrBusy

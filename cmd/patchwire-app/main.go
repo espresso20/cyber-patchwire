@@ -56,6 +56,12 @@ func run() error {
 		AssetServer:      &assetserver.Options{Assets: assets},
 		OnStartup: func(ctx context.Context) {
 			a.Emit = func(event string, data ...any) { runtime.EventsEmit(ctx, event, data...) }
+			a.PickDir = func() (string, error) {
+				return runtime.OpenDirectoryDialog(ctx, runtime.OpenDialogOptions{
+					Title:                "Choose the Cyberpunk 2077 folder",
+					CanCreateDirectories: false,
+				})
+			}
 			if repoErr != nil {
 				_, _ = runtime.MessageDialog(ctx, runtime.MessageDialogOptions{
 					Type:    runtime.ErrorDialog,

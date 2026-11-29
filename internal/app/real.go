@@ -128,6 +128,13 @@ func (u unavailable) Launch(tui.Session) (game.LaunchResult, error) {
 }
 func (unavailable) Pending() bool                          { return false }
 func (unavailable) Setup() []setup.Step                    { return nil }
+func (unavailable) FindGames() []setup.Candidate            { return nil }
+func (u unavailable) SetGameDir(string) error               { return u.err }
+func (u unavailable) InstallRedscript(tui.Session) error    { return u.err }
+func (u unavailable) Reset(tui.Session) error               { return u.err }
+func (unavailable) ResetPreview() []string                  { return nil }
+func (u unavailable) Uninstall(tui.Session) error           { return u.err }
+func (unavailable) UninstallPreview() []string              { return nil }
 func (u unavailable) Checks() ([]doctor.Check, int, error) { return nil, 0, u.err }
 func (unavailable) GameVersion() string                    { return "" }
 func (unavailable) RedscriptVersion() string               { return "" }

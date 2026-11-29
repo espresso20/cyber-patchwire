@@ -95,6 +95,13 @@ type fake struct {
 	say       []string
 	steps     []setup.Step
 	checks    []doctor.Check
+
+	games      []setup.Candidate
+	installErr error
+	resetErr   error
+	uninstErr  error
+	confirms   []bool // what each question the code asked was answered
+	calls      []string
 }
 
 func (f *fake) Build(s tui.Session) (build.Result, error) {
@@ -170,11 +177,11 @@ func TestSetValueRoundsClampsAndPersists(t *testing.T) {
 	if got.Value != 3.33 || got.Summary != "3.33× money from gigs" {
 		t.Errorf("result = %+v", got)
 	}
-	got, err = a.SetValue("gig_money", "multiplier", 99)
+	got, err = a.SetValue("gig_money", "multiplier", 99.0)
 	if err != nil || got.Value != 10.0 {
 		t.Fatalf("clamp high: %+v %v", got, err)
 	}
-	got, err = a.SetValue("gig_money", "multiplier", -4)
+	got, err = a.SetValue("gig_money", "multiplier", -4.0)
 	if err != nil || got.Value != 1.0 {
 		t.Fatalf("clamp low: %+v %v", got, err)
 	}
@@ -225,7 +232,7 @@ func TestSetValueErrors(t *testing.T) {
 
 func TestResetValue(t *testing.T) {
 	a, r, _ := newApp(t)
-	if _, err := a.SetValue("gig_money", "multiplier", 7); err != nil {
+	if _, err := a.SetValue("gig_money", "multiplier", 7.0); err != nil {
 		t.Fatal(err)
 	}
 	got, err := a.ResetValue("gig_money", "multiplier")
@@ -277,7 +284,7 @@ func TestStatusPendingFlips(t *testing.T) {
 		t.Errorf("after build = %+v", st)
 	}
 
-	if _, err := a.SetValue("gig_money", "multiplier", 5); err != nil {
+	if _, err := a.SetValue("gig_money", "multiplier", 5.0); err != nil {
 		t.Fatal(err)
 	}
 	if st, _ = a.Status(); st.BuildState != BuildPending || st.BuildOK {
