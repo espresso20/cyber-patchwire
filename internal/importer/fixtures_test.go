@@ -5,7 +5,6 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
-	"time"
 
 	"github.com/espresso20/cyber-patchwire/internal/config"
 )
@@ -59,11 +58,10 @@ func files(pairs ...string) []zent {
 
 // env is a repo, a game folder and a folder of downloads, all temporary.
 type env struct {
-	t     *testing.T
-	p     config.Paths
-	im    *Importer
-	dl    string
-	clock time.Time
+	t  *testing.T
+	p  config.Paths
+	im *Importer
+	dl string
 }
 
 func newEnv(t *testing.T) *env {

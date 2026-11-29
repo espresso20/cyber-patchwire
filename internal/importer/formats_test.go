@@ -96,15 +96,15 @@ func mk7z(t *testing.T, dir, filename string, ents ...sevenEnt) string {
 	var attrs bytes.Buffer
 	attrs.WriteByte(0x01) // all defined
 	attrs.WriteByte(0x00) // not external
-	any := false
+	hasAttr := false
 	for _, e := range ents {
 		a := e.attr
 		if a != 0 {
-			any = true
+			hasAttr = true
 		}
 		_ = binary.Write(&attrs, binary.LittleEndian, a)
 	}
-	if any {
+	if hasAttr {
 		h.WriteByte(0x15)
 		h.Write(num7z(uint64(attrs.Len())))
 		h.Write(attrs.Bytes())

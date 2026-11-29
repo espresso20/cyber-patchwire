@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
-	"os"
 	"path"
 	"path/filepath"
 	"strings"
@@ -51,7 +50,7 @@ func cleanName(raw string) (string, error) {
 	}
 	for _, part := range strings.Split(n, "/") {
 		if part == ".." {
-			return "", fmt.Errorf("%q climbs out of the mod folder with ..", raw)
+			return "", fmt.Errorf("%q climbs out of the mod folder with a dotdot part", raw)
 		}
 	}
 	return path.Clean(n), nil
@@ -311,13 +310,4 @@ func readLimited(r io.Reader, limit int64) ([]byte, error) {
 		return nil, fmt.Errorf("a file is larger than %d MB", limit>>20)
 	}
 	return data, nil
-}
-
-// fileSize is os.Stat's size, or 0.
-func fileSize(p string) int64 {
-	info, err := os.Stat(p)
-	if err != nil {
-		return 0
-	}
-	return info.Size()
 }

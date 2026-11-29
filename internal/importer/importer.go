@@ -74,9 +74,6 @@ func (e *RefusedError) Error() string {
 // manifest returned with it is the installed one.
 var ErrAlreadyInstalled = errors.New("already installed")
 
-// now is the clock; tests replace it.
-var now = time.Now
-
 // Importer works on one set of paths. Make a new one after the paths change.
 type Importer struct {
 	P config.Paths
