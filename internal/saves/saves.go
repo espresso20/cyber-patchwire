@@ -574,3 +574,44 @@ func BuildHook(p config.Paths) func(notify func(string)) error {
 	}
 	return ForPaths(p).BeforeBuild
 }
+
+// Ago says how long before now t was, in plain words: "just now", "5 minutes
+// ago", "2 days ago". A date older than 30 days is written out.
+func Ago(now, t time.Time) string {
+	d := now.Sub(t)
+	unit := func(n int, word string) string {
+		if n == 1 {
+			return "1 " + word + " ago"
+		}
+		return fmt.Sprintf("%d %ss ago", n, word)
+	}
+	switch {
+	case d < time.Minute:
+		return "just now"
+	case d < time.Hour:
+		return unit(int(d/time.Minute), "minute")
+	case d < 24*time.Hour:
+		return unit(int(d/time.Hour), "hour")
+	case d < 30*24*time.Hour:
+		return unit(int(d/(24*time.Hour)), "day")
+	}
+	return t.Format("2006-01-02")
+}
+
+// Tilde writes a path under the home folder with ~ in its place.
+func Tilde(p string) string {
+	home, err := os.UserHomeDir()
+	if err != nil || home == "" {
+		return p
+	}
+	if p == home {
+		return "~"
+	}
+	if strings.HasPrefix(p, home+string(filepath.Separator)) {
+		return "~" + strings.TrimPrefix(p, home)
+	}
+	return p
+}
+
+// SteamCloudNote is said before a restore.
+const SteamCloudNote = "If Steam Cloud is on, Steam may ask which saves to keep the next time you launch. Choose the local ones."

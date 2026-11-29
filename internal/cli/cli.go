@@ -57,6 +57,9 @@ type App struct {
 	// Release is the redscript release to install. Zero means the pinned
 	// setup.DefaultRelease.
 	Release setup.Release
+	// SavesRunning says whether the game runs, for saves restore. Nil means a
+	// real process check.
+	SavesRunning func() (bool, error)
 	// noColor is the --no-color flag.
 	noColor bool
 }
@@ -107,7 +110,7 @@ func (a *App) root() *cobra.Command {
 		SilenceErrors: true,
 	}
 	root.PersistentFlags().BoolVar(&a.noColor, "no-color", false, "plain output: no colour, ASCII borders (also NO_COLOR)")
-	root.AddCommand(a.statusCmd(), a.modsCmd(), a.buildCmd(), a.launchCmd(), a.resetCmd(), a.doctorCmd(), a.setupCmd(), a.addCmd())
+	root.AddCommand(a.statusCmd(), a.modsCmd(), a.buildCmd(), a.launchCmd(), a.resetCmd(), a.doctorCmd(), a.setupCmd(), a.addCmd(), a.savesCmd())
 	return root
 }
 
