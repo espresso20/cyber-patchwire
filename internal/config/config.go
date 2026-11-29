@@ -70,14 +70,18 @@ type Paths struct {
 	ModsDir               string
 	// DownloadedDir holds the third-party mods the importer installed, one
 	// folder per mod. It sits beside mods/ in both modes.
-	DownloadedDir  string
-	ConfigDir      string
-	SettingsFile   string
-	BackupsDir     string
-	StockBackup    string
-	StockSHAFile   string
-	StateFile      string
-	StateDir       string
+	DownloadedDir string
+	ConfigDir     string
+	SettingsFile  string
+	BackupsDir    string
+	StockBackup   string
+	StockSHAFile  string
+	StateFile     string
+	StateDir      string
+	// ArchiveDir is where loose .archive mods go, archive/Mac/mod in the game
+	// folder. ArchiveLedger records the files the build placed there.
+	ArchiveDir     string
+	ArchiveLedger  string
 	ReportsDir     string
 	LogsDir        string
 	ToolLog        string
@@ -162,6 +166,8 @@ func build(mode Mode, repo, gameDir, scc, userData, crashReports string) Paths {
 		StockSHAFile:          stock + ".sha256",
 		StateFile:             filepath.Join(state, "state.json"),
 		StateDir:              state,
+		ArchiveDir:            filepath.Join(gameDir, "archive", "Mac", "mod"),
+		ArchiveLedger:         filepath.Join(state, "archives.json"),
 		ReportsDir:            filepath.Join(repo, "reports"),
 		LogsDir:               logs,
 		ToolLog:               filepath.Join(logs, "patchwire.log"),

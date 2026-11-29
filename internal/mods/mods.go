@@ -45,8 +45,21 @@ type Mod struct {
 	// Downloaded is set for a third-party mod the importer installed. It has no
 	// mod.json and no settings; its files live under downloaded/<name>/.
 	Downloaded bool
-	SHA256     string
+	// Archives are the loose .archive files a downloaded mod ships. The build
+	// places them in the game's archive/Mac/mod folder. Bundled mods have none.
+	Archives []Archive
+	SHA256   string
 }
+
+// Archive is one .archive file of a downloaded mod.
+type Archive struct {
+	Name   string // file name in the game folder, as the mod ships it
+	Path   string // the stored copy under downloaded/<mod>/
+	SHA256 string // of that copy, from the manifest
+}
+
+// HasScripts reports whether the mod has redscript for scc to compile.
+func (m Mod) HasScripts() bool { return len(m.RedsFiles) > 0 || len(m.Settings) > 0 }
 
 // Invalid is a mod folder that is skipped, with the reason.
 type Invalid struct {
@@ -65,6 +78,18 @@ func (c Catalog) Enabled() []Mod {
 	var out []Mod
 	for _, m := range c.Mods {
 		if m.Enabled {
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
+// Scripted returns the enabled mods that have redscript, in catalog order. An
+// archive-only mod is enabled but has nothing for scc.
+func (c Catalog) Scripted() []Mod {
+	var out []Mod
+	for _, m := range c.Enabled() {
+		if m.HasScripts() {
 			out = append(out, m)
 		}
 	}
@@ -831,7 +856,7 @@ func isDir(p string) bool {
 // downloaded mod. dir holds the .reds files, which are named by reds relative
 // to it. The mod has no settings. Deploy and the build signature treat it like
 // any other mod.
-func NewExternal(name, dir, title, description string, enabled bool, reds []string) (Mod, error) {
+func NewExternal(name, dir, title, description string, enabled bool, reds []string, archives []Archive) (Mod, error) {
 	sorted := append([]string(nil), reds...)
 	sort.Strings(sorted)
 	m := Mod{
@@ -844,6 +869,7 @@ func NewExternal(name, dir, title, description string, enabled bool, reds []stri
 		RedsFiles:   sorted,
 		Values:      map[string]Value{},
 		Downloaded:  true,
+		Archives:    archives,
 	}
 	m.SummaryTemplate = m.Summary
 	if err := m.computeHash(); err != nil {
