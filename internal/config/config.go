@@ -68,6 +68,9 @@ type Paths struct {
 	UserData              string
 	CrashReports          string
 	ModsDir               string
+	// ModsFolder is where the player keeps mod downloads, from mods_folder in
+	// config.local.json. Empty when unset.
+	ModsFolder string
 	// DownloadedDir holds the third-party mods the importer installed, one
 	// folder per mod. It sits beside mods/ in both modes.
 	DownloadedDir string
@@ -176,8 +179,9 @@ func build(mode Mode, repo, gameDir, scc, userData, crashReports string) Paths {
 }
 
 type localConfig struct {
-	GameDir string `json:"game_dir"`
-	SCC     string `json:"scc"`
+	GameDir    string `json:"game_dir"`
+	SCC        string `json:"scc"`
+	ModsFolder string `json:"mods_folder"`
 }
 
 // Load resolves the paths for the repo at repo. It reads config.local.json
@@ -191,7 +195,7 @@ func Load(repo string, env Env) (Paths, error) {
 func LoadMode(mode Mode, repo string, env Env) (Paths, error) {
 	home, _ := os.UserHomeDir()
 	gameDir := filepath.Join(home, "Library", "Application Support", "Steam", "steamapps", "common", "Cyberpunk 2077")
-	var scc string
+	var scc, modsFolder string
 
 	data, err := os.ReadFile(filepath.Join(repo, "config.local.json"))
 	switch {
@@ -204,6 +208,7 @@ func LoadMode(mode Mode, repo string, env Env) (Paths, error) {
 			gameDir = cfg.GameDir
 		}
 		scc = cfg.SCC
+		modsFolder = cfg.ModsFolder
 	case !errors.Is(err, fs.ErrNotExist):
 		return Paths{}, fmt.Errorf("read config.local.json: %w", err)
 	}
@@ -218,7 +223,62 @@ func LoadMode(mode Mode, repo string, env Env) (Paths, error) {
 	if scc != "" {
 		scc = ExpandHome(scc)
 	}
-	return build(mode, repo, gameDir, scc, "", ""), nil
+	p := build(mode, repo, gameDir, scc, "", "")
+	p.ModsFolder = ExpandHome(modsFolder)
+	return p, nil
+}
+
+// SaveModsFolder writes mods_folder into config.local.json under p.Repo. Other
+// keys are kept. The file is created when missing and written atomically.
+func SaveModsFolder(p Paths, dir string) error {
+	path := filepath.Join(p.Repo, "config.local.json")
+	cfg := map[string]json.RawMessage{}
+	data, err := os.ReadFile(path)
+	switch {
+	case err == nil:
+		if err := json.Unmarshal(data, &cfg); err != nil {
+			return fmt.Errorf("config.local.json is not valid JSON: %w", err)
+		}
+		if cfg == nil {
+			cfg = map[string]json.RawMessage{}
+		}
+	case !errors.Is(err, fs.ErrNotExist):
+		return fmt.Errorf("read config.local.json: %w", err)
+	}
+	value, err := json.Marshal(dir)
+	if err != nil {
+		return err
+	}
+	cfg["mods_folder"] = value
+	out, err := json.MarshalIndent(cfg, "", "  ")
+	if err != nil {
+		return err
+	}
+	return writeAtomic(path, append(out, '\n'), 0o644)
+}
+
+// writeAtomic writes data to a temp file beside path, sets mode, and renames
+// it over path. It is the same write setup.SaveGameDir uses.
+func writeAtomic(path string, data []byte, mode fs.FileMode) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	tmp, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".*")
+	if err != nil {
+		return err
+	}
+	defer func() { _ = os.Remove(tmp.Name()) }()
+	if _, err := tmp.Write(data); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	if err := os.Chmod(tmp.Name(), mode); err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), path)
 }
 
 // ExpandHome replaces a leading "~/" with the home directory.

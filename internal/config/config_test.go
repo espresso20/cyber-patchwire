@@ -370,3 +370,36 @@ func TestInstalledLayout(t *testing.T) {
 		t.Errorf("dev layout changed: %v %q", d.Mode, d.SettingsFile)
 	}
 }
+
+func TestModsFolderRoundTripAndHomeExpansion(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	repo := t.TempDir()
+	if err := os.WriteFile(filepath.Join(repo, "config.local.json"), []byte(`{"game_dir": "/games/cp"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	p, err := LoadMode(Dev, repo, noEnv)
+	if err != nil || p.ModsFolder != "" {
+		t.Fatalf("unset: %q, %v", p.ModsFolder, err)
+	}
+
+	if err := SaveModsFolder(p, "~/Downloads/Cyberpunk Mods"); err != nil {
+		t.Fatal(err)
+	}
+	data, _ := os.ReadFile(filepath.Join(repo, "config.local.json"))
+	if !strings.Contains(string(data), `"game_dir": "/games/cp"`) || !strings.Contains(string(data), `"mods_folder": "~/Downloads/Cyberpunk Mods"`) {
+		t.Fatalf("saved file = %s", data)
+	}
+
+	p, err = LoadMode(Dev, repo, noEnv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := filepath.Join(home, "Downloads", "Cyberpunk Mods")
+	if p.ModsFolder != want {
+		t.Fatalf("ModsFolder = %q, want %q", p.ModsFolder, want)
+	}
+	if p.GameDir != "/games/cp" {
+		t.Fatalf("GameDir = %q, the other keys must still load", p.GameDir)
+	}
+}
