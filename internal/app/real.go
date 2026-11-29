@@ -8,7 +8,10 @@ import (
 
 	"github.com/espresso20/cyber-patchwire/internal/build"
 	"github.com/espresso20/cyber-patchwire/internal/config"
+	"github.com/espresso20/cyber-patchwire/internal/doctor"
 	"github.com/espresso20/cyber-patchwire/internal/game"
+	"github.com/espresso20/cyber-patchwire/internal/mods"
+	"github.com/espresso20/cyber-patchwire/internal/setup"
 	"github.com/espresso20/cyber-patchwire/internal/state"
 	"github.com/espresso20/cyber-patchwire/internal/tui"
 )
@@ -104,3 +107,29 @@ func ResolveRepo(env config.Env, executable, cwd, builtRepo string) (string, err
 	}
 	return "", err
 }
+
+// Unavailable is the Backend used when the PatchWire folder cannot be found.
+// Every call that can fail returns the reason, so the window shows it instead
+// of crashing.
+func Unavailable(reason error) Backend { return unavailable{reason} }
+
+type unavailable struct{ err error }
+
+func (u unavailable) Catalog() (mods.Catalog, error)             { return mods.Catalog{}, u.err }
+func (u unavailable) SetEnabled(string, bool) error              { return u.err }
+func (u unavailable) SetSetting(_, _ string, _ mods.Value) error { return u.err }
+func (u unavailable) ResetSetting(_, _ string) error             { return u.err }
+func (u unavailable) Build(tui.Session) (build.Result, error) {
+	return build.Result{}, u.err
+}
+
+func (u unavailable) Launch(tui.Session) (game.LaunchResult, error) {
+	return game.LaunchResult{}, u.err
+}
+func (unavailable) Pending() bool                          { return false }
+func (unavailable) Setup() []setup.Step                    { return nil }
+func (u unavailable) Checks() ([]doctor.Check, int, error) { return nil, 0, u.err }
+func (unavailable) GameVersion() string                    { return "" }
+func (unavailable) RedscriptVersion() string               { return "" }
+func (u unavailable) LastBuild() (*state.Build, error)     { return nil, u.err }
+func (unavailable) LogLines(int) []string                  { return nil }
