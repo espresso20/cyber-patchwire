@@ -106,8 +106,10 @@ Output is plain (no colour, ASCII borders) when stdout is not a terminal, when
 
 `PatchWire.app` is a window over the same code as the terminal app, so both read
 and write the same `config/settings.json` and `state/`. Mods, the status strip,
-Build and Launch work. Setup and Doctor show real read-only results; their
-fixes, Reset and Uninstall are not in the window yet and stay in the terminal app.
+Build and Launch work. Setup can find the game folder and install redscript,
+and Doctor can reset to stock or uninstall. The window needs no network: its
+fonts ship inside it (SIL OFL, see `cmd/patchwire-app/frontend/dist/fonts/OFL.txt`).
+Installing redscript still downloads it from GitHub, as in the terminal app.
 
 Install the Wails CLI once, then build:
 
