@@ -29,6 +29,7 @@ type fakeBackend struct {
 	settings     []string
 	reset        []string
 	created      []string
+	removed      []string
 	buildRes     build.Result
 	launchRes    game.LaunchResult
 	checks       []doctor.Check
@@ -105,6 +106,18 @@ func (f *fakeBackend) ResetSetting(mod, key string) error {
 			if st.Key == key {
 				f.mods[i].Values[key] = st.Default
 			}
+		}
+	}
+	return nil
+}
+
+func (f *fakeBackend) RemoveDownload(slug string) error {
+	f.removed = append(f.removed, slug)
+	f.pending = true
+	for i := range f.mods {
+		if f.mods[i].Name == slug {
+			f.mods = append(f.mods[:i], f.mods[i+1:]...)
+			break
 		}
 	}
 	return nil

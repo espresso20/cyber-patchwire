@@ -131,7 +131,9 @@ type Model struct {
 	pending bool
 	cat     mods.Catalog
 	flash   string
-	problem string
+	// confirmRemove is the slug of a downloaded mod waiting for y or n.
+	confirmRemove string
+	problem       string
 
 	editing bool
 	// fieldErr is the validation error under the typed-value field; saved is
@@ -422,6 +424,20 @@ func (m *Model) openSettings(mod mods.Mod) {
 func (m *Model) keyMods(k string) (tea.Model, tea.Cmd) {
 	list := m.validMods()
 	m.noSettings = false
+	if m.confirmRemove != "" {
+		slug := m.confirmRemove
+		m.confirmRemove = ""
+		if k == "y" {
+			if err := m.be.RemoveDownload(slug); err != nil {
+				m.problem = err.Error()
+			} else {
+				m.flash = "removed " + slug + ". The game copy goes at the next build"
+			}
+			m.reload()
+			m.cursor = min(m.cursor, max(len(m.validMods())-1, 0))
+		}
+		return m, nil
+	}
 	switch k {
 	case "esc", "q", "b":
 		if m.fromSetup {
@@ -450,9 +466,19 @@ func (m *Model) keyMods(k string) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		m.openSettings(mod)
+	case "x":
+		mod, ok := m.selectedMod()
+		if !ok || !mod.Downloaded {
+			return m, nil
+		}
+		m.confirmRemove = mod.Name
 	case "e":
 		mod, ok := m.selectedMod()
 		if !ok {
+			return m, nil
+		}
+		if mod.Downloaded {
+			m.flash = "downloaded mods can't be edited here. Remove it and install a new download"
 			return m, nil
 		}
 		argv := editorArgv(m.getenv, mainFile(mod))

@@ -210,7 +210,7 @@ func UninstallPreview(p config.Paths) []string {
 	if exists(filepath.Join(p.Repo, "staging")) {
 		lines = append(lines, "Delete the staging folder in the repo.")
 	}
-	return append(lines, "Kept: mods/, config/settings.json, logs/, reports/.")
+	return append(lines, "Kept: mods/, downloaded/, config/settings.json, logs/, reports/.")
 }
 
 func doneList(touched []string) string {

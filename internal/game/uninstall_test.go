@@ -170,7 +170,7 @@ func TestUninstallPreviewListsOnlyWhatExists(t *testing.T) {
 	// The fixture has scc, so only the scc line appears besides restore and kept.
 	if len(lines) != 3 || !strings.HasPrefix(lines[0], "Restore the stock cache at ") ||
 		!strings.HasPrefix(lines[1], "Delete scc and libscc_lib.dylib in ") ||
-		lines[2] != "Kept: mods/, config/settings.json, logs/, reports/." {
+		lines[2] != "Kept: mods/, downloaded/, config/settings.json, logs/, reports/." {
 		t.Fatalf("lines = %q", lines)
 	}
 	p = installed(t)

@@ -11,6 +11,7 @@ import (
 	"github.com/espresso20/cyber-patchwire/internal/config"
 	"github.com/espresso20/cyber-patchwire/internal/doctor"
 	"github.com/espresso20/cyber-patchwire/internal/game"
+	"github.com/espresso20/cyber-patchwire/internal/importer"
 	"github.com/espresso20/cyber-patchwire/internal/mods"
 	"github.com/espresso20/cyber-patchwire/internal/setup"
 	"github.com/espresso20/cyber-patchwire/internal/state"
@@ -35,6 +36,8 @@ type Backend interface {
 	SetSetting(mod, key string, v mods.Value) error
 	ResetSetting(mod, key string) error
 	NewMod(name, description string) error
+	// RemoveDownload deletes a downloaded mod. The game copy goes at the next build.
+	RemoveDownload(slug string) error
 	Checks() ([]doctor.Check, int, error)
 	Build(s Session) (build.Result, error)
 	Launch(s Session) (game.LaunchResult, error)
@@ -73,17 +76,37 @@ type Real struct {
 func (r *Real) Status() (game.Snapshot, error) { return game.Status(r.P) }
 
 // Catalog implements Backend.
+// The catalog holds the repo's mods first and the downloaded ones after them.
 func (r *Real) Catalog() (mods.Catalog, error) {
-	return mods.Discover(r.P.ModsDir, r.P.SettingsFile)
+	return importer.Discover(r.P)
 }
 
 // ModFiles implements Backend.
 func (r *Real) ModFiles(name string) ([]string, error) {
+	im := importer.New(r.P)
+	if im.Has(name) {
+		list, err := im.List()
+		if err != nil {
+			return nil, err
+		}
+		for _, m := range list {
+			if m.Slug == name {
+				files := make([]string, 0, len(m.Files))
+				for _, f := range m.Files {
+					files = append(files, f.Path)
+				}
+				return files, nil
+			}
+		}
+	}
 	return mods.Files(r.P.ModsDir, name)
 }
 
 // SetEnabled implements Backend and records the action.
 func (r *Real) SetEnabled(name string, on bool) error {
+	if im := importer.New(r.P); im.Has(name) {
+		return im.SetEnabled(name, on)
+	}
 	path, err := mods.SetEnabled(r.P.ModsDir, name, on)
 	if err != nil {
 		return err
@@ -93,6 +116,31 @@ func (r *Real) SetEnabled(name string, on bool) error {
 		verb = "enable"
 	}
 	return actionlog.Record(r.P.ToolLog, "mods "+verb+" "+name, "ok", []string{path})
+}
+
+// RemoveDownload implements Backend. It deletes the mod's folder under
+// downloaded/ and records the action.
+func (r *Real) RemoveDownload(slug string) error { return importer.New(r.P).Remove(slug) }
+
+// InspectDownload reads a downloaded archive and says whether it can be
+// installed. It writes nothing.
+func (r *Real) InspectDownload(path string) (importer.Report, error) {
+	return importer.New(r.P).Inspect(path)
+}
+
+// InstallDownload installs a downloaded archive into downloaded/. The game
+// folder is untouched until the next build.
+func (r *Real) InstallDownload(path string) (importer.Manifest, error) {
+	return importer.New(r.P).Install(path)
+}
+
+// ScanDownloads lists the candidate mod downloads in dir, each inspected. An
+// empty dir means ~/Downloads.
+func (r *Real) ScanDownloads(dir string) ([]importer.Report, error) {
+	if dir == "" {
+		dir = importer.DefaultDownloads()
+	}
+	return importer.New(r.P).Scan(dir)
 }
 
 // SetSetting implements Backend and records the action.
@@ -187,7 +235,7 @@ func (r *Real) ResetPreview() []string {
 	return append(lines,
 		"Delete "+p.ScriptCacheBK+" if it exists.",
 		"Ask before deleting scc and libscc_lib.dylib in "+filepath.Dir(p.SCC)+".",
-		"Repo mods are not changed.",
+		"Repo mods and downloaded mods are not changed.",
 	)
 }
 

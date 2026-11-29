@@ -216,7 +216,12 @@ func (m *Model) modsBody() string {
 	sw := max(m.th.Width-lead-tw-2, 0)
 
 	out := []string{"  " + m.th.Bold(ui.Primary, "MODS // CHROME")}
+	heading := false
 	for i, mod := range m.cat.Mods {
+		if mod.Downloaded && !heading {
+			heading = true
+			out = append(out, "  "+m.th.Bold(ui.Primary, "DOWNLOADED"))
+		}
 		mark := "  "
 		if i == m.cursor {
 			mark = m.th.Bold(ui.Accent, m.th.Cursor()) + " "
@@ -249,6 +254,9 @@ func (m *Model) modsBody() string {
 		}
 		if m.noSettings {
 			out = append(out, "  "+m.th.Paint(ui.Warn, "Plug and play. This mod has no settings."))
+		}
+		if m.confirmRemove != "" {
+			out = append(out, "", "  "+m.th.Paint(ui.Warn, "Remove '"+m.confirmRemove+"' and its files? y/n"))
 		}
 	}
 	for _, w := range m.cat.Warnings() {
@@ -326,6 +334,9 @@ func (m *Model) modsFooter() string {
 		{"f", "files"},
 		{"n", "new mod"},
 		{"esc", "back"},
+	}
+	if mod, ok := m.selectedMod(); ok && mod.Downloaded {
+		pairs = append(pairs[:2], [][2]string{{"x", "remove"}, {"f", "files"}, {"esc", "back"}}...)
 	}
 	sep := " · "
 	if m.th.Plain {
@@ -584,7 +595,7 @@ func (m *Model) bindings() []key.Binding {
 	case screenStatus:
 		return []key.Binding{h("r", "reload"), back}
 	case screenMods:
-		return []key.Binding{move, h("space", "toggle"), h("enter", "settings"), h("e", "edit"), h("n", "new mod"), h("d", "diff"), h("f", "files"), back}
+		return []key.Binding{move, h("space", "toggle"), h("enter", "settings"), h("e", "edit"), h("x", "remove download"), h("n", "new mod"), h("d", "diff"), h("f", "files"), back}
 	case screenNewMod:
 		return []key.Binding{h("enter", "next"), h("esc", "cancel")}
 	case screenDoctor:
