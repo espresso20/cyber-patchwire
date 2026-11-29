@@ -116,26 +116,27 @@ func TestAboutParagraphsAreRead(t *testing.T) {
 
 func TestTitleAndSummaryTemplate(t *testing.T) {
 	cases := []struct {
-		name    string
-		json    string
-		title   string
-		summary string
+		name     string
+		json     string
+		title    string
+		summary  string
+		template string
 	}{
 		{
 			"value from first setting",
 			`{"description": "Doubles money", "title": "Gig payouts", "summary": "{value} money from gigs",
 			  "settings": {"multiplier": {"type": "float", "default": 2.0, "min": 1.0, "max": 10.0, "unit": "×"}}}`,
-			"Gig payouts", "2.0× money from gigs",
+			"Gig payouts", "2.0× money from gigs", "{value} money from gigs",
 		},
 		{
 			"no settings shows the summary as-is",
 			`{"description": "d", "summary": "Shown {value} as-is"}`,
-			"t", "Shown {value} as-is",
+			"t", "Shown {value} as-is", "Shown {value} as-is",
 		},
 		{
 			"no summary falls back to description",
 			`{"description": "Only description"}`,
-			"t", "Only description",
+			"t", "Only description", "Only description",
 		},
 	}
 	for _, c := range cases {
@@ -152,6 +153,9 @@ func TestTitleAndSummaryTemplate(t *testing.T) {
 			m := cat.Mods[0]
 			if m.Title != c.title || m.Summary != c.summary {
 				t.Fatalf("title=%q summary=%q, want %q %q", m.Title, m.Summary, c.title, c.summary)
+			}
+			if m.SummaryTemplate != c.template {
+				t.Fatalf("template=%q, want %q", m.SummaryTemplate, c.template)
 			}
 		})
 	}

@@ -27,18 +27,22 @@ const GeneratedFile = "zz_settings.reds"
 
 // Mod is one valid mod folder.
 type Mod struct {
-	Name        string
-	Path        string
-	Title       string // player-facing name, the id when mod.json has none
-	Summary     string // rendered summary, the description when mod.json has none
-	Description string
-	About       []string // player-facing paragraphs from mod.json, nil when absent
-	Enabled     bool
-	RedsFiles   []string // relative, slash-separated, sorted
-	Settings    []Setting
-	Values      map[string]Value // resolved values, one per setting
-	Warnings    []string         // clamp and type notices from settings.json
-	SHA256      string
+	Name    string
+	Path    string
+	Title   string // player-facing name, the id when mod.json has none
+	Summary string // rendered summary, the description when mod.json has none
+	// SummaryTemplate is the summary before {value} is filled in, for a front
+	// end that redraws it while a value changes. It equals Summary when the
+	// summary has no {value}.
+	SummaryTemplate string
+	Description     string
+	About           []string // player-facing paragraphs from mod.json, nil when absent
+	Enabled         bool
+	RedsFiles       []string // relative, slash-separated, sorted
+	Settings        []Setting
+	Values          map[string]Value // resolved values, one per setting
+	Warnings        []string         // clamp and type notices from settings.json
+	SHA256          string
 }
 
 // Invalid is a mod folder that is skipped, with the reason.
@@ -151,8 +155,10 @@ func loadMod(dir, name string, saved map[string]any) (Mod, string) {
 	}
 	mod.Values, mod.Warnings = resolveAll(name, settings, saved)
 	mod.Summary = mod.Description
+	mod.SummaryTemplate = mod.Description
 	if hasSummary {
 		mod.Summary = summary
+		mod.SummaryTemplate = summary
 		if len(settings) > 0 {
 			first := settings[0]
 			mod.Summary = strings.ReplaceAll(summary, "{value}", FormatValue(first, mod.Values[first.Key]))
