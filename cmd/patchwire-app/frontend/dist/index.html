@@ -1100,7 +1100,7 @@ if (!NO_DOM) {
         if (x.err) d.appendChild(h("div", { class: "dl-card cut" }, h("div", { class: "dl-top" }, h("span", { class: "dl-name", text: baseName(x.path) })), h("div", { class: "dl-err", role: "alert", text: x.err })));
         else d.appendChild(reportCard(x.rep, installed));
       });
-      d.appendChild(h("h3", { class: "col-title set-head", text: "In Downloads" }));
+      d.appendChild(h("h3", { class: "col-title set-head", text: "In your mods folder" }));
     }
     if (a.scanErr) d.appendChild(h("p", { class: "dl-err", role: "alert", text: a.scanErr }));
     if (a.needsFolder) return;
