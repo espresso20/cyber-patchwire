@@ -14,6 +14,7 @@ import (
 	"github.com/espresso20/cyber-patchwire/internal/game"
 	"github.com/espresso20/cyber-patchwire/internal/importer"
 	"github.com/espresso20/cyber-patchwire/internal/mods"
+	"github.com/espresso20/cyber-patchwire/internal/saves"
 	"github.com/espresso20/cyber-patchwire/internal/setup"
 	"github.com/espresso20/cyber-patchwire/internal/state"
 )
@@ -225,7 +226,7 @@ func (r *Real) Checks() ([]doctor.Check, int, error) {
 
 // Build implements Backend.
 func (r *Real) Build(s Session) (build.Result, error) {
-	return build.Run(r.P, build.Options{Confirm: s.Confirm, Notify: s.Say, Compiler: build.ExecCompiler{}})
+	return build.Run(r.P, build.Options{Confirm: s.Confirm, Notify: s.Say, Compiler: build.ExecCompiler{}, BackupSaves: saves.BuildHook(r.P)})
 }
 
 // Launch implements Backend.
@@ -234,7 +235,7 @@ func (r *Real) Launch(s Session) (game.LaunchResult, error) {
 	if opener == nil {
 		opener = game.OpenCommand{}
 	}
-	return game.Launch(r.P, build.Options{Confirm: s.Confirm, Notify: s.Say, Compiler: build.ExecCompiler{}}, opener)
+	return game.Launch(r.P, build.Options{Confirm: s.Confirm, Notify: s.Say, Compiler: build.ExecCompiler{}, BackupSaves: saves.BuildHook(r.P)}, opener)
 }
 
 // Doctor implements Backend for logs, crash, safe and bisect.

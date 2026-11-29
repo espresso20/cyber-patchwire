@@ -59,7 +59,7 @@ func newHarness(t *testing.T, input string) *harness {
 	repo := filepath.Join(root, "repo")
 	game := filepath.Join(root, "game")
 	scc := filepath.Join(game, "engine", "tools", "scc")
-	p := config.Build(repo, game, scc, "", "")
+	p := config.Build(repo, game, scc, filepath.Join(root, "ud"), "")
 	for _, d := range []string{p.ModsDir, p.ScriptsRoot, filepath.Dir(p.ScriptCache), filepath.Dir(scc), filepath.Dir(p.InfoPlist)} {
 		if err := os.MkdirAll(d, 0o755); err != nil {
 			t.Fatal(err)
@@ -402,5 +402,54 @@ func TestResetYesNeedsUninstall(t *testing.T) {
 	code, _, errOut := h.run("reset", "--yes")
 	if code != 1 || !strings.Contains(errOut, "--yes needs --uninstall") {
 		t.Fatalf("exit %d, stderr %s", code, errOut)
+	}
+}
+
+func (h *harness) fakeSaves() {
+	write(h.t, filepath.Join(h.p.SavesDir, "ManualSave-1", "sav.dat"), "one")
+	write(h.t, filepath.Join(h.p.SavesDir, "AutoSave-0", "sav.dat"), "two")
+}
+
+func TestBuildBacksUpSavesFirstAndSkipsWhenUnchanged(t *testing.T) {
+	h := newHarness(t, "")
+	h.fakeSaves()
+	code, out, _ := h.run("build")
+	if code != 0 || !strings.Contains(out, "Backed up 2 saves (") {
+		t.Fatalf("exit %d, output %s", code, out)
+	}
+	code, out, _ = h.run("build", "--force")
+	if code != 0 || !strings.Contains(out, "Saves unchanged since the last backup.") {
+		t.Fatalf("exit %d, output %s", code, out)
+	}
+}
+
+func TestBuildWithoutSavesSaysSo(t *testing.T) {
+	h := newHarness(t, "")
+	_, out, _ := h.run("build")
+	if !strings.Contains(out, "No saves to back up.") {
+		t.Fatalf("output %s", out)
+	}
+}
+
+func TestBuildStopsWhenSaveBackupFails(t *testing.T) {
+	h := newHarness(t, "")
+	h.fakeSaves()
+	write(h.t, h.p.SaveBackupsDir, "a file where the folder should be")
+	code, out, errOut := h.run("build")
+	if code != 1 || !strings.Contains(errOut, "The build was stopped") || strings.Contains(out, "Build preem.") {
+		t.Fatalf("exit %d, out %s, err %s", code, out, errOut)
+	}
+}
+
+func TestBuildSkipsSavesWhenSettingIsOff(t *testing.T) {
+	h := newHarness(t, "")
+	h.fakeSaves()
+	h.app.Paths.BackupSavesBeforeBuild = false
+	code, out, _ := h.run("build")
+	if code != 0 || strings.Contains(out, "saves") && strings.Contains(out, "Backed up") {
+		t.Fatalf("exit %d, output %s", code, out)
+	}
+	if _, err := os.Stat(h.p.SaveBackupsDir); err == nil {
+		t.Fatal("a backup was made with the setting off")
 	}
 }

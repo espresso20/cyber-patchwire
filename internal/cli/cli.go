@@ -22,6 +22,7 @@ import (
 	"github.com/espresso20/cyber-patchwire/internal/game"
 	"github.com/espresso20/cyber-patchwire/internal/importer"
 	"github.com/espresso20/cyber-patchwire/internal/mods"
+	"github.com/espresso20/cyber-patchwire/internal/saves"
 	"github.com/espresso20/cyber-patchwire/internal/setup"
 	"github.com/espresso20/cyber-patchwire/internal/ui"
 )
@@ -247,11 +248,12 @@ func (a *App) buildCmd() *cobra.Command {
 
 func (a *App) buildOptions(force, adopt bool) build.Options {
 	return build.Options{
-		Force:      force,
-		AdoptStock: adopt,
-		Confirm:    a.confirm,
-		Notify:     a.say,
-		Compiler:   a.Compiler,
+		Force:       force,
+		AdoptStock:  adopt,
+		Confirm:     a.confirm,
+		Notify:      a.say,
+		Compiler:    a.Compiler,
+		BackupSaves: saves.BuildHook(a.Paths),
 	}
 }
 

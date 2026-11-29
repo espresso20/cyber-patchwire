@@ -20,6 +20,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/espresso20/cyber-patchwire/internal/config"
 )
 
 // Reasons a backup is made.
@@ -557,3 +559,18 @@ func anyCyberpunk(psOut string) bool {
 // userErrorf is an error whose text is a sentence for the person, so it keeps
 // its capital and full stop.
 func userErrorf(format string, a ...any) error { return fmt.Errorf(format, a...) }
+
+// ForPaths is the Store for the paths p: the real save folder and the backups
+// folder under the data root.
+func ForPaths(p config.Paths) *Store {
+	return &Store{SavesDir: p.SavesDir, BackupsDir: p.SaveBackupsDir}
+}
+
+// BuildHook is the step a build runs first, for build.Options.BackupSaves. It
+// is nil when save_backup_before_build is off.
+func BuildHook(p config.Paths) func(notify func(string)) error {
+	if !p.BackupSavesBeforeBuild {
+		return nil
+	}
+	return ForPaths(p).BeforeBuild
+}

@@ -41,6 +41,10 @@ type Options struct {
 	Confirm    func(prompt string) bool
 	Notify     func(string)
 	Compiler   Compiler
+	// BackupSaves runs first, before anything is changed. An error stops the
+	// build. Nil skips it. The tui, the app and the CLI set it from
+	// saves.BuildHook, so tests never touch a real save folder.
+	BackupSaves func(notify func(string)) error
 }
 
 // Result is the outcome of one build.
@@ -95,6 +99,11 @@ func run(p config.Paths, opts Options) (Result, error) {
 	}
 	if err := Preflight(p); err != nil {
 		return Result{}, err
+	}
+	if opts.BackupSaves != nil {
+		if err := opts.BackupSaves(notify); err != nil {
+			return Result{}, err
+		}
 	}
 	start := time.Now()
 	st, err := state.Load(p.StateFile)
