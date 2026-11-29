@@ -315,6 +315,48 @@ ol.todo li::marker { font-family: var(--font-mono); color: var(--amber); }
 .dz-msg { flex: 1 0 100%; font: 500 13px var(--font-mono); color: var(--amber); min-height: 0; }
 .dz-msg:empty { display: none; }
 
+/* ---------- add mods + downloaded mods ---------- */
+.col-title .btn { margin: -6px 0 -6px 12px; letter-spacing: .14em; }
+.col-title.sub { margin-top: 18px; }
+.tag.refused { color: #FF6A2B; }
+.tag.dimmed { color: var(--dim); }
+.tag.kind { color: var(--cyan); }
+.add-head { margin: 0 0 4px; }
+.add-note { font-size: 13px; color: var(--dim-2); margin-top: 2px; max-width: 64ch; }
+.add-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 14px 0 4px; }
+.add-msg { margin: 14px 0 0; padding: 10px 14px; border-left: 3px solid var(--ok); background: rgba(53,242,160,.07); color: var(--ok); display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.add-msg span { flex: 1 1 200px; min-width: 0; }
+.dl-card { --c: 12px; --fill: var(--panel-2); --edge: var(--line); padding: 14px 16px 14px; margin-top: 12px; }
+.dl-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.dl-name { font: 700 16px var(--font-display); letter-spacing: .08em; text-transform: uppercase; overflow-wrap: anywhere; }
+.dl-ver { font: 500 12px var(--font-mono); color: var(--dim); }
+.dl-file { font: 400 12.5px var(--font-mono); color: var(--dim); margin-top: 4px; overflow-wrap: anywhere; }
+.dl-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 10px; }
+.dl-row .sz { font: 500 12px var(--font-mono); color: var(--dim); }
+.dl-row .sp { flex: 1 1 auto; }
+.dl-why { margin: 8px 0 0 18px; padding: 0; color: var(--text); font-size: 13.5px; }
+.dl-why li { margin: 3px 0; }
+.dl-err { margin-top: 10px; color: var(--red); font-size: 13.5px; }
+.dl-err:empty { display: none; }
+.files { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; font: 400 12px var(--font-mono); }
+.files li { overflow-wrap: anywhere; color: var(--text); }
+.files .to { color: var(--dim-2); }
+.files .dest { color: var(--dim); }
+.link-btn { background: none; border: 0; padding: 0; color: var(--cyan); text-decoration: underline; text-underline-offset: 3px; font: 500 14px var(--font-body); }
+.link-btn:hover { color: #7DFAFF; }
+.dl-meta { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 16px; margin: 6px 0 14px; font-size: 13.5px; }
+.dl-meta dt { color: var(--dim); font: 600 11px var(--font-display); letter-spacing: .18em; text-transform: uppercase; padding-top: 3px; }
+.dl-meta dd { margin: 0; overflow-wrap: anywhere; }
+.dl-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 18px; }
+.rm-note { margin-top: 12px; color: var(--dim); font-size: 13.5px; max-width: 60ch; }
+.rm-note:empty { display: none; }
+#drop { position: fixed; inset: 0; z-index: 95; display: flex; align-items: center; justify-content: center; padding: 24px; background: rgba(11,11,18,.88); animation: drop-in .12s ease-out both; }
+#drop[hidden] { display: none; }
+#drop .drop-box { border: 2px dashed var(--cyan); padding: 40px 48px; text-align: center; background: rgba(0,240,255,.06); max-width: 90vw; }
+#drop .drop-box b { display: block; font: 700 26px var(--font-display); letter-spacing: .14em; text-transform: uppercase; color: var(--cyan); }
+#drop .drop-box span { display: block; margin-top: 8px; color: var(--dim); font-size: 14px; }
+@keyframes drop-in { from { opacity: 0; } to { opacity: 1; } }
+
 /* ---------- splash ---------- */
 #splash { position: fixed; inset: 0; z-index: 100; background: var(--bg); display: flex; align-items: center; justify-content: center; cursor: pointer; animation: splash-out 1.6s linear forwards; }
 @keyframes splash-out { 0%, 74% { opacity: 1; visibility: visible; } 99% { opacity: 0; visibility: visible; } 100% { opacity: 0; visibility: hidden; } }
@@ -363,6 +405,7 @@ ol.todo li::marker { font-family: var(--font-mono); color: var(--amber); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
   #splash { display: none; }
+  #drop { animation: none !important; }
 }
 </style>
 </head>
@@ -401,7 +444,7 @@ ol.todo li::marker { font-family: var(--font-mono); color: var(--amber); }
       <div class="screen-head"><h1 id="h-mods">Mods</h1><p>Flip a mod on or off, then tune it. Changes apply on the next build.</p></div>
       <div class="mods-grid">
         <div>
-          <div class="col-title"><span>Installed</span><span class="mono" id="mods-count"></span></div>
+          <div class="col-title"><span>Installed <span class="mono" id="mods-count"></span></span><button class="btn small ghost cut gl" id="btn-add" type="button"><span class="gt">Add mods</span></button></div>
           <ul class="mod-list" id="mod-list"><li class="dim">Loading mods...</li></ul>
         </div>
         <div class="detail cut" id="detail" tabindex="-1" aria-live="off"></div>
@@ -444,6 +487,8 @@ ol.todo li::marker { font-family: var(--font-mono); color: var(--amber); }
     </section>
   </main>
 </div>
+
+<div id="drop" hidden role="alert"><div class="drop-box"><b>Drop a mod file to check it</b><span>.zip, .7z or .rar from Nexus</span></div></div>
 
 <section id="gone" hidden aria-labelledby="gone-h">
   <div class="gone-box">
@@ -559,6 +604,13 @@ const api = (function () {
     resetPreview: function () { return go().ResetPreview(); },
     reset: function () { return go().Reset(); },
     uninstall: function () { return go().Uninstall(); },
+    inspectDownload: function (path) { return go().InspectDownload(path); },
+    scanDownloads: function (dir) { return go().ScanDownloads(dir); },
+    installDownload: function (path) { return go().InstallDownload(path); },
+    removeDownload: function (id) { return go().RemoveDownload(id); },
+    openURL: function (url) { if (window.runtime && window.runtime.BrowserOpenURL) window.runtime.BrowserOpenURL(url); },
+    // Wails reports real paths for files dropped on the window; HTML5 dataTransfer does not in WKWebView.
+    onFileDrop: function (fn) { if (window.runtime && window.runtime.OnFileDrop) window.runtime.OnFileDrop(fn, false); },
     onBuildLine: function (fn) { if (window.runtime && window.runtime.EventsOn) window.runtime.EventsOn("build:line", fn); }
   };
 })();
@@ -592,7 +644,7 @@ if (!NO_DOM) {
     el.addEventListener("animationend", function () { el.classList.remove("flick"); }, { once: true });
   }
 
-  const ui = { mods: [], sel: null, rows: {}, shown: null };
+  const ui = { mods: [], sel: null, rows: {}, shown: null, panel: null, add: null, rmTimer: null };
 
   /* --- messages: plain text in the strip under the buttons --- */
   function notice(text, bad) {
@@ -671,11 +723,23 @@ if (!NO_DOM) {
     const r = ui.rows[m.id];
     r.li.classList.toggle("off", !m.enabled);
     r.sw.setAttribute("aria-checked", String(m.enabled));
-    r.sum.textContent = renderSummary(m, m.values);
+    r.sum.textContent = m.downloaded ? dlSummary(m) : renderSummary(m, m.values);
   }
+  function dlSummary(m) {
+    const d = m.download || {};
+    const parts = [];
+    if (d.version) parts.push("v" + d.version);
+    if (d.nexus_id) parts.push("Nexus " + d.nexus_id);
+    if (d.kind) parts.push(d.kind);
+    return parts.length ? parts.join(" \u00b7 ") : "downloaded";
+  }
+  function firstId() { return (ui.mods.find(function (m) { return !m.downloaded; }) || ui.mods[0]).id; }
   function buildList() {
     const ul = $("mod-list"); ul.textContent = "";
-    ui.mods.forEach(function (m) {
+    const ordered = ui.mods.filter(function (m) { return !m.downloaded; }).concat(ui.mods.filter(function (m) { return m.downloaded; }));
+    let sub = false;
+    ordered.forEach(function (m) {
+      if (m.downloaded && !sub) { sub = true; ul.appendChild(h("li", { class: "col-title sub", "aria-hidden": "true", text: "Downloaded" })); }
       const sum = h("span", { class: "mod-sum" });
       const pick = h("button", { class: "mod-pick gl", type: "button", "data-mod": m.id },
         h("span", { class: "mod-name gt", text: m.title }), sum);
@@ -699,13 +763,13 @@ if (!NO_DOM) {
 
   /* --- detail panel --- */
   function select(id, userAction) {
-    ui.sel = id;
+    ui.sel = id; ui.panel = null; clearTimeout(ui.rmTimer);
     Object.keys(ui.rows).forEach(function (k) {
       ui.rows[k].li.classList.toggle("sel", k === id);
       ui.rows[k].pick.setAttribute("aria-current", String(k === id));
     });
     const m = ui.mods.find(function (x) { return x.id === id; });
-    renderDetail(m);
+    if (m.downloaded) renderDownloaded(m); else renderDetail(m);
     if (userAction) {
       flick($("detail").querySelector("h2"));
       if (window.matchMedia("(max-width: 900px)").matches) {
@@ -822,6 +886,203 @@ if (!NO_DOM) {
     if (!m.settings.length) d.appendChild(h("p", { class: "empty", text: "This mod has no settings." }));
     m.settings.forEach(function (s) { d.appendChild(settingCard(m, s)); });
   }
+
+  /* --- downloaded mods: detail panel --- */
+  function markNone() {
+    Object.keys(ui.rows).forEach(function (k) { ui.rows[k].li.classList.remove("sel"); ui.rows[k].pick.setAttribute("aria-current", "false"); });
+  }
+  function nexusURL(id) { return "https://www.nexusmods.com/cyberpunk2077/mods/" + id; }
+  function niceDate(iso) {
+    const d = new Date(iso);
+    if (!iso || isNaN(d.getTime())) return iso || "unknown";
+    return d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+  }
+  function niceSize(n) {
+    if (n < 1024) return n + " B";
+    if (n < 1048576) return (n / 1024).toFixed(n < 10240 ? 1 : 0) + " KB";
+    return (n / 1048576).toFixed(1) + " MB";
+  }
+  function buildNow() { runJob("build"); }
+  function fileList(files) {
+    return h("ul", { class: "files" }, ...(files || []).map(function (f) {
+      return h("li", {}, h("span", { text: f.path }), h("span", { class: "to", text: " \u2192 " }), h("span", { class: "dest", text: f.dest }));
+    }));
+  }
+  function buildNowBtn() {
+    return h("button", { class: "btn small cut gl", type: "button", onclick: buildNow }, h("span", { class: "gt", text: "Build now" }));
+  }
+
+  function renderDownloaded(m) {
+    const d = $("detail"); d.textContent = "";
+    const dl = m.download || {};
+    d.appendChild(h("h2", { class: "gt", text: m.title }));
+    d.appendChild(h("div", { class: "meta" }, h("span", { text: "downloaded/" + m.id }), h("span", { text: (dl.files || []).length + ((dl.files || []).length === 1 ? " file" : " files") })));
+    const rows = [];
+    function row(k, v) { rows.push(h("dt", { text: k }), h("dd", {}, v)); }
+    row("Version", dl.version ? "v" + dl.version : "unknown");
+    row("Kind", dl.kind || "unknown");
+    row("Source", h("span", { class: "mono", text: dl.source || "unknown" }));
+    row("Installed", niceDate(dl.installed_at));
+    d.appendChild(h("dl", { class: "dl-meta" }, ...rows));
+    d.appendChild(h("div", { class: "off-note", id: "off-note", hidden: m.enabled, text: "This mod is off. It stays in PatchWire and goes into the game when you switch it on." }));
+    d.appendChild(h("details", { class: "more" }, h("summary", { text: "What's inside" }), fileList(dl.files)));
+    const actions = h("div", { class: "dl-actions" });
+    if (dl.nexus_id) actions.appendChild(h("button", { class: "link-btn", type: "button", onclick: function () { api.openURL(nexusURL(dl.nexus_id)); } }, "Open on Nexus"));
+    const rm = h("button", { class: "btn small danger cut gl", type: "button" }, h("span", { class: "gt", text: "Remove" }));
+    const box = h("div", { class: "rm-note", role: "status" });
+    function idle() { clearTimeout(ui.rmTimer); box.textContent = ""; rm.hidden = false; }
+    rm.addEventListener("click", function () {
+      rm.hidden = true; box.textContent = "";
+      box.appendChild(h("div", { text: "This deletes PatchWire's copy of " + m.title + ". The game copy goes at the next build. The button goes away in 5 seconds if you do nothing." }));
+      const confirm = h("button", { class: "btn small danger cut gl", type: "button", style: "margin-top:8px" }, h("span", { class: "gt", text: "Confirm remove" }));
+      box.appendChild(confirm); confirm.focus();
+      clearTimeout(ui.rmTimer); ui.rmTimer = setTimeout(idle, 5000);
+      confirm.addEventListener("click", async function () {
+        clearTimeout(ui.rmTimer); confirm.disabled = true;
+        try {
+          await api.removeDownload(m.id);
+        } catch (e) {
+          box.textContent = ""; box.appendChild(h("div", { class: "dl-err", text: msgOf(e) })); rm.hidden = false; return;
+        }
+        ui.panel = "removed"; ui.removed = m.title; ui.sel = null;
+        await refreshAll();
+        renderRemoved();
+      });
+    });
+    actions.appendChild(rm);
+    d.appendChild(actions); d.appendChild(box);
+  }
+  function renderRemoved() {
+    const d = $("detail"); d.textContent = "";
+    d.appendChild(h("h2", { class: "gt", text: ui.removed || "Removed" }));
+    d.appendChild(h("div", { class: "add-msg", role: "status" }, h("span", { text: "Removed. Build to take it out of the game." }), buildNowBtn()));
+  }
+
+  /* --- add mods panel --- */
+  const KIND_OK = { redscript: 1, archive: 1, mixed: 1 };
+  function baseName(p) { return String(p).split(/[\\/]/).pop(); }
+
+  function openAdd(dropped) {
+    ui.panel = "add"; ui.sel = null; clearTimeout(ui.rmTimer); markNone();
+    ui.add = { dropped: dropped || [], scan: [], scanning: false, scanErr: "", msg: "", token: 0 };
+    renderAdd();
+    if (!dropped) scan();
+    if (window.matchMedia("(max-width: 900px)").matches) $("detail").scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+  }
+  async function scan() {
+    const a = ui.add; if (!a) return;
+    const tok = ++a.token;
+    a.scanning = true; a.scanErr = ""; renderAdd();
+    try {
+      const reps = await api.scanDownloads("");
+      if (tok !== a.token) return;
+      a.scan = reps || [];
+    } catch (e) {
+      if (tok !== a.token) return;
+      a.scan = []; a.scanErr = msgOf(e);
+    }
+    a.scanning = false;
+    if (ui.panel === "add" && ui.add === a) renderAdd();
+  }
+  async function inspectPaths(paths) {
+    const out = [];
+    for (const p of paths) {
+      try { out.push({ rep: await api.inspectDownload(p), path: p }); }
+      catch (e) { out.push({ err: msgOf(e), path: p }); }
+    }
+    return out;
+  }
+
+  function reportCard(rep, onDone) {
+    const verdict = rep.verdict;
+    const top = h("div", { class: "dl-top" }, h("span", { class: "dl-name", text: rep.name || rep.filename }));
+    const bits = [];
+    if (rep.version) bits.push("v" + rep.version);
+    if (rep.nexus_id) bits.push("Nexus " + rep.nexus_id);
+    if (bits.length) top.appendChild(h("span", { class: "dl-ver", text: bits.join(" \u00b7 ") }));
+    const err = h("div", { class: "dl-err", role: "alert" });
+    const row = h("div", { class: "dl-row" }, h("span", { class: "sz", text: niceSize(rep.size || 0) }));
+    if (KIND_OK[rep.kind]) row.appendChild(h("span", { class: "tag kind", text: rep.kind }));
+    row.appendChild(h("span", { class: "sp" }));
+    if (verdict === "ok" || verdict === "update") {
+      const btn = h("button", { class: "btn small cut gl", type: "button" }, h("span", { class: "gt", text: verdict === "update" ? "Update" : "Install" }));
+      btn.addEventListener("click", async function () {
+        btn.disabled = true; err.textContent = "";
+        try { await api.installDownload(rep.file); }
+        catch (e) { err.textContent = msgOf(e); btn.disabled = false; return; }
+        onDone(rep);
+      });
+      row.appendChild(btn);
+    } else if (verdict === "installed") {
+      row.appendChild(h("span", { class: "tag dimmed", text: "Installed" }));
+    } else {
+      row.appendChild(h("span", { class: "tag refused", text: "Can't install" }));
+    }
+    const card = h("div", { class: "dl-card cut" }, top, h("div", { class: "dl-file", text: rep.filename }), row);
+    if (verdict === "refused" || verdict === "update") {
+      if ((rep.reasons || []).length) card.appendChild(h("ul", { class: "dl-why" }, ...rep.reasons.map(function (r) { return h("li", { text: r }); })));
+    }
+    if ((rep.files || []).length) card.appendChild(h("details", { class: "more" }, h("summary", { text: "What's inside" }), fileList(rep.files)));
+    card.appendChild(err);
+    return card;
+  }
+
+  async function installed(rep) {
+    const a = ui.add;
+    a.msg = rep.verdict === "update" ? "Updated. Build to put the new version in the game." : "Slotted in. Build to put it in the game.";
+    const dropped = a.dropped;
+    await refreshAll();
+    if (ui.add !== a) return;
+    if (dropped.length) a.dropped = await inspectPaths(dropped.map(function (x) { return x.path; }));
+    await scan();
+    // scan() redraws; keep the line in view.
+    renderAdd();
+  }
+
+  function renderAdd() {
+    const a = ui.add; if (!a) return;
+    const d = $("detail"); d.textContent = "";
+    d.appendChild(h("h2", { class: "gt add-head", text: "Add mods // Black market" }));
+    d.appendChild(h("p", { text: "Looking in Downloads for mods from Nexus." }));
+    d.appendChild(h("p", { class: "add-note", text: "macOS may ask once whether PatchWire can open your Downloads folder." }));
+    const look = h("button", { class: "btn small ghost cut gl", type: "button", onclick: function () { a.msg = ""; scan(); } }, h("span", { class: "gt", text: "Look again" }));
+    if (a.scanning) look.disabled = true;
+    d.appendChild(h("div", { class: "add-bar" }, look, a.scanning ? h("span", { class: "dim", role: "status", text: "Looking\u2026" }) : null));
+    if (a.msg) d.appendChild(h("div", { class: "add-msg", role: "status" }, h("span", { text: a.msg }), buildNowBtn()));
+    if (a.dropped.length) {
+      d.appendChild(h("h3", { class: "col-title set-head", text: "Dropped" }));
+      a.dropped.forEach(function (x) {
+        if (x.err) d.appendChild(h("div", { class: "dl-card cut" }, h("div", { class: "dl-top" }, h("span", { class: "dl-name", text: baseName(x.path) })), h("div", { class: "dl-err", role: "alert", text: x.err })));
+        else d.appendChild(reportCard(x.rep, installed));
+      });
+      d.appendChild(h("h3", { class: "col-title set-head", text: "In Downloads" }));
+    }
+    if (a.scanErr) d.appendChild(h("p", { class: "dl-err", role: "alert", text: a.scanErr }));
+    else if (!a.scanning && !a.scan.length) d.appendChild(h("p", { class: "empty", text: "No Nexus downloads found in Downloads. Download a mod from its Nexus page with Manual Download, then click Look again. You can also drop a mod file onto this window." }));
+    a.scan.forEach(function (rep) { d.appendChild(reportCard(rep, installed)); });
+  }
+  $("btn-add").addEventListener("click", function () { openAdd(null); });
+
+  /* --- drag and drop: Wails reports the real paths; the overlay is only a hint --- */
+  (function () {
+    const drop = $("drop");
+    let depth = 0;
+    function hasFiles(e) { return e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], "Files") >= 0; }
+    function hide() { depth = 0; drop.hidden = true; }
+    window.addEventListener("dragenter", function (e) { if (!hasFiles(e)) return; e.preventDefault(); depth++; drop.hidden = false; });
+    window.addEventListener("dragover", function (e) { if (!hasFiles(e)) return; e.preventDefault(); drop.hidden = false; });
+    window.addEventListener("dragleave", function (e) { if (!hasFiles(e)) return; depth = Math.max(0, depth - 1); if (depth === 0) drop.hidden = true; });
+    window.addEventListener("drop", function (e) { if (hasFiles(e)) e.preventDefault(); hide(); });
+    window.addEventListener("blur", hide);
+    api.onFileDrop(async function (x, y, paths) {
+      hide();
+      if (!paths || !paths.length) return;
+      if (location.hash && location.hash !== "#mods") { location.hash = "#mods"; }
+      const dropped = await inspectPaths(paths);
+      openAdd(dropped);
+      scan();
+    });
+  })();
 
   /* --- setup --- */
   const STATE_TEXT = { done: "Done", needed: "Needed", blocked: "Blocked", unknown: "Unknown" };
@@ -977,7 +1238,8 @@ if (!NO_DOM) {
     try {
       ui.mods = await api.listMods(); ui.rows = {};
       buildList();
-      if (ui.mods.length) select(ui.mods.some(function (m) { return m.id === ui.sel; }) ? ui.sel : ui.mods[0].id, false);
+      if (ui.panel) markNone();
+      else if (ui.mods.length) select(ui.mods.some(function (m) { return m.id === ui.sel; }) ? ui.sel : firstId(), false);
     } catch (e) { notice(msgOf(e), true); }
     await refreshStatus(); refreshBadges();
     if (ui.shown === "doctor") renderDoctor();
@@ -1082,7 +1344,7 @@ if (!NO_DOM) {
       return;
     }
     buildList();
-    if (ui.mods.length) select(ui.mods[0].id, false);
+    if (ui.mods.length) select(firstId(), false);
     else { $("mod-list").appendChild(h("li", { class: "dim", text: "No mods found in the mods folder." })); $("detail").textContent = ""; }
     await refreshStatus();
     refreshBadges();
