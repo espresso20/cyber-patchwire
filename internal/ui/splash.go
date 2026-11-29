@@ -78,6 +78,27 @@ func (t Theme) SplashFrame(width, height, frame int) string {
 	return t.splashArt(frame)
 }
 
+// SplashFrameMode returns one frame for a tier from SplashMode. Image is
+// drawn before the program starts, so in the menu it is the one-line banner;
+// off is empty.
+func (t Theme) SplashFrameMode(mode Mode, width, height, frame int) string {
+	switch mode {
+	case ModeOff:
+		return ""
+	case ModePlain:
+		return splashPlain
+	case ModeImage:
+		return t.oneLine()
+	case ModePixels, ModePixels256:
+		if t.Plain {
+			return splashPlain
+		}
+		return t.pixelSplash(width, height, frame, mode == ModePixels256)
+	case ModeASCII:
+	}
+	return t.SplashFrame(width, height, frame)
+}
+
 // oneLine is the splash for small terminals.
 func (t Theme) oneLine() string {
 	return t.Bold(Primary, "PATCHWIRE") + t.Paint(Dim, " // MOD SYSTEM FOR CYBERPUNK 2077")
