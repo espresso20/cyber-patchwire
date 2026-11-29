@@ -98,5 +98,6 @@ Output is plain (no colour, ASCII borders) when stdout is not a terminal, when
   Build restores it before each compile, and restores it again after a failed compile.
 - Paths can be overridden with `config.local.json` (keys `game_dir`, `scc`) or the
   environment variables `PATCHWIRE_GAME_DIR` and `PATCHWIRE_SCC`. Environment wins. The old `CP2077_GAME_DIR`, `CP2077_SCC` and `CP2077_REPO` names still work when the new name is unset.
+- `PATCHWIRE_SPLASH` (`image`, `pixels`, `pixels256`, `ascii`, `off`) forces the startup splash tier; size limits still apply and `off` hides it.
 - Logs: `logs/patchwire.log` (one line per action) and `logs/build-<timestamp>.log`
   (scc output). Build state is in `state/state.json`.

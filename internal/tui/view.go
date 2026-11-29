@@ -25,7 +25,9 @@ func (m *Model) View() tea.View {
 func (m *Model) render() string {
 	var head []string
 	if m.screen == screenMenu {
-		head = append(head, m.splash(), "")
+		if sp := m.splash(); sp != "" {
+			head = append(head, sp, "")
+		}
 	}
 	bar := m.snap.Bar
 	if m.pending {
@@ -70,10 +72,22 @@ func partLines(parts []string) int {
 // splash is the menu banner: the small logotype until the first window size
 // arrives, then the full splash for that size.
 func (m *Model) splash() string {
+	mode := ui.SplashMode(m.getenv, m.width, m.height, m.th.Plain)
+	if mode == ui.ModeOff {
+		return ""
+	}
 	if m.width == 0 {
 		return m.th.Banner()
 	}
-	return m.th.SplashFrame(m.width, m.height, m.splashFrame)
+	if mode == ui.ModeImage && !m.imageShown {
+		// The inline image is drawn before the program starts. Without it
+		// the menu falls back to the pixel tier when it fits.
+		mode = ui.ModeASCII
+		if m.width >= 80 && m.height >= 24 {
+			mode = ui.ModePixels
+		}
+	}
+	return m.th.SplashFrameMode(mode, m.width, m.height, m.splashFrame)
 }
 
 func (m *Model) title() string {

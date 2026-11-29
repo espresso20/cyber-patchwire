@@ -528,13 +528,49 @@ func TestMenuViewShowsEntriesAndHelp(t *testing.T) {
 }
 
 func TestMenuBannerIsSmallUntilFirstSize(t *testing.T) {
-	m := New(sample(), ui.Styled(80), nil)
+	m := New(sample(), ui.Styled(80), func(k string) string {
+		if k == "PATCHWIRE_SPLASH" {
+			return "ascii"
+		}
+		return ""
+	})
 	if got, want := m.splash(), m.th.Banner(); got != want {
 		t.Fatalf("before WindowSizeMsg the menu shows %q, want the small banner", got)
 	}
 	_, _ = m.Update(tea.WindowSizeMsg{Width: 80, Height: 40})
 	if got := m.splash(); !strings.Contains(got, "____  ___") {
 		t.Fatalf("after WindowSizeMsg the menu does not show the splash:\n%s", got)
+	}
+}
+
+func TestMenuSplashTiers(t *testing.T) {
+	env := func(v string) func(string) string {
+		return func(k string) string {
+			if k == "PATCHWIRE_SPLASH" {
+				return v
+			}
+			return ""
+		}
+	}
+	size := tea.WindowSizeMsg{Width: 100, Height: 40}
+	m := New(sample(), ui.Styled(100), env("off"))
+	_, _ = m.Update(size)
+	if m.splash() != "" || strings.Contains(m.render(), "PATCHWIRE //") {
+		t.Fatal("off still draws a splash")
+	}
+	m = New(sample(), ui.Styled(100), env("pixels"))
+	_, _ = m.Update(size)
+	if got := m.splash(); !strings.Contains(got, "▀") || !strings.Contains(got, "MOD SYSTEM FOR CYBERPUNK 2077 // macOS") {
+		t.Fatalf("pixels tier missing art or tagline:\n%s", got)
+	}
+	m = New(sample(), ui.Styled(100), env("image"))
+	_, _ = m.Update(size)
+	if strings.Contains(m.splash(), "▀") == false {
+		t.Fatal("image tier without a pre-program image should fall back to pixels")
+	}
+	m.imageShown = true
+	if got := m.splash(); strings.Contains(got, "\n") {
+		t.Fatalf("image tier after the image should be the one-line banner:\n%s", got)
 	}
 }
 

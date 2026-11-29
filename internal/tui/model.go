@@ -116,6 +116,8 @@ type Model struct {
 	// splashFrame is the splash frame on the menu: 0 to 3 glitch the art
 	// on start, ui.SplashFinalFrame is the settled splash.
 	splashFrame int
+	// imageShown is set when the inline-image splash ran before the program.
+	imageShown bool
 
 	screen screen
 	back   screen
@@ -198,7 +200,7 @@ func newHelp(th ui.Theme) help.Model {
 
 // Init implements tea.Model. Plain output has no glitch, so it schedules no ticks.
 func (m *Model) Init() tea.Cmd {
-	if m.th.Plain {
+	if m.th.Plain || m.splashFrame >= ui.SplashFinalFrame {
 		return nil
 	}
 	return splashTick()
@@ -950,8 +952,7 @@ func editorArgv(getenv func(string) string, path string) []string {
 
 // Run starts the app full screen and returns when the user quits.
 func Run(be Backend, th ui.Theme) error {
-	_, err := tea.NewProgram(New(be, th, os.Getenv)).Run()
-	return err
+	return start(New(be, th, os.Getenv))
 }
 
 // RunSetup is Run with the Setup screen open first. Esc from it goes to the
@@ -959,8 +960,7 @@ func Run(be Backend, th ui.Theme) error {
 func RunSetup(be Backend, th ui.Theme) error {
 	m := New(be, th, os.Getenv)
 	m.openSetup()
-	_, err := tea.NewProgram(m).Run()
-	return err
+	return start(m)
 }
 
 // fieldError words a parse failure for the field: the key prefix is dropped
