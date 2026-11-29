@@ -15,6 +15,7 @@ import (
 	"github.com/espresso20/cyber-patchwire/internal/game"
 	"github.com/espresso20/cyber-patchwire/internal/importer"
 	"github.com/espresso20/cyber-patchwire/internal/mods"
+	"github.com/espresso20/cyber-patchwire/internal/saves"
 	"github.com/espresso20/cyber-patchwire/internal/setup"
 	"github.com/espresso20/cyber-patchwire/internal/state"
 	"github.com/espresso20/cyber-patchwire/internal/tui"
@@ -60,6 +61,13 @@ type Backend interface {
 	LastBuild() (*state.Build, error)
 	// LogLines is the tail of the newest build log.
 	LogLines(limit int) []string
+	SavesInfo() (tui.SavesInfo, error)
+	ListBackups() ([]saves.Backup, error)
+	BackupNow(label string) (saves.Backup, error)
+	RestoreBackup(id string) error
+	DeleteBackup(id string) error
+	SetBackupBeforeBuild(on bool) error
+	RevealBackup(id string) error
 }
 
 // App is what the window talks to.
