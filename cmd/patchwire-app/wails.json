@@ -1,0 +1,17 @@
+{
+  "$schema": "https://wails.io/schemas/config.v2.json",
+  "name": "PatchWire",
+  "outputfilename": "PatchWire",
+  "frontend:dir": "frontend",
+  "assetdir": "frontend/dist",
+  "author": {
+    "name": "PatchWire"
+  },
+  "info": {
+    "companyName": "PatchWire",
+    "productName": "PatchWire",
+    "productVersion": "0.1.0",
+    "copyright": "",
+    "comments": "Private redscript mods for Cyberpunk 2077 on macOS"
+  }
+}

@@ -18,3 +18,7 @@ __pycache__/
 /dist/
 /config/settings.json
 /bin/
+
+# Desktop app: the built .app and the bindings Wails generates on each build
+/cmd/patchwire-app/build/bin/
+/cmd/patchwire-app/frontend/wailsjs/
