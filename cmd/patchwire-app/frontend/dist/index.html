@@ -417,6 +417,31 @@ ol.todo li::marker { font-family: var(--font-mono); color: var(--amber); }
 .tag.reason-manual { color: var(--ok); }
 .tag.reason-game-update { color: var(--magenta); }
 
+/* ---------- settings ---------- */
+.st-stack { max-width: 880px; }
+.st-card { margin-top: 0; }
+.st-card h2 { font: 700 14px var(--font-display); letter-spacing: .22em; text-transform: uppercase; color: var(--dim); margin: 0 0 10px; }
+.st-card p { max-width: 64ch; }
+.st-card p + p { margin-top: 8px; }
+.st-path { font-size: 13px; color: var(--text); overflow-wrap: anywhere; }
+.st-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; margin-top: 12px; }
+.st-form { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+.st-form input { flex: 1 1 240px; min-width: 0; background: #07070D; border: 1px solid var(--line-2); padding: 9px 12px; font: 500 14px var(--font-mono); color: var(--text); }
+.st-form input:focus-visible { outline: 2px solid var(--cyan); outline-offset: 1px; }
+.st-acct { margin-top: 12px; font: 500 14px var(--font-mono); color: var(--ok); }
+.st-acct:empty { display: none; }
+.st-store { list-style: none; margin: 0; padding: 0; }
+.st-store li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 4px 14px; align-items: center; padding: 9px 0; border-top: 1px solid var(--line); }
+.st-store li:first-child { border-top: 0; }
+.st-store .sz { font: 500 14px var(--font-mono); }
+.st-store .pth { grid-column: 1; font: 400 12px var(--font-mono); color: var(--dim); overflow-wrap: anywhere; }
+.st-store .nm { grid-column: 1; font-weight: 500; }
+.st-store .sz, .st-store .btn { grid-row: 1 / span 2; }
+.tag.update { color: var(--amber); margin-left: 8px; }
+.up-note { margin: 4px 0 14px; padding: 10px 12px; border: 1px solid var(--amber); color: var(--text); font-size: 13.5px; max-width: 64ch; }
+.up-note .link-btn { margin-right: 10px; }
+@media (max-width: 520px) { .st-store li { grid-template-columns: minmax(0, 1fr); } .st-store .sz, .st-store .btn { grid-row: auto; grid-column: 1; } }
+
 /* ---------- logs ---------- */
 .lg-tabs { display: flex; flex-wrap: wrap; gap: 6px; max-width: 880px; }
 .lg-tab { background: #0C0D18; border: 1px solid var(--line-2); padding: 8px 16px; font: 600 12px var(--font-display); letter-spacing: .16em; text-transform: uppercase; color: var(--dim); }
@@ -581,8 +606,8 @@ ol.todo li::marker { font-family: var(--font-mono); color: var(--amber); }
   .app { grid-template-columns: minmax(0, 1fr); }
   .side { position: static; height: auto; flex-direction: column; gap: 12px; padding: 14px var(--gutter-r) 10px var(--gutter-l); border-right: 0; border-bottom: 1px solid var(--line); }
   .brand { width: min(220px, 70%); }
-  .nav { flex-direction: row; gap: 6px; }
-  .nav a { flex: 1; justify-content: center; padding: 10px 6px; gap: 6px; --c: 8px; }
+  .nav { flex-direction: row; flex-wrap: wrap; gap: 6px; }
+  .nav a { flex: 1 1 auto; justify-content: center; padding: 10px 6px; gap: 6px; --c: 8px; }
   .nav .idx { display: none; }
   .nav .lbl { font-size: 13px; letter-spacing: .1em; }
   .nav .badge { margin-left: 0; }
@@ -642,12 +667,13 @@ ol.todo li::marker { font-family: var(--font-mono); color: var(--amber); }
   <aside class="side">
     <a class="brand" href="#mods" aria-label="PatchWire"><img src="logo.png" alt="PatchWire" width="1720" height="424"></a>
     <nav class="nav" aria-label="Screens">
-      <a class="cut gl" href="#mods" data-screen="mods" aria-current="page"><span class="idx">01</span><span class="lbl gt">Mods</span></a>
+      <a class="cut gl" href="#mods" data-screen="mods" aria-current="page"><span class="idx">01</span><span class="lbl gt">Mods</span><span class="badge" id="badge-mods" hidden>1</span></a>
       <a class="cut gl" href="#setup" data-screen="setup"><span class="idx">02</span><span class="lbl gt">Setup</span><span class="badge" id="badge-setup" hidden>1</span></a>
       <a class="cut gl" href="#doctor" data-screen="doctor"><span class="idx">03</span><span class="lbl gt">Doctor</span><span class="badge" id="badge-doctor" hidden>1</span></a>
       <a class="cut gl" href="#saves" data-screen="saves"><span class="idx">04</span><span class="lbl gt">Saves</span></a>
       <a class="cut gl" href="#logs" data-screen="logs"><span class="idx">05</span><span class="lbl gt">Logs</span></a>
-      <a class="cut gl" href="#help" data-screen="help"><span class="idx">06</span><span class="lbl gt">Help</span></a>
+      <a class="cut gl" href="#settings" data-screen="settings"><span class="idx">06</span><span class="lbl gt">Settings</span></a>
+      <a class="cut gl" href="#help" data-screen="help"><span class="idx">07</span><span class="lbl gt">Help</span></a>
     </nav>
     <div class="side-foot"><b>PATCHWIRE</b><br>macOS</div>
   </aside>
@@ -777,6 +803,65 @@ ol.todo li::marker { font-family: var(--font-mono); color: var(--amber); }
           <button class="btn small cut gl" id="lg-bundle" type="button" hidden><span class="gt">Save a support bundle</span></button>
         </div>
         <div class="sv-msg" id="lg-msg" role="status"></div>
+      </div>
+    </section>
+
+    <section class="screen" id="screen-settings" aria-labelledby="h-settings" hidden>
+      <div class="screen-head"><h1 id="h-settings">Settings // Control Panel</h1><p>Folders, backups, Nexus updates and disk use. <a class="hp-why" href="#help/settings-and-nexus-updates">Help</a></p></div>
+      <div class="stack st-stack">
+        <section class="card cut st-card" aria-labelledby="st-h-folder">
+          <h2 id="st-h-folder">Mods folder</h2>
+          <div class="st-path mono" id="st-folder"></div>
+          <div class="st-row"><span></span><button class="btn small cut gl" id="st-pick" type="button"><span class="gt">Change</span></button></div>
+        </section>
+        <section class="card cut st-card" aria-labelledby="st-h-backup">
+          <h2 id="st-h-backup">Save backups</h2>
+          <div class="st-row" style="margin-top:0">
+            <label for="st-bk" id="st-bk-l">Back up saves before every build</label>
+            <button class="switch" id="st-bk" type="button" role="switch" aria-checked="true" aria-labelledby="st-bk-l"></button>
+          </div>
+        </section>
+        <section class="card cut st-card" aria-labelledby="st-h-nexus">
+          <h2 id="st-h-nexus">Nexus account (optional)</h2>
+          <p>The key lets PatchWire check your downloaded mods for new versions. It is stored in your Mac's Keychain and only sent to Nexus Mods.</p>
+          <p><button class="link-btn" id="st-getkey" type="button">Get your personal API key</button></p>
+          <div class="st-acct" id="st-acct" role="status"></div>
+          <div class="st-form" id="st-keyform">
+            <label class="sr" for="st-key">Nexus personal API key</label>
+            <input id="st-key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste your key">
+            <button class="btn small cut gl" id="st-save" type="button"><span class="gt">Save key</span></button>
+            <button class="btn small danger cut gl" id="st-remove" type="button" hidden><span class="gt">Remove key</span></button>
+          </div>
+          <div class="sv-msg" id="st-nmsg" role="status"></div>
+        </section>
+        <section class="card cut st-card" aria-labelledby="st-h-updates">
+          <h2 id="st-h-updates">Mod updates</h2>
+          <div class="st-row" style="margin-top:0">
+            <label for="st-auto" id="st-auto-l">Check for mod updates once a day</label>
+            <button class="switch" id="st-auto" type="button" role="switch" aria-checked="true" aria-labelledby="st-auto-l"></button>
+          </div>
+          <div class="st-row">
+            <span class="mono" id="st-last"></span>
+            <button class="btn small cut gl" id="st-check" type="button"><span class="gt">Check now</span></button>
+          </div>
+          <div class="sv-msg" id="st-umsg" role="status"></div>
+        </section>
+        <section class="card cut st-card" aria-labelledby="st-h-storage">
+          <h2 id="st-h-storage">Storage</h2>
+          <ul class="st-store" id="st-store"></ul>
+          <div class="st-row">
+            <span id="st-oldtext"></span>
+            <button class="btn small danger cut gl" id="st-old" type="button" disabled><span class="gt">Delete build logs older than 30 days</span></button>
+          </div>
+          <div class="rm-note" id="st-oldbox" role="status"></div>
+          <div class="sv-msg" id="st-smsg" role="status"></div>
+        </section>
+        <section class="card cut st-card" aria-labelledby="st-h-about">
+          <h2 id="st-h-about">About</h2>
+          <p>PatchWire <span class="mono" id="st-version"></span>. Free software under the GNU General Public License, version 3.</p>
+          <p><button class="link-btn" id="st-repo" type="button">github.com/espresso20/cyber-patchwire</button></p>
+          <p>Fan-made tool. Not affiliated with or endorsed by CD PROJEKT RED. Cyberpunk 2077 is a trademark of CD PROJEKT S.A.</p>
+        </section>
       </div>
     </section>
 
@@ -941,6 +1026,14 @@ const api = (function () {
     readLog: function (source, file, maxLines) { return go().ReadLog(source, file, maxLines); },
     revealLog: function (source, file) { return go().RevealLog(source, file); },
     saveSupportBundle: function () { return go().SaveSupportBundle(); },
+    settingsInfo: function () { return go().SettingsInfo(); },
+    saveNexusKey: function (key) { return go().SaveNexusKey(key); }, // resolves to { name, premium }, never the key
+    removeNexusKey: function () { return go().RemoveNexusKey(); },
+    setNexusAutoCheck: function (on) { return go().SetNexusAutoCheck(on); },
+    checkModUpdates: function () { return go().CheckModUpdates(); },
+    storageInfo: function () { return go().StorageInfo(); },
+    deleteOldBuildLogs: function () { return go().DeleteOldBuildLogs(); },
+    revealStorage: function (id) { return go().RevealStorage(id); },
     profilesState: function () { return go().ProfilesState(); },
     previewProfile: function (name) { return go().PreviewProfile(name); },
     applyProfile: function (name) { return go().ApplyProfile(name); },
@@ -963,6 +1056,7 @@ const api = (function () {
     openURL: function (url) { if (window.runtime && window.runtime.BrowserOpenURL) window.runtime.BrowserOpenURL(url); },
     // Wails reports real paths for files dropped on the window; HTML5 dataTransfer does not in WKWebView.
     onFileDrop: function (fn) { if (window.runtime && window.runtime.OnFileDrop) window.runtime.OnFileDrop(fn, false); },
+    onNexusChecked: function (fn) { if (window.runtime && window.runtime.EventsOn) window.runtime.EventsOn("nexus:checked", fn); },
     onBuildLine: function (fn) { if (window.runtime && window.runtime.EventsOn) window.runtime.EventsOn("build:line", fn); }
   };
 })();
@@ -1021,6 +1115,8 @@ if (!NO_DOM) {
       $("st-build").className = "kv " + (state === "failed" ? "bad" : state === "never" ? "none" : "ok");
       $("st-build-v").textContent = state === "failed" ? "FAILED" : state === "never" ? "NONE" : "OK";
       $("mods-count").textContent = s.modsOn + " of " + s.modsTotal + " on";
+      setBadge("badge-mods", s.modUpdates || 0);
+      $("badge-mods").title = s.modUpdates ? s.modUpdates + (s.modUpdates === 1 ? " mod has an update on Nexus" : " mods have updates on Nexus") : "";
     } catch (e) { notice(msgOf(e), true); }
     loadProfiles();
   }
@@ -1179,8 +1275,9 @@ if (!NO_DOM) {
       if (m.downloaded && !sub) { sub = true; ul.appendChild(h("li", { class: "col-title sub", "aria-hidden": "true", text: "Downloaded" })); }
       const sum = h("span", { class: "mod-sum" });
       const tag = h("span", { class: "tag conflict", hidden: true, text: "CONFLICT" });
+      const upTag = m.update ? h("span", { class: "tag update", text: "UPDATE " + m.update.version, title: "Version " + m.update.version + " is on Nexus" }) : null;
       const pick = h("button", { class: "mod-pick gl", type: "button", "data-mod": m.id },
-        h("span", { class: "mod-name gt" }, m.title, tag), sum);
+        h("span", { class: "mod-name gt" }, m.title, tag, upTag), sum);
       const sw = h("button", { class: "switch", type: "button", role: "switch", "aria-checked": String(m.enabled), "aria-label": "Enable " + m.title });
       const li = h("li", { class: "mod-row cut" }, pick, h("div", { class: "mod-sw" }, sw));
       pick.addEventListener("click", function () { select(m.id, true); });
@@ -1363,7 +1460,14 @@ if (!NO_DOM) {
     row("Kind", dl.kind || "unknown");
     row("Source", h("span", { class: "mono", text: dl.source || "unknown" }));
     row("Installed", niceDate(dl.installed_at));
+    row("Disk use", bytesText(dl.stored_bytes || 0) + " stored \u00b7 adds " + bytesText(dl.game_bytes || 0) + " to the game");
     d.appendChild(h("dl", { class: "dl-meta" }, ...rows));
+    if (m.update) {
+      d.appendChild(h("div", { class: "up-note", role: "status" },
+        h("div", { text: "Version " + m.update.version + " is on Nexus." }),
+        h("div", { text: "To update, download it into your mods folder and click Add mods." }),
+        h("button", { class: "link-btn", type: "button", style: "margin-top:6px", onclick: function () { api.openURL(nexusURL(dl.nexus_id) + "?tab=files"); } }, "Open the Files tab")));
+    }
     d.appendChild(h("div", { class: "off-note", id: "off-note", hidden: m.enabled, text: "This mod is off. It stays in PatchWire and goes into the game when you switch it on." }));
     d.appendChild(h("details", { class: "more" }, h("summary", { text: "What's inside" }), fileList(dl.files)));
     d.appendChild(h("div", { class: "cf-block", id: "cf-block" }));
@@ -2516,6 +2620,126 @@ if (!NO_DOM) {
   const HELP_GROUPS = ["START HERE", "MODS", "KEEPING SAFE"];
   const helpPlain = HELP_PAGES.map(function (p) { return (p.title + " " + p.body.replace(/<[^>]*>/g, " ")).toLowerCase().replace(/\s+/g, " "); });
   let helpId = HELP_PAGES[0].id, helpQuery = "";
+
+  /* --- settings --- */
+  const REPO_URL = "https://github.com/espresso20/cyber-patchwire";
+  const KEYS_URL = "https://next.nexusmods.com/settings/api-keys";
+  const st = { info: null, timer: null };
+  function stSay(id, text, kind) { const m = $(id); m.textContent = text; m.className = "sv-msg" + (kind ? " " + kind : ""); }
+  function accountText(a) { return "Signed in as " + a.name + " · " + (a.premium ? "Premium" : "Free"); }
+  function drawNexus(info) {
+    const acct = $("st-acct");
+    if (info.keyError) acct.textContent = "";
+    else if (info.hasKey) acct.textContent = info.account ? accountText(info.account) : "A key is stored.";
+    else acct.textContent = "";
+    $("st-remove").hidden = !info.hasKey;
+    $("st-key").placeholder = info.hasKey ? "Paste a new key to replace it" : "Paste your key";
+    $("st-auto").setAttribute("aria-checked", String(!!info.autoCheck));
+    $("st-auto").disabled = !info.hasKey;
+    $("st-check").disabled = !info.hasKey;
+    $("st-last").textContent = !info.hasKey ? "Add a key to check for updates" : info.lastChecked ? "Last checked " + agoText(info.lastChecked) + (info.updates ? " · " + info.updates + (info.updates === 1 ? " update" : " updates") : "") : "Not checked yet";
+    if (info.keyError) stSay("st-nmsg", "PatchWire could not read the Keychain. " + info.keyError, "bad");
+  }
+  function drawStorage(info) {
+    const ul = $("st-store"); ul.textContent = "";
+    info.rows.forEach(function (r) {
+      const reveal = h("button", { class: "btn small ghost cut gl", type: "button", disabled: !r.exists, "aria-label": "Show " + r.title + " in Finder" }, h("span", { class: "gt", text: "Show in Finder" }));
+      reveal.addEventListener("click", async function () {
+        try { await api.revealStorage(r.id); } catch (e) { stSay("st-smsg", msgOf(e), "bad"); }
+      });
+      ul.appendChild(h("li", {}, h("span", { class: "nm", text: r.title }), h("span", { class: "sz", text: r.exists ? bytesText(r.bytes) : "none yet" }), reveal, h("span", { class: "pth", text: r.dir })));
+    });
+    const old = $("st-old");
+    old.disabled = info.oldLogCount === 0; old.hidden = false;
+    $("st-oldtext").textContent = info.oldLogCount ? info.oldLogCount + (info.oldLogCount === 1 ? " build log is" : " build logs are") + " older than " + info.oldLogDays + " days (" + bytesText(info.oldLogBytes) + ")." : "No build logs are older than " + info.oldLogDays + " days.";
+  }
+  async function renderSettings(keepMsg) {
+    if (!keepMsg) { stSay("st-nmsg", "", ""); stSay("st-umsg", "", ""); stSay("st-smsg", "", ""); }
+    try {
+      const info = await api.settingsInfo();
+      st.info = info;
+      $("st-folder").textContent = info.modsFolder || "No mods folder chosen yet.";
+      $("st-bk").setAttribute("aria-checked", String(info.backupBeforeBuild));
+      $("st-version").textContent = info.version;
+      drawNexus(info);
+    } catch (e) { stSay("st-nmsg", msgOf(e), "bad"); }
+    try { drawStorage(await api.storageInfo()); } catch (e) { stSay("st-smsg", msgOf(e), "bad"); }
+  }
+  $("st-pick").addEventListener("click", async function () {
+    try {
+      const dir = await api.pickModsFolder();
+      if (dir) { $("st-folder").textContent = shownPath(dir); }
+    } catch (e) { $("st-folder").textContent = msgOf(e); }
+  });
+  $("st-bk").addEventListener("click", async function () {
+    const sw = $("st-bk"), want = sw.getAttribute("aria-checked") !== "true";
+    sw.setAttribute("aria-checked", String(want));
+    try { await api.setBackupBeforeBuild(want); }
+    catch (e) { sw.setAttribute("aria-checked", String(!want)); stSay("st-smsg", msgOf(e), "bad"); }
+  });
+  $("st-getkey").addEventListener("click", function () { api.openURL(KEYS_URL); });
+  $("st-repo").addEventListener("click", function () { api.openURL(REPO_URL); });
+  $("st-save").addEventListener("click", async function () {
+    const btn = $("st-save"), box = $("st-key");
+    if (!box.value.trim()) { stSay("st-nmsg", "Paste your key first.", "bad"); return; }
+    btn.disabled = true; stSay("st-nmsg", "Checking the key with Nexus Mods…", "");
+    try {
+      const a = await api.saveNexusKey(box.value);
+      box.value = "";
+      stSay("st-nmsg", "Key saved. " + accountText(a) + ".", "ok");
+      await renderSettings(true);
+    } catch (e) { stSay("st-nmsg", msgOf(e), "bad"); }
+    btn.disabled = false;
+  });
+  $("st-remove").addEventListener("click", async function () {
+    try {
+      await api.removeNexusKey();
+      stSay("st-nmsg", "The key is removed from your Keychain.", "ok");
+      await renderSettings(true); refreshAll();
+    } catch (e) { stSay("st-nmsg", msgOf(e), "bad"); }
+  });
+  $("st-auto").addEventListener("click", async function () {
+    const sw = $("st-auto"), want = sw.getAttribute("aria-checked") !== "true";
+    sw.setAttribute("aria-checked", String(want));
+    try { await api.setNexusAutoCheck(want); stSay("st-umsg", want ? "PatchWire checks when it starts, at most once a day." : "PatchWire checks only when you click Check now.", "ok"); }
+    catch (e) { sw.setAttribute("aria-checked", String(!want)); stSay("st-umsg", msgOf(e), "bad"); }
+  });
+  $("st-check").addEventListener("click", async function () {
+    const btn = $("st-check");
+    btn.disabled = true; stSay("st-umsg", "Asking Nexus Mods…", "");
+    try {
+      const r = await api.checkModUpdates();
+      let text = r.checked === 0 && r.failed === 0 ? "You have no downloaded mods with a Nexus id to check." : "Checked " + r.checked + (r.checked === 1 ? " mod. " : " mods. ") + (r.updates ? r.updates + (r.updates === 1 ? " has an update." : " have updates.") : "No updates.");
+      if (r.failed) text += " " + r.failed + (r.failed === 1 ? " could not be checked." : " could not be checked.");
+      if (r.stopped) text += " " + r.stopped;
+      stSay("st-umsg", text, r.failed || r.stopped ? "" : "ok");
+      await renderSettings(true); refreshAll();
+    } catch (e) { stSay("st-umsg", msgOf(e), "bad"); }
+    btn.disabled = false;
+  });
+  $("st-old").addEventListener("click", async function () {
+    const btn = $("st-old"), box = $("st-oldbox");
+    let info;
+    try { info = await api.storageInfo(); } catch (e) { stSay("st-smsg", msgOf(e), "bad"); return; }
+    if (!info.oldLogCount) { drawStorage(info); return; }
+    btn.hidden = true; box.textContent = "";
+    box.appendChild(h("div", { text: "This deletes " + info.oldLogCount + (info.oldLogCount === 1 ? " build log" : " build logs") + " older than " + info.oldLogDays + " days and frees " + bytesText(info.oldLogBytes) + ". The newest build log stays. The button goes away in 5 seconds if you do nothing." }));
+    const go = h("button", { class: "btn small danger cut gl", type: "button", style: "margin-top:8px" }, h("span", { class: "gt", text: "Confirm delete" }));
+    box.appendChild(go); go.focus();
+    function idle() { clearTimeout(st.timer); box.textContent = ""; btn.hidden = false; }
+    clearTimeout(st.timer); st.timer = setTimeout(idle, 5000);
+    go.addEventListener("click", async function () {
+      clearTimeout(st.timer); go.disabled = true;
+      try {
+        const r = await api.deleteOldBuildLogs();
+        box.textContent = ""; btn.hidden = false;
+        stSay("st-smsg", "Deleted " + r.count + (r.count === 1 ? " build log" : " build logs") + " and freed " + bytesText(r.bytes) + ".", "ok");
+        drawStorage(await api.storageInfo());
+      } catch (e) { box.textContent = ""; btn.hidden = false; stSay("st-smsg", msgOf(e), "bad"); }
+    });
+  });
+  api.onNexusChecked(function () { refreshAll(); if (ui.shown === "settings") renderSettings(true); });
+
   function helpHits() {
     const terms = helpQuery.toLowerCase().split(/\s+/).filter(Boolean);
     return HELP_PAGES.filter(function (p, i) { return terms.every(function (t) { return helpPlain[i].indexOf(t) >= 0; }); });
@@ -2576,7 +2800,7 @@ if (!NO_DOM) {
   $("hp-select").addEventListener("change", function () { if ($("hp-select").value) location.hash = "#help/" + $("hp-select").value; });
 
   /* --- routing --- */
-  const SCREENS = ["mods", "setup", "doctor", "saves", "logs", "help"];
+  const SCREENS = ["mods", "setup", "doctor", "saves", "logs", "settings", "help"];
   function route() {
     const parts = (location.hash || "").replace("#", "").split("/");
     const name = parts[0];
@@ -2591,6 +2815,7 @@ if (!NO_DOM) {
     if (screen === "doctor") renderDoctor();
     if (screen === "saves") renderSaves();
     if (screen === "logs") renderLogs();
+    if (screen === "settings") renderSettings();
     if (screen === "help") renderHelp(parts[1]);
     window.scrollTo(0, 0);
   }

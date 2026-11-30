@@ -28,7 +28,7 @@ const HELP_PAGES = [
 <li><strong>Mods built.</strong> After you choose your mods, click <span class="chip">Build now</span>.</li>
 </ol>
 <div class="hp-call tip"><span class="hp-ctag">TIP</span><div>The number next to Setup in the sidebar is how many steps are unfinished.</div></div>
-<div class="hp-call warn"><span class="hp-ctag">HEADS UP</span><div>Installing redscript downloads it from GitHub, so that step needs an internet connection. Nothing else in PatchWire does.</div></div>
+<div class="hp-call warn"><span class="hp-ctag">HEADS UP</span><div>Installing redscript downloads it from GitHub, so that step needs an internet connection. PatchWire also goes online to check for a newer redscript release in Setup, and to ask Nexus Mods about updates if you add a Nexus key.</div></div>
 `
   },
   {
@@ -174,13 +174,44 @@ const HELP_PAGES = [
 <li>Click <span class="chip">Build now</span> to take the mod out of the game.</li>
 </ol>
 <p>Remove deletes PatchWire's copy of the mod. The file you downloaded stays in your mods folder.</p>
+<p>With a Nexus key, PatchWire can tell you when a mod has a newer version. See <a href="#help/settings-and-nexus-updates">Settings and Nexus updates</a>.</p>
 <div class="hp-call tip"><span class="hp-ctag">TIP</span><div>To stop using a mod for a while, switch it off instead of removing it.</div></div>
 <div class="hp-call warn"><span class="hp-ctag">HEADS UP</span><div>Mods that come with PatchWire can be switched off but not removed.</div></div>
 `
   },
   {
-    id: "files-you-put-in-yourself",
+    id: "settings-and-nexus-updates",
     shard: "08",
+    group: "MODS",
+    title: "Settings and Nexus updates",
+    body: `
+<p class="hp-lead"><a href="#settings" class="hp-go">Settings</a> holds your mods folder, the save backup switch, an optional Nexus key, and how much disk PatchWire uses.</p>
+<h3>Adding a Nexus key</h3>
+<p>A Nexus personal API key lets PatchWire ask Nexus Mods whether your downloaded mods have a newer version. You can skip it. Nothing else in PatchWire needs a key.</p>
+<ol>
+<li>Click <span class="chip">Get your personal API key</span>. Your browser opens the API keys page on Nexus Mods. Sign in there and copy your personal key.</li>
+<li>Paste it into the box and click <span class="chip">Save key</span>.</li>
+<li>PatchWire checks the key with Nexus Mods. If Nexus accepts it, Settings shows <span class="chip">Signed in as</span> your Nexus name and <span class="chip">Premium</span> or <span class="chip">Free</span>. If Nexus refuses it, PatchWire shows an error and stores nothing.</li>
+</ol>
+<p>PatchWire keeps the key in your Mac's Keychain, in an item named <span class="chip nw">PatchWire</span> with the account <span class="chip nw">nexus-api-key</span>. It never writes the key to a file or to the activity log, and it never shows the key again after you save it. The key goes only to Nexus Mods. <span class="chip">Remove key</span> deletes it from the Keychain and clears the results of earlier checks.</p>
+<h3>Checking for updates</h3>
+<p>Click <span class="chip">Check now</span> to ask Nexus Mods about each downloaded mod that has a Nexus id. PatchWire asks about one mod at a time. It sends the mod's Nexus id, your key, and the app's name and version, and nothing else. It stops early if Nexus reports fewer than 100 requests left for the day.</p>
+<p>While <span class="chip">Check for mod updates once a day</span> is on, PatchWire also checks when it starts, if the last check was more than 24 hours ago. The window doesn't wait for it. With no key, PatchWire sends nothing.</p>
+<p>A mod with a newer version shows <span class="chip">UPDATE</span> and the version on its row, and a number appears next to Mods in the sidebar. Click the mod to read <span class="chip">Version</span> and the number on Nexus, with an <span class="chip">Open the Files tab</span> link. To install it, follow <a href="#help/updating-and-removing-mods">Updating and removing mods</a>.</p>
+<p>When both versions are plain numbers such as 1.9 and 1.10, PatchWire flags the update only if Nexus has the higher one. Otherwise any difference counts as an update. A mod whose file has no version is never flagged.</p>
+<h3>Seeing disk use</h3>
+<p>The Storage list shows the size of downloaded mods, save backups, build logs, reports, the staging folder and the stock backups. <span class="chip">Show in Finder</span> shows the folder in Finder.</p>
+<p>On a downloaded mod, <span class="chip">Disk use</span> shows what PatchWire stores for it and what it adds to the game folder.</p>
+<h3>Deleting old build logs</h3>
+<p>Click <span class="chip">Delete build logs older than 30 days</span>. PatchWire says how many logs it will delete and how much space that frees, then waits for <span class="chip">Confirm delete</span>. The button disappears after 5 seconds if you don't click it. The newest build log stays, so Doctor can still explain your last build. PatchWire deletes nothing else from Settings.</p>
+<h3>In Terminal</h3>
+<p><span class="chip">patchwire nexus key set</span> reads your key from standard input without showing it, so it never appears in your shell history. <span class="chip">patchwire nexus key remove</span> and <span class="chip">patchwire nexus status</span> do what they say. <span class="chip">patchwire mods updates</span> lists the updates found so far, and adding <span class="chip">--check</span> asks Nexus Mods first. <span class="chip">patchwire storage</span> prints the disk use.</p>
+<div class="hp-call warn"><span class="hp-ctag">HEADS UP</span><div>Uninstall doesn't remove your Nexus key. Click <span class="chip">Remove key</span> first if you want it gone from the Keychain.</div></div>
+`
+  },
+  {
+    id: "files-you-put-in-yourself",
+    shard: "09",
     group: "MODS",
     title: "Files you put in yourself",
     body: `
@@ -201,7 +232,7 @@ const HELP_PAGES = [
   },
   {
     id: "when-mods-conflict",
-    shard: "09",
+    shard: "10",
     group: "MODS",
     title: "When mods conflict",
     body: `
@@ -238,7 +269,7 @@ const HELP_PAGES = [
   },
   {
     id: "save-backups",
-    shard: "10",
+    shard: "11",
     group: "KEEPING SAFE",
     title: "Save backups",
     body: `
@@ -265,7 +296,7 @@ const HELP_PAGES = [
   },
   {
     id: "after-a-game-update",
-    shard: "11",
+    shard: "12",
     group: "KEEPING SAFE",
     title: "After a game update",
     body: `
@@ -301,7 +332,7 @@ const HELP_PAGES = [
   },
   {
     id: "doctor-and-fixing-problems",
-    shard: "12",
+    shard: "13",
     group: "KEEPING SAFE",
     title: "Doctor and fixing problems",
     body: `
@@ -339,7 +370,7 @@ const HELP_PAGES = [
   },
   {
     id: "finding-a-broken-mod",
-    shard: "13",
+    shard: "14",
     group: "KEEPING SAFE",
     title: "Finding a broken mod",
     body: `
@@ -378,7 +409,7 @@ const HELP_PAGES = [
   },
   {
     id: "reading-logs",
-    shard: "14",
+    shard: "15",
     group: "KEEPING SAFE",
     title: "Reading logs",
     body: `
@@ -418,7 +449,7 @@ const HELP_PAGES = [
   },
   {
     id: "reset-and-uninstall",
-    shard: "15",
+    shard: "16",
     group: "KEEPING SAFE",
     title: "Reset and uninstall",
     body: `
