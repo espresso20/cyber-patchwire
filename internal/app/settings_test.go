@@ -23,7 +23,7 @@ func nexusHarness(t *testing.T) (*App, repo, *keychain.Memory, *int32, *string) 
 	t.Helper()
 	a, r, f := newApp(t)
 	keys := &keychain.Memory{}
-	f.Real.Keys = keys
+	f.Keys = keys
 	var hits int32
 	latest := "2.0"
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
@@ -40,7 +40,7 @@ func nexusHarness(t *testing.T) (*App, repo, *keychain.Memory, *int32, *string) 
 		_, _ = fmt.Fprintf(w, `{"version":%q,"updated_timestamp":1}`, latest)
 	}))
 	t.Cleanup(srv.Close)
-	f.Real.NexusBase = srv.URL
+	f.NexusBase = srv.URL
 	return a, r, keys, &hits, &latest
 }
 

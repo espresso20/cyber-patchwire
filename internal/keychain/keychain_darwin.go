@@ -83,7 +83,6 @@ static int pw_delete(const char *service, const char *account) {
 	return (int)st;
 }
 
-static int pw_not_found(void) { return (int)errSecItemNotFound; }
 */
 import "C"
 
@@ -91,6 +90,9 @@ import (
 	"fmt"
 	"unsafe"
 )
+
+// errItemNotFound is errSecItemNotFound.
+const errItemNotFound = -25300
 
 // System is the real macOS Keychain. Only the apps use it; tests never do.
 type System struct{}
@@ -109,8 +111,8 @@ func (System) Get() (string, error) {
 	defer C.free(unsafe.Pointer(acc))
 	var out *C.char
 	var n C.int
-	st := C.pw_get(svc, acc, &out, &n)
-	if st == C.pw_not_found() {
+	st := C.pw_get(svc, acc, &out, &n) //nolint:gocritic // the duplicate comparison is in cgo's generated pointer check
+	if int(st) == errItemNotFound {
 		return "", ErrNotFound
 	}
 	if err := status("read the key", st); err != nil {
@@ -129,7 +131,7 @@ func (System) Exists() (bool, error) {
 	defer C.free(unsafe.Pointer(svc))
 	defer C.free(unsafe.Pointer(acc))
 	st := C.pw_exists(svc, acc)
-	if st == C.pw_not_found() {
+	if int(st) == errItemNotFound {
 		return false, nil
 	}
 	return true, status("look for the key", st)
@@ -153,7 +155,7 @@ func (System) Delete() error {
 	defer C.free(unsafe.Pointer(svc))
 	defer C.free(unsafe.Pointer(acc))
 	st := C.pw_delete(svc, acc)
-	if st == C.pw_not_found() {
+	if int(st) == errItemNotFound {
 		return nil
 	}
 	return status("remove the key", st)

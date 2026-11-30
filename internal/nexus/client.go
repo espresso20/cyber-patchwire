@@ -30,11 +30,15 @@ const MinDailyRemaining = 100
 
 // Errors the page and the CLI show as plain sentences.
 var (
-	ErrBadKey      = errors.New("Nexus Mods did not accept that key. Copy it again from your API keys page and try again")
-	ErrRateLimited = errors.New("Nexus Mods says PatchWire has made too many requests. Try again later")
+	ErrBadKey      = userError("Nexus Mods did not accept that key. Copy it again from your API keys page and try again")
+	ErrRateLimited = userError("Nexus Mods says PatchWire has made too many requests. Try again later")
 	ErrNoKey       = errors.New("no Nexus key is stored")
-	ErrNotFound    = errors.New("Nexus Mods has no mod with that id")
+	ErrNotFound    = userError("Nexus Mods has no mod with that id")
 )
+
+// userError is an error whose text is a sentence for the player, so it keeps
+// its capital and full stop style.
+func userError(msg string) error { return errors.New(msg) }
 
 // Client talks to the Nexus Mods API. Base and HTTP may be replaced in tests.
 type Client struct {
@@ -96,7 +100,7 @@ func (c *Client) get(ctx context.Context, path, key string) (*http.Response, []b
 	if err != nil {
 		// err can quote the URL but never the header; say it in our own words.
 		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-			return nil, nil, errors.New("Nexus Mods did not answer within 10 seconds")
+			return nil, nil, userError("Nexus Mods did not answer within 10 seconds")
 		}
 		if errors.Is(err, context.Canceled) {
 			return nil, nil, context.Canceled
@@ -106,7 +110,7 @@ func (c *Client) get(ctx context.Context, path, key string) (*http.Response, []b
 	defer func() { _ = resp.Body.Close() }()
 	body, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
 	if err != nil {
-		return nil, nil, errors.New("Nexus Mods sent an answer PatchWire could not read")
+		return nil, nil, userError("Nexus Mods sent an answer PatchWire could not read")
 	}
 	switch resp.StatusCode {
 	case http.StatusOK:
@@ -118,7 +122,7 @@ func (c *Client) get(ctx context.Context, path, key string) (*http.Response, []b
 	case http.StatusTooManyRequests:
 		return resp, nil, ErrRateLimited
 	}
-	return resp, nil, fmt.Errorf("Nexus Mods answered with status %d", resp.StatusCode)
+	return resp, nil, userError(fmt.Sprintf("Nexus Mods answered with status %d", resp.StatusCode))
 }
 
 // Validate checks key and returns the account it belongs to.
@@ -133,7 +137,7 @@ func (c *Client) Validate(ctx context.Context, key string) (Account, error) {
 		IsPremium bool   `json:"is_premium"`
 	}
 	if err := json.Unmarshal(body, &v); err != nil || v.Name == "" {
-		return Account{}, errors.New("Nexus Mods sent an answer PatchWire did not understand")
+		return Account{}, userError("Nexus Mods sent an answer PatchWire did not understand")
 	}
 	return Account{Name: v.Name, Premium: v.IsPremium}, nil
 }
@@ -149,7 +153,7 @@ func (c *Client) Mod(ctx context.Context, key string, id int) (ModInfo, error) {
 		Updated int64  `json:"updated_timestamp"`
 	}
 	if err := json.Unmarshal(body, &v); err != nil {
-		return ModInfo{}, errors.New("Nexus Mods sent an answer PatchWire did not understand")
+		return ModInfo{}, userError("Nexus Mods sent an answer PatchWire did not understand")
 	}
 	return ModInfo{Version: v.Version, Updated: v.Updated, DailyRemaining: remaining(resp)}, nil
 }

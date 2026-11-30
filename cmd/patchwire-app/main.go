@@ -36,9 +36,9 @@ func run() error {
 	paths, repoErr := boot.Paths(config.OSEnv, exe, cwd)
 	a := app.New(app.Unavailable(repoErr))
 	if repoErr == nil {
-		real := app.NewReal(paths)
-		real.Keys = keychain.New()
-		a = app.New(real)
+		be := app.NewReal(paths)
+		be.Keys = keychain.New()
+		a = app.New(be)
 	}
 	return wails.Run(&options.App{
 		Title:            "PatchWire",
