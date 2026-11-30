@@ -308,3 +308,27 @@ func TestNoRedirectFollowed(t *testing.T) {
 		t.Fatal("expected an error")
 	}
 }
+
+func TestActivityLogHoldsNoKeyOrName(t *testing.T) {
+	f := newFake(t)
+	f.versions = map[int]string{1: "2"}
+	svc, _, _ := f.service(t)
+	svc.Log = filepath.Join(t.TempDir(), "patchwire.log")
+	if _, err := svc.SaveKey(context.Background(), goodKey); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Check(context.Background(), []Installed{{ID: "a", NexusID: 1, Version: "1"}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.RemoveKey(); err != nil {
+		t.Fatal(err)
+	}
+	data, _ := os.ReadFile(svc.Log)
+	text := string(data)
+	if !strings.Contains(text, "nexus key save") || !strings.Contains(text, "nexus check 1 mods, 1 updates") || !strings.Contains(text, "nexus key remove") {
+		t.Fatalf("log: %s", text)
+	}
+	if strings.Contains(text, goodKey) || strings.Contains(text, "| V |") {
+		t.Fatalf("log leaks: %s", text)
+	}
+}

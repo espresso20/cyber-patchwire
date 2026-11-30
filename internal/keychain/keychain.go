@@ -22,6 +22,9 @@ var ErrNotFound = errors.New("no key is stored")
 type Store interface {
 	// Get returns the stored key, or ErrNotFound.
 	Get() (string, error)
+	// Exists says whether a key is stored without reading it, so it never
+	// asks the system for access to the secret.
+	Exists() (bool, error)
 	// Set stores key, replacing any earlier one.
 	Set(key string) error
 	// Delete removes the key. Deleting when none is stored is not an error.
@@ -48,6 +51,13 @@ func (m *Memory) Get() (string, error) {
 		return "", ErrNotFound
 	}
 	return m.key, nil
+}
+
+// Exists implements Store.
+func (m *Memory) Exists() (bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.set, m.Err
 }
 
 // Set implements Store.

@@ -62,6 +62,20 @@ static int pw_get(const char *service, const char *account, char **out, int *out
 	return 0;
 }
 
+// pw_exists looks for the item by its attributes only. It never returns the secret.
+static int pw_exists(const char *service, const char *account) {
+	CFMutableDictionaryRef q = pw_query(service, account);
+	CFDictionarySetValue(q, kSecReturnAttributes, kCFBooleanTrue);
+	CFDictionarySetValue(q, kSecMatchLimit, kSecMatchLimitOne);
+	CFTypeRef res = NULL;
+	OSStatus st = SecItemCopyMatching(q, &res);
+	CFRelease(q);
+	if (res != NULL) {
+		CFRelease(res);
+	}
+	return (int)st;
+}
+
 static int pw_delete(const char *service, const char *account) {
 	CFMutableDictionaryRef q = pw_query(service, account);
 	OSStatus st = SecItemDelete(q);
@@ -107,6 +121,18 @@ func (System) Get() (string, error) {
 		C.free(unsafe.Pointer(out))
 	}()
 	return C.GoStringN(out, n), nil
+}
+
+// Exists implements Store.
+func (System) Exists() (bool, error) {
+	svc, acc := C.CString(Service), C.CString(Account)
+	defer C.free(unsafe.Pointer(svc))
+	defer C.free(unsafe.Pointer(acc))
+	st := C.pw_exists(svc, acc)
+	if st == C.pw_not_found() {
+		return false, nil
+	}
+	return true, status("look for the key", st)
 }
 
 // Set implements Store.

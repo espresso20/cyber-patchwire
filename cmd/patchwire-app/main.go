@@ -11,6 +11,7 @@ import (
 	"github.com/espresso20/cyber-patchwire/internal/app"
 	"github.com/espresso20/cyber-patchwire/internal/boot"
 	"github.com/espresso20/cyber-patchwire/internal/config"
+	"github.com/espresso20/cyber-patchwire/internal/keychain"
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
@@ -35,7 +36,9 @@ func run() error {
 	paths, repoErr := boot.Paths(config.OSEnv, exe, cwd)
 	a := app.New(app.Unavailable(repoErr))
 	if repoErr == nil {
-		a = app.New(app.NewReal(paths))
+		real := app.NewReal(paths)
+		real.Keys = keychain.New()
+		a = app.New(real)
 	}
 	return wails.Run(&options.App{
 		Title:            "PatchWire",
@@ -75,6 +78,11 @@ func run() error {
 					Title:   "Import profile",
 					Filters: []runtime.FileFilter{{DisplayName: "PatchWire profile (*.patchwire-profile)", Pattern: "*.patchwire-profile"}},
 				})
+			}
+			if repoErr == nil {
+				// The daily Nexus check runs in the background and does nothing
+				// without a stored key.
+				a.StartBackgroundChecks()
 			}
 			if repoErr != nil {
 				_, _ = runtime.MessageDialog(ctx, runtime.MessageDialogOptions{

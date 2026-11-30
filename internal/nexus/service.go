@@ -14,6 +14,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/espresso20/cyber-patchwire/internal/actionlog"
+	"github.com/espresso20/cyber-patchwire/internal/config"
 	"github.com/espresso20/cyber-patchwire/internal/keychain"
 )
 
@@ -73,8 +75,10 @@ type Service struct {
 	Keys      keychain.Store
 	Client    *Client
 	CachePath string
-	Now       func() time.Time
-	mu        sync.Mutex
+	// Log is the activity log. Entries never hold the key or the account.
+	Log string
+	Now func() time.Time
+	mu  sync.Mutex
 }
 
 func (s *Service) now() time.Time {
@@ -82,6 +86,21 @@ func (s *Service) now() time.Time {
 		return s.Now()
 	}
 	return time.Now()
+}
+
+// NewService is the Service for p's state folder, over keys. appVersion goes in
+// the Application-Version header.
+func NewService(p config.Paths, keys keychain.Store, appVersion string) *Service {
+	return &Service{
+		Keys: keys, Client: &Client{AppVersion: appVersion},
+		CachePath: filepath.Join(p.StateDir, "nexus-updates.json"), Log: p.ToolLog,
+	}
+}
+
+func (s *Service) record(action, result string) {
+	if s.Log != "" {
+		_ = actionlog.Record(s.Log, action, result, nil)
+	}
 }
 
 // LoadCache reads the cache file. A missing file gives an empty cache.
@@ -148,10 +167,10 @@ func (s *Service) Status() Status {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var st Status
-	if _, err := s.Keys.Get(); err == nil {
-		st.HasKey = true
-	} else if !errors.Is(err, keychain.ErrNotFound) {
+	if ok, err := s.Keys.Exists(); err != nil {
 		st.KeyError = err.Error()
+	} else {
+		st.HasKey = ok
 	}
 	if c, err := LoadCache(s.CachePath); err == nil && st.HasKey {
 		st.Account, st.LastChecked = c.Account, c.CheckedAt
@@ -174,6 +193,7 @@ func (s *Service) SaveKey(ctx context.Context, key string) (Account, error) {
 	if err := s.Keys.Set(key); err != nil {
 		return Account{}, err
 	}
+	s.record("nexus key save", "ok")
 	c, _ := LoadCache(s.CachePath)
 	c.Account = &acct
 	if err := saveCache(s.CachePath, c); err != nil {
@@ -190,6 +210,7 @@ func (s *Service) RemoveKey() error {
 	if err := s.Keys.Delete(); err != nil {
 		return err
 	}
+	s.record("nexus key remove", "ok")
 	if err := os.Remove(s.CachePath); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
@@ -283,5 +304,6 @@ func (s *Service) Check(ctx context.Context, installed []Installed) (Result, err
 	if err := saveCache(s.CachePath, c); err != nil {
 		return res, err
 	}
+	s.record(fmt.Sprintf("nexus check %d mods, %d updates, %d failed", res.Checked, res.Updates, res.Failed), "ok")
 	return res, nil
 }

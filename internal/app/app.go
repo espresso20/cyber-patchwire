@@ -17,11 +17,13 @@ import (
 	"github.com/espresso20/cyber-patchwire/internal/logview"
 	"github.com/espresso20/cyber-patchwire/internal/modarchive"
 	"github.com/espresso20/cyber-patchwire/internal/mods"
+	"github.com/espresso20/cyber-patchwire/internal/nexus"
 	"github.com/espresso20/cyber-patchwire/internal/profiles"
 	"github.com/espresso20/cyber-patchwire/internal/saves"
 	"github.com/espresso20/cyber-patchwire/internal/scriptscan"
 	"github.com/espresso20/cyber-patchwire/internal/setup"
 	"github.com/espresso20/cyber-patchwire/internal/state"
+	"github.com/espresso20/cyber-patchwire/internal/storage"
 	"github.com/espresso20/cyber-patchwire/internal/tui"
 )
 
@@ -103,6 +105,17 @@ type Backend interface {
 	BisectAnswer(verdict string) (doctor.BisectView, error)
 	BisectRestore(disableCulprit bool) error
 	BisectCancel() error
+	// Nexus is the Nexus update service, nil when none is set up.
+	Nexus() *nexus.Service
+	// NexusAutoCheck is the once-a-day check switch.
+	NexusAutoCheck() bool
+	SetNexusAutoCheck(on bool) error
+	// StorageReport measures PatchWire's folders. OldBuildLogs says what
+	// DeleteOldBuildLogs would remove, and that is all it removes.
+	StorageReport() []storage.Item
+	OldBuildLogs() storage.Plan
+	DeleteOldBuildLogs() (storage.Plan, error)
+	RevealStorage(id string) error
 }
 
 // App is what the window talks to.
@@ -191,6 +204,8 @@ type ModInfo struct {
 	// Download is the manifest summary of a downloaded mod: version, Nexus id,
 	// kind, source file, install date and files. Absent for bundled mods.
 	Download *mods.DownloadMeta `json:"download,omitempty"`
+	// Update is set when Nexus has a newer version than the installed one.
+	Update *UpdateInfo `json:"update,omitempty"`
 }
 
 func modInfo(m mods.Mod) ModInfo {
@@ -222,9 +237,14 @@ func (a *App) ListMods() ([]ModInfo, error) {
 	if err != nil {
 		return nil, err
 	}
+	ups := a.updates(cat)
 	out := make([]ModInfo, 0, len(cat.Mods))
 	for _, m := range cat.Mods {
-		out = append(out, modInfo(m))
+		info := modInfo(m)
+		if u, ok := ups[m.Name]; ok {
+			info.Update = &UpdateInfo{Version: u.Version, NexusID: u.NexusID}
+		}
+		out = append(out, info)
 	}
 	return out, nil
 }
@@ -487,6 +507,8 @@ type StatusInfo struct {
 	// GameUpdated is true while a game update waits for a rebuild. The strip
 	// shows the GAME UPDATED pill.
 	GameUpdated bool `json:"gameUpdated"`
+	// ModUpdates counts downloaded mods with a newer version on Nexus.
+	ModUpdates int `json:"modUpdates"`
 }
 
 // Status reads the strip. Pending comes from build.WouldRebuild, the same
@@ -522,6 +544,7 @@ func (a *App) Status() (StatusInfo, error) {
 	}
 	st.BuildOK = st.BuildState == BuildOK
 	st.GameUpdated = a.be.PendingGameUpdate() != nil
+	st.ModUpdates = len(a.updates(cat))
 	return st, nil
 }
 

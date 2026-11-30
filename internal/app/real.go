@@ -3,14 +3,17 @@ package app
 import (
 	"bufio"
 	"os"
+	"sync"
 
 	"github.com/espresso20/cyber-patchwire/internal/build"
 	"github.com/espresso20/cyber-patchwire/internal/config"
 	"github.com/espresso20/cyber-patchwire/internal/doctor"
 	"github.com/espresso20/cyber-patchwire/internal/game"
 	"github.com/espresso20/cyber-patchwire/internal/importer"
+	"github.com/espresso20/cyber-patchwire/internal/keychain"
 	"github.com/espresso20/cyber-patchwire/internal/modarchive"
 	"github.com/espresso20/cyber-patchwire/internal/mods"
+	"github.com/espresso20/cyber-patchwire/internal/nexus"
 	"github.com/espresso20/cyber-patchwire/internal/profiles"
 	"github.com/espresso20/cyber-patchwire/internal/setup"
 	"github.com/espresso20/cyber-patchwire/internal/state"
@@ -21,6 +24,14 @@ import (
 // launch, setup and doctor are tui.Real, so the two apps cannot drift apart.
 type Real struct {
 	*tui.Real
+	// Keys keeps the Nexus key. main sets the real Keychain. Nil means Nexus
+	// features are off, which is what every test gets.
+	Keys keychain.Store
+	// NexusBase replaces the Nexus API address. Only tests set it.
+	NexusBase string
+
+	nxMu sync.Mutex
+	nx   *nexus.Service
 }
 
 // NewReal returns the real backend for paths.
