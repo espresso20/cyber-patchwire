@@ -169,7 +169,7 @@ func CleanTag(tag string) (string, error) {
 		return "", fmt.Errorf("a tag is at most %d characters; this one has %d", MaxTag, n)
 	}
 	for _, r := range tag {
-		if !(unicode.IsLetter(r) || unicode.IsDigit(r) || r == ' ' || r == '-') {
+		if !unicode.IsLetter(r) && !unicode.IsDigit(r) && r != ' ' && r != '-' {
 			return "", fmt.Errorf("the tag %q has a character a tag cannot have; use letters, digits, spaces and hyphens", tag)
 		}
 	}

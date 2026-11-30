@@ -105,12 +105,12 @@ func TestVersionChangeOnADownload(t *testing.T) {
 		Name: "pretty", Title: "Pretty Mod", Enabled: true, Downloaded: true, SHA256: "a",
 		Download: &mods.DownloadMeta{Version: "1.1", Kind: "script"},
 	}
-	new := old
-	new.SHA256 = "b"
-	new.Download = &mods.DownloadMeta{Version: "1.2", Kind: "script"}
+	upd := old
+	upd.SHA256 = "b"
+	upd.Download = &mods.DownloadMeta{Version: "1.2", Kind: "script"}
 	var res Result
 	noteSuccess(st, modSet{enabled: []mods.Mod{old}}, nil, "", &res)
-	noteSuccess(st, modSet{enabled: []mods.Mod{new}}, &state.Build{Result: "ok"}, "", &res)
+	noteSuccess(st, modSet{enabled: []mods.Mod{upd}}, &state.Build{Result: "ok"}, "", &res)
 	if got := res.Changes.Lines; !reflect.DeepEqual(got, []string{"Pretty Mod updated from v1.1 to v1.2."}) {
 		t.Fatalf("download update: %q", got)
 	}
