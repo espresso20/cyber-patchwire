@@ -59,7 +59,7 @@ const HELP_PAGES = [
     body: `
 <p class="hp-lead">Most mods that come with PatchWire have settings you can change.</p>
 <ol>
-<li>Open <a href="#mods" class="hp-go">Mods</a>. Every mod in the <span class="chip">Installed</span> list has a switch. When you switch a mod off, PatchWire keeps its settings for when you switch it back on.</li>
+<li>Open <a href="#mods" class="hp-go">Mods</a>. Every mod under <span class="chip">Built in</span> and <span class="chip">Downloaded</span> has a switch. When you switch a mod off, PatchWire keeps its settings for when you switch it back on.</li>
 <li>Click a mod's name to see its settings. Drag a slider, or use the switch on an on/off setting. The large number is the current value, and the yellow tick on the slider marks the default.</li>
 <li>Some settings show <span class="chip">In game</span> lines that describe what the value does while you play, and a tag such as <span class="chip">NORMAL</span> or <span class="chip">STRONG</span> that rates how big the change is.</li>
 <li>To undo your change to one setting, click <span class="chip">Reset to default</span>. The button shows the default value.</li>

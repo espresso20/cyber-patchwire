@@ -539,7 +539,7 @@ ol.todo li::marker { font-family: var(--font-mono); color: var(--amber); }
       <div class="screen-head"><h1 id="h-mods">Mods</h1><p>Flip a mod on or off, then tune it. Changes apply on the next build.</p></div>
       <div class="mods-grid">
         <div>
-          <div class="col-title"><span>Installed <span class="mono" id="mods-count"></span></span><button class="btn small ghost cut gl" id="btn-add" type="button"><span class="gt">Add mods</span></button></div>
+          <div class="col-title"><span>Your mods <span class="mono" id="mods-count"></span></span><button class="btn small ghost cut gl" id="btn-add" type="button"><span class="gt">Add mods</span></button></div>
           <ul class="mod-list" id="mod-list"><li class="dim">Loading mods...</li></ul>
         </div>
         <div class="detail cut" id="detail" tabindex="-1" aria-live="off"></div>
@@ -880,8 +880,9 @@ if (!NO_DOM) {
   function buildList() {
     const ul = $("mod-list"); ul.textContent = "";
     const ordered = ui.mods.filter(function (m) { return !m.downloaded; }).concat(ui.mods.filter(function (m) { return m.downloaded; }));
-    let sub = false;
+    let sub = false, top = false;
     ordered.forEach(function (m) {
+      if (!m.downloaded && !top) { top = true; ul.appendChild(h("li", { class: "col-title sub", "aria-hidden": "true", text: "Built in" })); }
       if (m.downloaded && !sub) { sub = true; ul.appendChild(h("li", { class: "col-title sub", "aria-hidden": "true", text: "Downloaded" })); }
       const sum = h("span", { class: "mod-sum" });
       const pick = h("button", { class: "mod-pick gl", type: "button", "data-mod": m.id },
