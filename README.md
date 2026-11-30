@@ -137,6 +137,7 @@ patchwire mods remove <slug> [--yes]   # downloaded mods only (asks first)
 patchwire add <file> [--yes]           # install a mod you downloaded (.zip, .7z, .rar)
 patchwire add --scan [folder]          # list the mod downloads in a folder (default ~/Downloads)
 patchwire mods conflicts               # enabled mods that change the same script code
+patchwire mods overlaps                # archive mods that change the same game files (the winner is a prediction)
 patchwire mods settings <mod>          # list a mod's settings
 patchwire mods set <mod> <key> <value> # validated against type and range
 patchwire build [--force] [--adopt-stock]

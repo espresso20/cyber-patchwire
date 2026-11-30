@@ -193,8 +193,13 @@ const HELP_PAGES = [
 <li>Click <span class="chip">Build</span>.</li>
 </ol>
 <p>Before you give one up, check both mod pages on Nexus for a compatibility note or a patch that makes the two work together.</p>
+<h3>Archive overlaps</h3>
+<p>Two archive mods overlap when both replace the same game file. This is often on purpose, for example a patch built on top of another mod, so PatchWire shows no warning tag. It lists the pairs in <a href="#doctor" class="hp-go">Doctor</a> on the <span class="chip">archive overlaps</span> line, in the <span class="chip">Overlaps</span> list of a downloaded mod on <a href="#mods" class="hp-go">Mods</a>, and in the terminal with <span class="chip">patchwire mods overlaps</span>.</p>
+<p>Each line gives the two mods, how many files they share and which one probably wins. PatchWire also compares your own archive files in the game's archive folder, and names them "your file". It reads the archives only and changes nothing.</p>
+<p>The winner is a prediction. The community guides say the game loads archives in order of file name, capital letters before lowercase, and that the one that loads first wins. Nobody has confirmed that on the Mac game, so treat the winner as a guess. PatchWire shows file counts, not file names, because an archive stores only a hash for each file.</p>
+<p>To use the other mod's version, switch off the one that wins. PatchWire can't reorder archives yet.</p>
 <div class="hp-call tip"><span class="hp-ctag">TIP</span><div>A failed build shows each compiler error as a sentence that names the mod and the file. Open <span class="chip">Details</span> under a sentence to see the compiler's own line.</div></div>
-<div class="hp-call warn"><span class="hp-ctag">HEADS UP</span><div>The check reads script text and knows only the clashes above. It skips mods that are switched off, archive files and code that a mod guards with an <span class="chip">@if</span> condition. Two mods can still break each other in ways it can't see.</div></div>
+<div class="hp-call warn"><span class="hp-ctag">HEADS UP</span><div>The check reads script text and knows only the clashes above. It skips mods that are switched off, archive files (see Archive overlaps) and code that a mod guards with an <span class="chip">@if</span> condition. Two mods can still break each other in ways it can't see.</div></div>
 `
   },
   {
@@ -247,6 +252,7 @@ const HELP_PAGES = [
 <li><strong>script cache, owned scripts.</strong> The game doesn't match your mods. Click <span class="chip">Build</span>.</li>
 <li><strong>old scripts folder.</strong> A leftover from an older version of PatchWire. The next build removes it.</li>
 <li><strong>script conflicts.</strong> Two mods that are switched on change the same script code. The result lists them. See <a href="#help/when-mods-conflict">When mods conflict</a>.</li>
+<li><strong>archive overlaps.</strong> Two archive mods, or a mod and a file of yours, replace the same game files. This is information. See <a href="#help/when-mods-conflict">When mods conflict</a>.</li>
 <li><strong>foreign scripts, archive files.</strong> Files you added yourself. See <a href="#help/files-you-put-in-yourself">Files you put in yourself</a>.</li>
 <li><strong>mod folders.</strong> A mod has a problem and was skipped. The result names the mod and the problem.</li>
 <li><strong>game version.</strong> The game's version differs from the one recorded with the stock backup, usually after a game update. PatchWire has been tested with 2.5.0 only.</li>

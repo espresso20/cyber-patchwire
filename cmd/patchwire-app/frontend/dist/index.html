@@ -818,6 +818,7 @@ const api = (function () {
     doctorChecks: function () { return go().DoctorChecks(); },
     logLines: function () { return go().LogLines(); },
     scriptConflicts: function () { return go().ScriptConflicts(); },
+    archiveOverlaps: function () { return go().ArchiveOverlaps(); },
     lastBuildProblems: function () { return go().LastBuildProblems(); },
     findGames: function () { return go().FindGames(); },
     setGameDir: function (dir) { return go().SetGameDir(dir); },
@@ -881,7 +882,7 @@ if (!NO_DOM) {
     el.addEventListener("animationend", function () { el.classList.remove("flick"); }, { once: true });
   }
 
-  const ui = { mods: [], conflicts: [], sel: null, rows: {}, shown: null, panel: null, add: null, rmTimer: null };
+  const ui = { mods: [], conflicts: [], overlaps: [], sel: null, rows: {}, shown: null, panel: null, add: null, rmTimer: null };
 
   /* --- messages: plain text in the strip under the buttons --- */
   function notice(text, bad) {
@@ -982,10 +983,23 @@ if (!NO_DOM) {
     })));
     box.appendChild(h("p", { class: "cf-help" }, "What to do: ", helpLink("When mods conflict")));
   }
+  function overlapsOf(id) { return ui.overlaps.filter(function (o) { return o.a.id === id || o.b.id === id; }); }
+  function fillOverlaps(id) {
+    const box = $("ov-block"); if (!box) return;
+    box.textContent = "";
+    const list = overlapsOf(id);
+    if (!list.length) return;
+    box.appendChild(h("h3", { class: "col-title set-head", text: "Overlaps" }));
+    box.appendChild(h("ul", { class: "pb-list" }, ...list.map(function (o) {
+      return h("li", {}, h("span", { class: "lvl info", text: "INFO" }), h("span", { class: "sentence", text: o.message }));
+    })));
+    box.appendChild(h("p", { class: "cf-help" }, "What this means: ", helpLink("When mods conflict")));
+  }
   async function loadConflicts() {
     try { ui.conflicts = await api.scriptConflicts(); } catch (e) { ui.conflicts = []; }
+    try { ui.overlaps = await api.archiveOverlaps(); } catch (e) { ui.overlaps = []; }
     Object.keys(ui.rows).forEach(paintTag);
-    if (ui.sel && !ui.panel) fillConflicts(ui.sel);
+    if (ui.sel && !ui.panel) { fillConflicts(ui.sel); fillOverlaps(ui.sel); }
   }
 
   /* --- build / launch --- */
@@ -1238,6 +1252,8 @@ if (!NO_DOM) {
     d.appendChild(h("details", { class: "more" }, h("summary", { text: "What's inside" }), fileList(dl.files)));
     d.appendChild(h("div", { class: "cf-block", id: "cf-block" }));
     fillConflicts(m.id);
+    d.appendChild(h("div", { class: "cf-block", id: "ov-block" }));
+    fillOverlaps(m.id);
     const actions = h("div", { class: "dl-actions" });
     if (dl.nexus_id) actions.appendChild(h("button", { class: "link-btn", type: "button", onclick: function () { api.openURL(nexusURL(dl.nexus_id)); } }, "Open on Nexus"));
     const rm = h("button", { class: "btn small danger cut gl", type: "button" }, h("span", { class: "gt", text: "Remove" }));
