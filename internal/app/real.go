@@ -9,6 +9,7 @@ import (
 	"github.com/espresso20/cyber-patchwire/internal/doctor"
 	"github.com/espresso20/cyber-patchwire/internal/game"
 	"github.com/espresso20/cyber-patchwire/internal/importer"
+	"github.com/espresso20/cyber-patchwire/internal/modarchive"
 	"github.com/espresso20/cyber-patchwire/internal/mods"
 	"github.com/espresso20/cyber-patchwire/internal/setup"
 	"github.com/espresso20/cyber-patchwire/internal/state"
@@ -89,6 +90,15 @@ func (r *Real) LogLines(maxLines int) []string {
 // LastProblems implements Backend.
 func (r *Real) LastProblems() []build.Problem { return build.ExplainLastBuild(r.P) }
 
+// ArchiveOverlaps implements Backend.
+func (r *Real) ArchiveOverlaps() (modarchive.OverlapReport, error) {
+	cat, err := importer.Discover(r.P)
+	if err != nil {
+		return modarchive.OverlapReport{}, err
+	}
+	return modarchive.Overlaps(r.P, cat.Enabled())
+}
+
 // Unavailable is the Backend used when the PatchWire folder cannot be found.
 // Every call that can fail returns the reason, so the window shows it instead
 // of crashing.
@@ -134,3 +144,6 @@ func (unavailable) RedscriptVersion() string               { return "" }
 func (u unavailable) LastBuild() (*state.Build, error)     { return nil, u.err }
 func (unavailable) LogLines(int) []string                  { return nil }
 func (unavailable) LastProblems() []build.Problem          { return nil }
+func (u unavailable) ArchiveOverlaps() (modarchive.OverlapReport, error) {
+	return modarchive.OverlapReport{}, u.err
+}

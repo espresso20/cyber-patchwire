@@ -15,6 +15,7 @@ import (
 	"github.com/espresso20/cyber-patchwire/internal/game"
 	"github.com/espresso20/cyber-patchwire/internal/importer"
 	"github.com/espresso20/cyber-patchwire/internal/logview"
+	"github.com/espresso20/cyber-patchwire/internal/modarchive"
 	"github.com/espresso20/cyber-patchwire/internal/mods"
 	"github.com/espresso20/cyber-patchwire/internal/saves"
 	"github.com/espresso20/cyber-patchwire/internal/scriptscan"
@@ -65,6 +66,8 @@ type Backend interface {
 	LogLines(limit int) []string
 	// LastProblems explains the errors in the newest build log, one sentence each.
 	LastProblems() []build.Problem
+	// ArchiveOverlaps lists archive mods that change the same game files.
+	ArchiveOverlaps() (modarchive.OverlapReport, error)
 	SavesInfo() (tui.SavesInfo, error)
 	ListBackups() ([]saves.Backup, error)
 	BackupNow(label string) (saves.Backup, error)
@@ -240,6 +243,42 @@ func (a *App) ScriptConflicts() ([]ConflictInfo, error) {
 		return nil, err
 	}
 	return conflictInfos(scriptscan.Scan(cat.Scripted()).Conflicts), nil
+}
+
+// OverlapParty is one side of an archive overlap. ID is the mod's id, empty
+// for a file the player put in the archive folder.
+type OverlapParty struct {
+	ID        string `json:"id"`
+	Label     string `json:"label"`
+	Unmanaged bool   `json:"unmanaged"`
+}
+
+// OverlapInfo is a pair of archive sources that change the same game files.
+// Winner is "a", "b" or "" when it is not known. Message says it in a sentence
+// and says the winner is a prediction.
+type OverlapInfo struct {
+	A       OverlapParty `json:"a"`
+	B       OverlapParty `json:"b"`
+	Shared  int          `json:"shared"`
+	Winner  string       `json:"winner"`
+	Message string       `json:"message"`
+}
+
+// ArchiveOverlaps lists the pairs of archive mods, and of mods and the
+// player's own files, that change the same game files. It reads archives and
+// writes nothing but a cache.
+func (a *App) ArchiveOverlaps() ([]OverlapInfo, error) {
+	rep, err := a.be.ArchiveOverlaps()
+	if err != nil {
+		return nil, err
+	}
+	out := make([]OverlapInfo, 0, len(rep.Overlaps))
+	for _, o := range rep.Overlaps {
+		out = append(out, OverlapInfo{
+			A: OverlapParty(o.A), B: OverlapParty(o.B), Shared: o.Shared, Winner: o.Winner, Message: o.Message,
+		})
+	}
+	return out, nil
 }
 
 // ProblemInfo is one compiler error as a sentence, with the compiler's own
