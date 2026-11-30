@@ -14,6 +14,7 @@ import (
 	"github.com/espresso20/cyber-patchwire/internal/doctor"
 	"github.com/espresso20/cyber-patchwire/internal/game"
 	"github.com/espresso20/cyber-patchwire/internal/importer"
+	"github.com/espresso20/cyber-patchwire/internal/logview"
 	"github.com/espresso20/cyber-patchwire/internal/mods"
 	"github.com/espresso20/cyber-patchwire/internal/saves"
 	"github.com/espresso20/cyber-patchwire/internal/setup"
@@ -68,6 +69,12 @@ type Backend interface {
 	DeleteBackup(id string) error
 	SetBackupBeforeBuild(on bool) error
 	RevealBackup(id string) error
+	// LogSources lists the four log sources and their files.
+	LogSources() []logview.Source
+	ReadLog(source, file string, maxLines int) (logview.Reading, error)
+	RevealLog(source, file string) error
+	// SaveSupportBundle writes a support bundle, shows it in Finder and returns its path.
+	SaveSupportBundle() (string, error)
 }
 
 // App is what the window talks to.
