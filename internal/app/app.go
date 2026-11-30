@@ -865,12 +865,20 @@ func (a *App) SetupSteps() []StepInfo {
 	return out
 }
 
-// CheckInfo is one Doctor check.
+// CheckInfo is one Doctor check. Files is set for a check whose items are
+// files or folders the player can show in Finder.
 type CheckInfo struct {
-	Title  string   `json:"title"`
-	State  string   `json:"state"` // ok, warn, fail or info
-	Detail string   `json:"detail"`
-	Extra  []string `json:"extra,omitempty"`
+	Title  string      `json:"title"`
+	State  string      `json:"state"` // ok, warn, fail or info
+	Detail string      `json:"detail"`
+	Extra  []string    `json:"extra,omitempty"`
+	Files  []CheckFile `json:"files,omitempty"`
+}
+
+// CheckFile is one item of a Doctor check that has a file behind it.
+type CheckFile struct {
+	Name string `json:"name"`
+	Path string `json:"path"`
 }
 
 // DoctorChecks runs the read-only health checks.
@@ -885,9 +893,35 @@ func (a *App) DoctorChecks() ([]CheckInfo, error) {
 		if state == "" {
 			state = "info"
 		}
-		out = append(out, CheckInfo{Title: c.Label, State: state, Detail: c.Detail, Extra: c.Extra})
+		info := CheckInfo{Title: c.Label, State: state, Detail: c.Detail, Extra: c.Extra}
+		if len(c.Paths) == len(c.Extra) {
+			for i, name := range c.Extra {
+				info.Files = append(info.Files, CheckFile{Name: name, Path: c.Paths[i]})
+			}
+		}
+		out = append(out, info)
 	}
 	return out, nil
+}
+
+// RevealUnplaced shows a file or folder that the "Files PatchWire did not
+// place" check lists. Any other path is refused.
+func (a *App) RevealUnplaced(path string) error {
+	checks, _, err := a.be.Checks()
+	if err != nil {
+		return err
+	}
+	for _, c := range checks {
+		if c.Label != doctor.UnplacedLabel {
+			continue
+		}
+		for _, p := range c.Paths {
+			if p == path {
+				return a.be.RevealPath(path)
+			}
+		}
+	}
+	return userErrorf("PatchWire does not list that file any more. Run the checks again.")
 }
 
 // LogLine is one line of the log panel. Level is info, warn, error or "".

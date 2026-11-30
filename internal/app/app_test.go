@@ -434,3 +434,70 @@ func TestLogLinesReadsNewestBuildLog(t *testing.T) {
 		t.Errorf("redscript = %q", st.Redscript)
 	}
 }
+
+// RevealPath is faked so no test opens Finder.
+func (f *fake) RevealPath(path string) error {
+	f.calls = append(f.calls, "reveal "+path)
+	return nil
+}
+
+func TestRevealUnplacedOnlyShowsListedPaths(t *testing.T) {
+	a, _, f := newApp(t)
+	f.checks = []doctor.Check{{
+		Status: "WARN", Label: doctor.UnplacedLabel, Detail: "1 file or folder",
+		Extra: []string{"r6/scripts/loose.reds"}, Paths: []string{"/game/r6/scripts/loose.reds"},
+	}}
+	info, err := a.DoctorChecks()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(info) != 1 || len(info[0].Files) != 1 || info[0].Files[0].Path != "/game/r6/scripts/loose.reds" {
+		t.Fatalf("files = %+v", info)
+	}
+	if err := a.RevealUnplaced("/game/r6/scripts/loose.reds"); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.RevealUnplaced("/etc/passwd"); err == nil {
+		t.Fatal("a path the check does not list was revealed")
+	}
+	if len(f.calls) != 1 || f.calls[0] != "reveal /game/r6/scripts/loose.reds" {
+		t.Fatalf("calls = %q", f.calls)
+	}
+}
+
+func TestArchiveHealthReadsDownloadedArchives(t *testing.T) {
+	a, r, _ := newApp(t)
+	dl := filepath.Join(filepath.Dir(r.p.Repo), "dl")
+	good, err := os.ReadFile(filepath.Join("..", "archive", "testdata", "sample.archive"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	zipPath := downloadZip(t, dl, "Arch Mod-40-1-0-1700000002.zip", map[string]string{
+		"archive/pc/mod/good.archive": string(good),
+		"archive/pc/mod/bad.archive":  "not an archive at all",
+	})
+	r.recordBuild(t)
+	if _, err := a.InstallDownload(zipPath); err != nil {
+		t.Fatalf("install: %v", err)
+	}
+	if _, err := a.ArchiveHealth("nope"); err == nil {
+		t.Fatal("an unknown mod has no archive health")
+	}
+	got, err := a.ArchiveHealth("arch-mod")
+	if err != nil {
+		t.Fatal(err)
+	}
+	byName := map[string]ArchiveHealth{}
+	for _, h := range got {
+		byName[h.Name] = h
+	}
+	if g := byName["good.archive"]; g.Resources == 0 || !g.CRCOK {
+		t.Errorf("good.archive = %+v", g)
+	}
+	if b := byName["bad.archive"]; b.Resources != 0 || b.CRCOK {
+		t.Errorf("bad.archive = %+v", b)
+	}
+	if len(got) != 2 {
+		t.Errorf("health = %+v", got)
+	}
+}

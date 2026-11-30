@@ -281,6 +281,11 @@ ol.todo li::marker { font-family: var(--font-mono); color: var(--amber); }
 .check .step-title { font-size: 14px; }
 .check .step-detail { grid-column: 1; white-space: pre-line; }
 .check .state { grid-row: 1 / span 2; grid-column: 2; }
+.check-files { grid-column: 1; list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.check-files li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font: 400 12.5px var(--font-mono); color: var(--dim); }
+.check-files .mono { overflow-wrap: anywhere; min-width: 0; }
+.arch-health { margin: 0 0 14px; }
+.arch-health p { margin: 4px 0; font-size: 13.5px; }
 .panel-h { display: flex; align-items: center; gap: 12px; margin: 28px 0 10px; }
 .panel-h h2 { font: 700 14px var(--font-display); letter-spacing: .22em; text-transform: uppercase; color: var(--dim); }
 .log { --c: 12px; --fill: #08080F; padding: 14px 16px; overflow-x: auto; font: 400 12.5px/1.7 var(--font-mono); color: var(--dim); white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -1150,6 +1155,8 @@ const api = (function () {
     refreshStock: function () { return go().RefreshStock(); },
     launchWithoutMods: function () { return go().LaunchWithoutMods(); },
     doctorChecks: function () { return go().DoctorChecks(); },
+    revealUnplaced: function (path) { return go().RevealUnplaced(path); },
+    archiveHealth: function (id) { return go().ArchiveHealth(id); },
     logLines: function () { return go().LogLines(); },
     scriptConflicts: function () { return go().ScriptConflicts(); },
     archiveOverlaps: function () { return go().ArchiveOverlaps(); },
@@ -1847,6 +1854,18 @@ if (!NO_DOM) {
     return box;
   }
 
+  // The archive files of a downloaded mod: how many resources each holds, and
+  // whether its CRC matches. The block fills in after the read, if still shown.
+  async function loadArchiveHealth(id, block) {
+    let files = [];
+    try { files = (await api.archiveHealth(id)) || []; } catch (e) { return; }
+    if (!block.isConnected || !files.length) return;
+    files.forEach(function (f) {
+      const n = f.resources;
+      const check = f.crc_ok ? "The CRC check passes." : "The CRC check fails. The file may be damaged. Download it again.";
+      block.appendChild(h("p", { text: f.name + ": " + n + (n === 1 ? " resource" : " resources") + ". " + check }));
+    });
+  }
   function renderDownloaded(m) {
     const d = $("detail"); d.textContent = "";
     const dl = m.download || {};
@@ -1860,6 +1879,9 @@ if (!NO_DOM) {
     row("Installed", niceDate(dl.installed_at));
     row("Disk use", bytesText(dl.stored_bytes || 0) + " stored \u00b7 adds " + bytesText(dl.game_bytes || 0) + " to the game");
     d.appendChild(h("dl", { class: "dl-meta" }, ...rows));
+    const archBlock = h("div", { class: "arch-health", id: "arch-health" });
+    d.appendChild(archBlock);
+    loadArchiveHealth(m.id, archBlock);
     d.appendChild(notesBlock(m));
     const listed = compatEntry(dl.nexus_id);
     if (listed) d.appendChild(h("div", { class: "cp-result" }, compatTag(listed), compatNotes(listed)));
@@ -2621,10 +2643,17 @@ if (!NO_DOM) {
       setBadge("badge-doctor", checks.filter(function (c) { return c.state === "warn" || c.state === "fail"; }).length);
       checks.forEach(function (c) {
         const edge = c.state === "warn" ? "--edge:rgba(255,159,28,.6)" : c.state === "fail" ? "--edge:rgba(255,0,60,.6)" : null;
+        const files = c.files || [];
+        const items = files.map(function (f) {
+          const reveal = h("button", { class: "btn small ghost cut gl", type: "button", "aria-label": "Show " + f.name + " in Finder" }, h("span", { class: "gt", text: "Show in Finder" }));
+          reveal.addEventListener("click", async function () { try { await api.revealUnplaced(f.path); } catch (e) { notice(msgOf(e), true); } });
+          return h("li", {}, h("span", { class: "mono", text: f.name }), reveal);
+        });
         list.appendChild(h("div", { class: "check cut", style: edge },
           h("span", { class: "step-title", text: c.title }),
           h("span", { class: "state " + c.state, text: CHECK_TEXT[c.state] || "Info" }),
-          h("span", { class: "step-detail", text: [c.detail].concat(c.extra || []).join("\n") })));
+          h("span", { class: "step-detail", text: [c.detail].concat(files.length ? [] : (c.extra || [])).join("\n") }),
+          items.length ? h("ul", { class: "check-files" }, ...items) : null));
       });
     } catch (e) { list.appendChild(h("p", { class: "empty", text: msgOf(e) })); }
     const dp = $("dp-list"); dp.textContent = "";
