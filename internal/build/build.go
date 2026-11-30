@@ -66,6 +66,9 @@ type Result struct {
 	Notes     []string
 	Compiled  bool
 	Duration  time.Duration
+	// Changes is what changed since the last successful build. Nil unless the
+	// build succeeded.
+	Changes *state.BuildSummary
 }
 
 // Preflight checks that the game folder and scc exist and scc is executable.
@@ -251,6 +254,7 @@ func run(p config.Paths, opts Options) (Result, error) {
 			return Result{}, err
 		}
 		result.CacheSHA = sha
+		noteSuccess(st, set, last, "", &result)
 		if err := record(p, st, &result, signature, set.player, ""); err != nil {
 			return Result{}, err
 		}
@@ -319,6 +323,7 @@ func run(p config.Paths, opts Options) (Result, error) {
 		return Result{}, err
 	}
 	result.CacheSHA = sha
+	noteSuccess(st, set, last, logPath, &result)
 	if err := record(p, st, &result, signature, set.player, logPath); err != nil {
 		return Result{}, err
 	}
