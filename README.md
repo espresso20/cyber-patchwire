@@ -136,6 +136,7 @@ patchwire mods enable|disable|show|edit <name>
 patchwire mods remove <slug> [--yes]   # downloaded mods only (asks first)
 patchwire add <file> [--yes]           # install a mod you downloaded (.zip, .7z, .rar)
 patchwire add --scan [folder]          # list the mod downloads in a folder (default ~/Downloads)
+patchwire mods conflicts               # enabled mods that change the same script code
 patchwire mods settings <mod>          # list a mod's settings
 patchwire mods set <mod> <key> <value> # validated against type and range
 patchwire build [--force] [--adopt-stock]
@@ -149,6 +150,11 @@ Output is plain (no colour, ASCII borders) when stdout is not a terminal, when
 `NO_COLOR` is set to any value, or with `--no-color`. For example,
 `patchwire --no-color status` or `patchwire status | cat`.
 
+- Before each build PatchWire reads the enabled mods' `.reds` files for two
+  mods that replace the same method (a warning: only one change takes effect)
+  or define the same method, field or class (the build stops before scc runs).
+  Compiler errors that name a mod are printed as one sentence each, with the
+  raw scc line after it. `patchwire mods conflicts` runs the same scan.
 - Mods live in `mods/<name>/` as `.reds` files plus an optional `mod.json`.
   Enabled mods are copied into `r6/scripts/patchwire/` on build.
 - Mods you download by hand (Nexus zips in `~/Downloads`) are added with
