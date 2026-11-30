@@ -98,6 +98,10 @@ func TestScriptEditorChoiceIsSavedAndUsed(t *testing.T) {
 	if err := a.SetScriptEditor("emacs"); err == nil {
 		t.Fatal("an unknown choice was saved")
 	}
+	info, err := a.SettingsInfo()
+	if err != nil || info.ScriptEditor != config.EditorDefault {
+		t.Fatalf("settings editor = %q, %v", info.ScriptEditor, err)
+	}
 }
 
 func TestRevealModShowsItsFolder(t *testing.T) {

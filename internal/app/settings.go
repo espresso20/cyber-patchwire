@@ -40,6 +40,8 @@ type SettingsInfo struct {
 	AutoCheck   bool          `json:"autoCheck"`
 	LastChecked string        `json:"lastChecked"` // RFC 3339, "" when never
 	Updates     int           `json:"updates"`
+	// ScriptEditor is the editor for player-made scripts: auto, vscode or default.
+	ScriptEditor string `json:"scriptEditor"`
 }
 
 // CheckSummary is the outcome of Check now.
@@ -95,6 +97,7 @@ func (a *App) SettingsInfo() (SettingsInfo, error) {
 		out.BackupBeforeBuild = sv.BackupBeforeBuild
 	}
 	out.AutoCheck = a.be.NexusAutoCheck()
+	out.ScriptEditor = a.be.ScriptEditor()
 	svc := a.be.Nexus()
 	if svc == nil {
 		return out, nil

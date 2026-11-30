@@ -483,6 +483,7 @@ ol.todo li::marker { font-family: var(--font-mono); color: var(--amber); }
 .nm-field label { display: block; margin-bottom: 6px; }
 .nm-field input { width: 100%; box-sizing: border-box; }
 .folder-block { margin-top: 24px; }
+#st-editor { font: inherit; color: var(--ink); background: var(--panel-2); border: 1px solid var(--line); padding: 6px 10px; }
 .pb-open { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 6px 0; }
 .su-live { margin-top: 12px; }
 .su-box { margin: 14px 0; padding: 14px 16px; border: 1px solid var(--amber); max-width: 64ch; }
@@ -887,6 +888,19 @@ ol.todo li::marker { font-family: var(--font-mono); color: var(--amber); }
           <h2 id="st-h-folder">Mods folder</h2>
           <div class="st-path mono" id="st-folder"></div>
           <div class="st-row"><span></span><button class="btn small cut gl" id="st-pick" type="button"><span class="gt">Change</span></button></div>
+        </section>
+        <section class="card cut st-card" aria-labelledby="st-h-scripts">
+          <h2 id="st-h-scripts">Script mods</h2>
+          <div class="st-row" style="margin-top:0">
+            <label for="st-editor">Editor for your scripts</label>
+            <select id="st-editor">
+              <option value="auto">Automatic</option>
+              <option value="vscode">Visual Studio Code</option>
+              <option value="default">Default text editor</option>
+            </select>
+          </div>
+          <p>Automatic uses Visual Studio Code when its code command is on your PATH, and the default text editor otherwise.</p>
+          <div class="sv-msg" id="st-emsg" role="status"></div>
         </section>
         <section class="card cut st-card" aria-labelledby="st-h-backup">
           <h2 id="st-h-backup">Save backups</h2>
@@ -3074,6 +3088,7 @@ if (!NO_DOM) {
       st.info = info;
       $("st-folder").textContent = info.modsFolder || "No mods folder chosen yet.";
       $("st-bk").setAttribute("aria-checked", String(info.backupBeforeBuild));
+      $("st-editor").value = info.scriptEditor || "auto";
       $("st-version").textContent = info.version;
       drawNexus(info);
       try { drawSelfUpdate(await api.selfUpdateInfo()); } catch (e) { suSay(msgOf(e), "bad", "su-cmsg"); }
@@ -3103,6 +3118,11 @@ if (!NO_DOM) {
       const dir = await api.pickModsFolder();
       if (dir) { $("st-folder").textContent = shownPath(dir); }
     } catch (e) { $("st-folder").textContent = msgOf(e); }
+  });
+  $("st-editor").addEventListener("change", async function () {
+    const sel = $("st-editor");
+    try { await api.setScriptEditor(sel.value); stSay("st-emsg", "Saved.", "ok"); }
+    catch (e) { stSay("st-emsg", msgOf(e), "bad"); }
   });
   $("st-bk").addEventListener("click", async function () {
     const sw = $("st-bk"), want = sw.getAttribute("aria-checked") !== "true";
