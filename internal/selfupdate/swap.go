@@ -139,6 +139,9 @@ func (s Swapper) start(script string, args ...string) error {
 	return cmd.Process.Release()
 }
 
+// RevealPath shows path in Finder.
+func (s Swapper) RevealPath(path string) error { return s.reveal(path) }
+
 func (s Swapper) reveal(path string) error {
 	if s.Reveal != nil {
 		return s.Reveal(path)

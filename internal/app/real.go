@@ -30,6 +30,10 @@ type Real struct {
 	// NexusBase replaces the Nexus API address. Only tests set it.
 	NexusBase string
 
+	// Update replaces the build's own version and the GitHub address. Only
+	// tests set it.
+	Update *UpdateHooks
+
 	nxMu sync.Mutex
 	nx   *nexus.Service
 }

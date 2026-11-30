@@ -5,6 +5,7 @@
 package app
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"strings"
@@ -21,6 +22,7 @@ import (
 	"github.com/espresso20/cyber-patchwire/internal/profiles"
 	"github.com/espresso20/cyber-patchwire/internal/saves"
 	"github.com/espresso20/cyber-patchwire/internal/scriptscan"
+	"github.com/espresso20/cyber-patchwire/internal/selfupdate"
 	"github.com/espresso20/cyber-patchwire/internal/setup"
 	"github.com/espresso20/cyber-patchwire/internal/state"
 	"github.com/espresso20/cyber-patchwire/internal/storage"
@@ -116,6 +118,15 @@ type Backend interface {
 	OldBuildLogs() storage.Plan
 	DeleteOldBuildLogs() (storage.Plan, error)
 	RevealStorage(id string) error
+	// SelfUpdate is the PatchWire update service, nil when none is set up.
+	SelfUpdate() *selfupdate.Service
+	// SelfUpdateInstaller and SelfUpdateSwapper do the install. They are nil or
+	// zero where an install cannot happen.
+	SelfUpdateInstaller() *selfupdate.Installer
+	SelfUpdateSwapper() selfupdate.Swapper
+	// SelfUpdateCheck is the switch for the once-a-day PatchWire update check.
+	SelfUpdateCheck() bool
+	SetSelfUpdateCheck(on bool) error
 }
 
 // App is what the window talks to.
@@ -132,6 +143,15 @@ type App struct {
 	// gone is set once Uninstall has succeeded. Nothing that writes runs
 	// after that, so a stale window cannot rebuild what was just removed.
 	gone bool
+
+	// Quit closes the window and the app. main sets it. The update helper
+	// waits for the app to quit, so it must really quit. It may be nil.
+	Quit func()
+
+	// upMu guards the fields below. Only one install runs at a time.
+	upMu     sync.Mutex
+	updating bool
+	upCancel context.CancelFunc
 
 	// PickDir opens the system folder chooser and returns the folder, or ""
 	// when the person cancels. main sets it. It may be nil.
@@ -509,6 +529,9 @@ type StatusInfo struct {
 	GameUpdated bool `json:"gameUpdated"`
 	// ModUpdates counts downloaded mods with a newer version on Nexus.
 	ModUpdates int `json:"modUpdates"`
+	// UpdateVersion is a newer PatchWire release, "" when there is none. The
+	// strip shows the UPDATE AVAILABLE pill while it is set.
+	UpdateVersion string `json:"updateVersion"`
 }
 
 // Status reads the strip. Pending comes from build.WouldRebuild, the same
@@ -545,6 +568,7 @@ func (a *App) Status() (StatusInfo, error) {
 	st.BuildOK = st.BuildState == BuildOK
 	st.GameUpdated = a.be.PendingGameUpdate() != nil
 	st.ModUpdates = len(a.updates(cat))
+	st.UpdateVersion = a.selfUpdateVersion()
 	return st, nil
 }
 

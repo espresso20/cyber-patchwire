@@ -53,6 +53,8 @@ func run() error {
 		DragAndDrop: &options.DragAndDrop{EnableFileDrop: true},
 		OnStartup: func(ctx context.Context) {
 			a.Emit = func(event string, data ...any) { runtime.EventsEmit(ctx, event, data...) }
+			// The update helper waits for this process to exit before it swaps the app.
+			a.Quit = func() { runtime.Quit(ctx) }
 			a.PickDir = func() (string, error) {
 				return runtime.OpenDirectoryDialog(ctx, runtime.OpenDialogOptions{
 					Title:                "Choose the Cyberpunk 2077 folder",
@@ -80,8 +82,8 @@ func run() error {
 				})
 			}
 			if repoErr == nil {
-				// The daily Nexus check runs in the background and does nothing
-				// without a stored key.
+				// The daily PatchWire and Nexus checks run in the background. The
+				// Nexus one does nothing without a stored key.
 				a.StartBackgroundChecks()
 			}
 			if repoErr != nil {
