@@ -69,6 +69,10 @@ type DownloadMeta struct {
 	Source      string         `json:"source"` // the download's file name
 	InstalledAt string         `json:"installed_at"`
 	Files       []DownloadFile `json:"files"`
+	// StoredBytes is the size of PatchWire's copy under downloaded/. GameBytes
+	// is what the mod's files add to the game folder after a build.
+	StoredBytes int64 `json:"stored_bytes"`
+	GameBytes   int64 `json:"game_bytes"`
 }
 
 // Archive is one .archive file of a downloaded mod.

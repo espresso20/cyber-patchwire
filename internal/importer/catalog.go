@@ -12,6 +12,7 @@ import (
 
 	"github.com/espresso20/cyber-patchwire/internal/config"
 	"github.com/espresso20/cyber-patchwire/internal/mods"
+	"github.com/espresso20/cyber-patchwire/internal/storage"
 )
 
 // redsRoot is where a downloaded mod keeps its scripts inside its folder. A
@@ -97,7 +98,9 @@ func (im *Importer) toMod(m Manifest) (mods.Mod, error) {
 	}
 	for _, f := range m.Files {
 		meta.Files = append(meta.Files, mods.DownloadFile{Path: f.Path, Dest: f.Dest, Size: f.Size})
+		meta.GameBytes += f.Size
 	}
+	meta.StoredBytes = storage.DirSize(dir)
 	mod.Download = meta
 	return mod, nil
 }
