@@ -483,6 +483,7 @@ ol.todo li::marker { font-family: var(--font-mono); color: var(--amber); }
 .nm-field label { display: block; margin-bottom: 6px; }
 .nm-field input { width: 100%; box-sizing: border-box; }
 .folder-block { margin-top: 24px; }
+.pb-open { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 6px 0; }
 .su-live { margin-top: 12px; }
 .su-box { margin: 14px 0; padding: 14px 16px; border: 1px solid var(--amber); max-width: 64ch; }
 .su-box[hidden] { display: none; }
@@ -1267,10 +1268,21 @@ if (!NO_DOM) {
   const LEVEL_TEXT = { fail: "FAIL", warn: "WARN", info: "INFO" };
   function problemItems(problems) {
     return h("ul", { class: "pb-list" }, ...problems.map(function (p) {
-      return h("li", {},
-        h("div", { class: "sentence", text: p.sentence }),
-        h("details", { class: "more" }, h("summary", { text: "Details" }), h("pre", { class: "pb-raw", text: p.raw })));
+      const kids = [h("div", { class: "sentence", text: p.sentence })];
+      const mine = p.file && (ui.mods || []).some(function (m) { return m.id === p.mod && m.player_made; });
+      if (mine) kids.push(openAtLine(p));
+      kids.push(h("details", { class: "more" }, h("summary", { text: "Details" }), h("pre", { class: "pb-raw", text: p.raw })));
+      return h("li", {}, ...kids);
     }));
+  }
+  // The line opens in VS Code when it is on PATH. The default text editor
+  // cannot go to a line, so the file and line are also written beside the button.
+  function openAtLine(p) {
+    const btn = h("button", { class: "btn small ghost cut gl", type: "button" }, h("span", { class: "gt", text: p.line ? "Open at line " + p.line : "Open file" }));
+    btn.addEventListener("click", async function () {
+      try { await api.openScript(p.mod, p.file, p.line || 0); } catch (e) { notice(msgOf(e), true); }
+    });
+    return h("div", { class: "pb-open" }, btn, h("span", { class: "dim", text: p.file + (p.line ? ", line " + p.line : "") }));
   }
   function conflictItems(list) {
     return h("ul", { class: "pb-list" }, ...list.map(function (c) {
