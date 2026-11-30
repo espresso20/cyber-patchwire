@@ -481,6 +481,18 @@ ol.todo li::marker { font-family: var(--font-mono); color: var(--amber); }
 .mod-tags { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; min-width: 0; }
 .mod-tags .tag { margin-left: 0; }
 .tag.new { color: var(--yellow); }
+.mod-notes { margin: 14px 0 18px; }
+.mod-notes textarea, .tag-form input { width: 100%; max-width: 560px; box-sizing: border-box; background: #07070D; border: 1px solid var(--line-2); padding: 8px 10px; font: 500 14px var(--font-mono); color: var(--text); }
+.mod-notes textarea:focus-visible, .tag-form input:focus-visible { outline: 2px solid var(--cyan); outline-offset: 1px; }
+.tag-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+.tag-form label { flex-basis: 100%; font: 600 12px var(--font-display); letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }
+.tag-form input { flex: 1 1 200px; width: auto; max-width: 320px; }
+.tag-chips { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; padding: 0; }
+.tag-chips:empty { display: none; }
+.chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line-2); padding: 2px 4px 2px 9px; font: 500 12px var(--font-mono); }
+.chip-x { background: none; border: 0; color: var(--dim); font: 700 15px var(--font-mono); cursor: pointer; padding: 0 4px; }
+.chip-x:hover, .chip-x:focus-visible { color: var(--cyan); }
+.chip-x:focus-visible { outline: 2px solid var(--cyan); outline-offset: 1px; }
 .cols-btns { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 .nm-form { max-width: 560px; }
 .nm-field { margin-bottom: 16px; }
@@ -1107,6 +1119,9 @@ const api = (function () {
   return {
     listMods: function () { return go().ListMods(); },
     createScriptMod: function (name, description) { return go().CreateScriptMod(name, description); }, // resolves to the new mod's ModInfo
+    setModNote: function (id, text) { return go().SetModNote(id, text); }, // resolves to the note as saved
+    addModTag: function (id, tag) { return go().AddModTag(id, tag); }, // resolves to the mod's tags
+    removeModTag: function (id, tag) { return go().RemoveModTag(id, tag); }, // resolves to the mod's tags
     revealMod: function (id) { return go().RevealMod(id); },
     openScript: function (id, file, line) { return go().OpenScript(id, file, line); },
     scriptEditor: function () { return go().ScriptEditor(); },
@@ -1596,6 +1611,7 @@ if (!NO_DOM) {
     d.appendChild(h("h2", { class: "gt", text: m.title }));
     d.appendChild(h("div", { class: "meta" }, h("span", { text: "mods/" + m.id }), h("span", { text: m.settings.length + (m.settings.length === 1 ? " setting" : " settings") })));
     d.appendChild(h("div", { class: "about" }, ...m.about.map(function (p) { return h("p", { text: p }); })));
+    d.appendChild(notesBlock(m));
     d.appendChild(h("div", { class: "off-note", id: "off-note", hidden: m.enabled, text: "This mod is off. Your values are kept and apply when you switch it on." }));
     d.appendChild(h("h3", { class: "col-title set-head", text: "Settings" }));
     if (!m.settings.length) d.appendChild(h("p", { class: "empty", text: "This mod has no settings." }));
@@ -1603,6 +1619,63 @@ if (!NO_DOM) {
     d.appendChild(h("div", { class: "cf-block", id: "cf-block" }));
     if (m.player_made) d.appendChild(folderBlock(m));
     fillConflicts(m.id);
+  }
+
+  /* --- note and tags: PatchWire keeps them, never the mod folder --- */
+  function notesBlock(m) {
+    const box = h("textarea", { id: "mod-note", rows: "3", maxlength: "500", "aria-describedby": "mod-note-help" });
+    box.value = m.note || "";
+    const noteStatus = h("p", { class: "help", role: "status", "aria-live": "polite", text: "" });
+    box.addEventListener("blur", async function () {
+      const text = box.value.trim();
+      if (text === (m.note || "")) return;
+      try {
+        m.note = await api.setModNote(m.id, text);
+        box.value = m.note;
+        noteStatus.textContent = m.note ? "Note saved." : "Note cleared.";
+      } catch (e) { box.value = m.note || ""; notice(msgOf(e), true); }
+    });
+
+    const chips = h("ul", { class: "tag-chips", "aria-label": "Tags on this mod" });
+    const tagInput = h("input", { type: "text", id: "mod-tag", autocomplete: "off", spellcheck: "false", maxlength: "24", "aria-describedby": "mod-tag-help" });
+    function paintChips() {
+      chips.textContent = "";
+      (m.tags || []).forEach(function (t) {
+        const rm = h("button", { class: "chip-x", type: "button", "aria-label": "Remove tag " + t, text: "\u00d7" });
+        rm.addEventListener("click", async function () {
+          try {
+            m.tags = (await api.removeModTag(m.id, t)) || [];
+            paintChips(); tagInput.focus();
+          } catch (e) { notice(msgOf(e), true); }
+        });
+        chips.appendChild(h("li", { class: "chip" }, h("span", { class: "chip-name", text: t }), rm));
+      });
+    }
+    const addBtn = h("button", { class: "btn small ghost cut gl", type: "submit" }, h("span", { class: "gt", text: "Add tag" }));
+    const tagForm = h("form", { class: "tag-form" },
+      h("label", { for: "mod-tag", text: "Add a tag" }), tagInput, addBtn);
+    tagForm.addEventListener("submit", async function (e) {
+      e.preventDefault();
+      const t = tagInput.value.trim();
+      if (!t) return;
+      try {
+        m.tags = (await api.addModTag(m.id, t)) || [];
+        tagInput.value = "";
+        paintChips();
+      } catch (err) { notice(msgOf(err), true); }
+    });
+    paintChips();
+
+    return h("div", { class: "mod-notes", id: "mod-notes" },
+      h("h3", { class: "col-title set-head", text: "Note" }),
+      h("label", { class: "sr", for: "mod-note", text: "Note on this mod" }),
+      box,
+      h("p", { class: "help", id: "mod-note-help", text: "Up to 500 characters. Saved when you leave the box." }),
+      noteStatus,
+      h("h3", { class: "col-title set-head", text: "Tags" }),
+      chips,
+      tagForm,
+      h("p", { class: "help", id: "mod-tag-help", text: "Up to 8 tags of 24 characters or fewer: letters, digits, spaces and hyphens." }));
   }
 
   /* --- player-made mods: folder and script --- */
@@ -1725,6 +1798,7 @@ if (!NO_DOM) {
     row("Installed", niceDate(dl.installed_at));
     row("Disk use", bytesText(dl.stored_bytes || 0) + " stored \u00b7 adds " + bytesText(dl.game_bytes || 0) + " to the game");
     d.appendChild(h("dl", { class: "dl-meta" }, ...rows));
+    d.appendChild(notesBlock(m));
     const listed = compatEntry(dl.nexus_id);
     if (listed) d.appendChild(h("div", { class: "cp-result" }, compatTag(listed), compatNotes(listed)));
     if (m.update) {

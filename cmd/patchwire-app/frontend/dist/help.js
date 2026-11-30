@@ -248,6 +248,10 @@ const HELP_PAGES = [
 </ol>
 <p>Remove deletes PatchWire's copy of the mod. The file you downloaded stays in your mods folder.</p>
 <p>With a Nexus key, PatchWire can tell you when a mod has a newer version. See <a href="#help/settings-and-nexus-updates">Settings and Nexus updates</a>.</p>
+<h3>Notes and tags</h3>
+<p>Select any mod on <a href="#mods" class="hp-go">Mods</a> to write a note on it and add tags. The note box saves when you leave it. A note holds up to 500 characters. A mod can have up to 8 tags, each up to 24 letters, digits, spaces or hyphens. PatchWire keeps tags in lower case.</p>
+<p>PatchWire keeps notes and tags in its own state folder, not in the mod folder, so a build leaves them alone. Removing a mod does not delete its note or tags. A profile file holds each mod's note and tags, and importing the file does not bring them back.</p>
+<p>In the terminal, <span class="chip">patchwire mods note &lt;mod&gt; [text]</span> shows or sets a note, and <span class="chip">patchwire mods tag &lt;mod&gt; add|remove &lt;tag&gt;</span> adds or removes a tag.</p>
 <div class="hp-call tip"><span class="hp-ctag">TIP</span><div>To stop using a mod for a while, switch it off instead of removing it.</div></div>
 <div class="hp-call warn"><span class="hp-ctag">HEADS UP</span><div>Mods that come with PatchWire can be switched off but not removed.</div></div>
 `
