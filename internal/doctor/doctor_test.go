@@ -694,3 +694,70 @@ func TestSupportBundleNeverCarriesSaves(t *testing.T) {
 		}
 	}
 }
+
+func TestUnplacedFilesAreListedWithPaths(t *testing.T) {
+	g := newTestGame(t)
+	mustWrite(t, filepath.Join(g.p.ScriptsRoot, "loose.reds"), "x")
+	mustWrite(t, filepath.Join(g.p.ScriptsRoot, "notes.txt"), "x")
+	mustWrite(t, filepath.Join(g.p.ScriptsRoot, "hand", "deep", "a.reds"), "x")
+	mustWrite(t, filepath.Join(g.p.ScriptsRoot, "docs", "readme.txt"), "x")
+	mustWrite(t, filepath.Join(g.p.ScriptsRoot, ".hidden.reds"), "x")
+	mustWrite(t, filepath.Join(g.p.ScriptsRoot, "patchwire", "mine.reds"), "x")
+	mustWrite(t, filepath.Join(g.p.LegacyOwnedScripts, "old.reds"), "x")
+	mustWrite(t, filepath.Join(g.p.ArchiveDir, "Hand Made.archive"), "x")
+	mustWrite(t, filepath.Join(g.p.ArchiveDir, ".DS_Store"), "x")
+	mustWrite(t, filepath.Join(g.p.ArchiveDir, "notes.txt"), "x")
+	mustWrite(t, filepath.Join(g.p.ArchiveDir, "kept.archive"), "x")
+	mustWrite(t, g.p.ArchiveLedger, `{"schema": 1, "created_dir": false, "files": [{"name": "kept.archive", "sha256": "", "mod": "kept"}]}`)
+	checks, err := Checks(g.p, &fakeRunner{}, filepath.Join(g.root, "userdata"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, ok := findCheck(checks, UnplacedLabel)
+	if !ok || c.Status != "WARN" {
+		t.Fatalf("unplaced check = %+v", c)
+	}
+	wantExtra := []string{"r6/scripts/hand/", "r6/scripts/loose.reds", "archive/Mac/mod/Hand Made.archive", "archive/Mac/mod/notes.txt"}
+	wantPaths := []string{
+		filepath.Join(g.p.ScriptsRoot, "hand"),
+		filepath.Join(g.p.ScriptsRoot, "loose.reds"),
+		filepath.Join(g.p.ArchiveDir, "Hand Made.archive"),
+		filepath.Join(g.p.ArchiveDir, "notes.txt"),
+	}
+	if strings.Join(c.Extra, "|") != strings.Join(wantExtra, "|") {
+		t.Errorf("extra = %q, want %q", c.Extra, wantExtra)
+	}
+	if strings.Join(c.Paths, "|") != strings.Join(wantPaths, "|") {
+		t.Errorf("paths = %q, want %q", c.Paths, wantPaths)
+	}
+	if !strings.Contains(c.Detail, "4 files or folders") || !strings.Contains(c.Detail, "PatchWire leaves them alone") {
+		t.Errorf("detail = %q", c.Detail)
+	}
+}
+
+func TestUnplacedFilesPassWhenNothingIsLoose(t *testing.T) {
+	g := newTestGame(t)
+	mustWrite(t, filepath.Join(g.p.ScriptsRoot, "patchwire", "mine.reds"), "x")
+	mustWrite(t, filepath.Join(g.p.ScriptsRoot, "readme.txt"), "x")
+	checks, err := Checks(g.p, &fakeRunner{}, filepath.Join(g.root, "userdata"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, ok := findCheck(checks, UnplacedLabel)
+	if !ok || c.Status != "PASS" || len(c.Extra) != 0 {
+		t.Errorf("unplaced check = %+v", c)
+	}
+}
+
+func TestUnplacedSingleItemWording(t *testing.T) {
+	g := newTestGame(t)
+	mustWrite(t, filepath.Join(g.p.ScriptsRoot, "one.reds"), "x")
+	checks, err := Checks(g.p, &fakeRunner{}, filepath.Join(g.root, "userdata"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, _ := findCheck(checks, UnplacedLabel)
+	if !strings.HasPrefix(c.Detail, "1 file or folder PatchWire did not place.") {
+		t.Errorf("detail = %q", c.Detail)
+	}
+}

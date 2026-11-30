@@ -32,12 +32,18 @@ const (
 	xOK = 1 // X_OK for syscall.Access
 )
 
+// UnplacedLabel is the label of the check for files PatchWire did not place.
+const UnplacedLabel = "Files PatchWire did not place"
+
 // Check is one line of doctor check output, with optional indented items.
 type Check struct {
 	Status string // PASS, WARN, FAIL or INFO
 	Label  string
 	Detail string
 	Extra  []string
+	// Paths holds, for a check whose items are files or folders, the full path
+	// of each item in Extra, in the same order.
+	Paths []string
 }
 
 // Lines formats the check as doctor check prints it.
@@ -157,6 +163,22 @@ func Checks(p config.Paths, r Runner, steamUserdata string) ([]Check, error) {
 		add("WARN", "foreign scripts", fmt.Sprintf("%d file(s) in r6/scripts outside patchwire/", len(foreign)), foreign...)
 	} else {
 		add("PASS", "foreign scripts", "none in r6/scripts outside patchwire/")
+	}
+
+	unplaced, err := unplacedFiles(p)
+	if err != nil {
+		return nil, err
+	}
+	if len(unplaced) > 0 {
+		var labels, paths []string
+		for _, u := range unplaced {
+			labels = append(labels, u.label)
+			paths = append(paths, u.path)
+		}
+		add("WARN", UnplacedLabel, unplacedDetail(len(unplaced)), labels...)
+		out[len(out)-1].Paths = paths
+	} else {
+		add("PASS", UnplacedLabel, "none in r6/scripts or the archive folder")
 	}
 
 	cat, err := importer.Discover(p)
@@ -351,6 +373,87 @@ func foreignScripts(p config.Paths) ([]string, error) {
 	}
 	sort.Slice(rels, func(i, j int) bool { return partsLess(rels[i], rels[j]) })
 	return rels, nil
+}
+
+// unplaced is one file or folder PatchWire did not place: its label as the
+// check shows it, and its full path.
+type unplaced struct {
+	label string
+	path  string
+}
+
+// unplacedFiles lists what PatchWire did not place. In r6/scripts those are
+// the .reds files and the folders holding .reds files, directly under the
+// folder, other than patchwire/ and the old cp2077/ folder. Stock state records
+// no list of the game's own entries, so only .reds files count. In the
+// archive folder those are the files the ledger does not own.
+func unplacedFiles(p config.Paths) ([]unplaced, error) {
+	var out []unplaced
+	if isDir(p.ScriptsRoot) {
+		entries, err := os.ReadDir(p.ScriptsRoot)
+		if err != nil {
+			return nil, err
+		}
+		for _, e := range entries {
+			name := e.Name()
+			path := filepath.Join(p.ScriptsRoot, name)
+			if strings.HasPrefix(name, ".") || path == p.OwnedScripts || path == p.LegacyOwnedScripts {
+				continue
+			}
+			label := "r6/scripts/" + name
+			if e.IsDir() {
+				found, err := holdsReds(path)
+				if err != nil {
+					return nil, err
+				}
+				if found {
+					out = append(out, unplaced{label: label + "/", path: path})
+				}
+				continue
+			}
+			if strings.EqualFold(filepath.Ext(name), ".reds") {
+				out = append(out, unplaced{label: label, path: path})
+			}
+		}
+	}
+	for _, name := range modarchive.Unplaced(p) {
+		out = append(out, unplaced{label: "archive/Mac/mod/" + name, path: filepath.Join(p.ArchiveDir, name)})
+	}
+	return out, nil
+}
+
+// holdsReds reports whether a .reds file is anywhere under dir. Hidden entries
+// are skipped.
+func holdsReds(dir string) (bool, error) {
+	found := false
+	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if found {
+			return fs.SkipAll
+		}
+		if strings.HasPrefix(d.Name(), ".") && path != dir {
+			if d.IsDir() {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !d.IsDir() && strings.EqualFold(filepath.Ext(d.Name()), ".reds") {
+			found = true
+		}
+		return nil
+	})
+	return found, err
+}
+
+// unplacedDetail is the detail line of the unplaced check.
+func unplacedDetail(n int) string {
+	what := fmt.Sprintf("%d files or folders", n)
+	if n == 1 {
+		what = "1 file or folder"
+	}
+	return what + " PatchWire did not place. They may be mods you installed by hand. PatchWire leaves them alone."
 }
 
 // partsLess compares two slash paths part by part, as pathlib does.

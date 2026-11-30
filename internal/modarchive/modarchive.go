@@ -135,6 +135,32 @@ func Unmanaged(p config.Paths) []string {
 	return out
 }
 
+// Unplaced lists the files in the archive folder that the ledger does not
+// own, sorted. Unlike Unmanaged it lists any file, not only .archive files,
+// and skips hidden files such as .DS_Store. A missing folder or an unreadable
+// ledger gives none.
+func Unplaced(p config.Paths) []string {
+	l, err := Load(p)
+	if err != nil {
+		return nil
+	}
+	entries, err := os.ReadDir(p.ArchiveDir)
+	if err != nil {
+		return nil
+	}
+	owned := l.owned()
+	var out []string
+	for _, e := range entries {
+		name := e.Name()
+		if e.IsDir() || strings.HasPrefix(name, ".") || owned[strings.ToLower(name)] {
+			continue
+		}
+		out = append(out, name)
+	}
+	sort.Strings(out)
+	return out
+}
+
 // Sha256File is the hex sha256 of the file at path.
 func Sha256File(path string) (string, error) {
 	f, err := os.Open(path) //nolint:gosec // a path the tool built
