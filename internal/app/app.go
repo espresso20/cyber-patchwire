@@ -17,6 +17,7 @@ import (
 	"github.com/espresso20/cyber-patchwire/internal/logview"
 	"github.com/espresso20/cyber-patchwire/internal/mods"
 	"github.com/espresso20/cyber-patchwire/internal/saves"
+	"github.com/espresso20/cyber-patchwire/internal/scriptscan"
 	"github.com/espresso20/cyber-patchwire/internal/setup"
 	"github.com/espresso20/cyber-patchwire/internal/state"
 	"github.com/espresso20/cyber-patchwire/internal/tui"
@@ -62,6 +63,8 @@ type Backend interface {
 	LastBuild() (*state.Build, error)
 	// LogLines is the tail of the newest build log.
 	LogLines(limit int) []string
+	// LastProblems explains the errors in the newest build log, one sentence each.
+	LastProblems() []build.Problem
 	SavesInfo() (tui.SavesInfo, error)
 	ListBackups() ([]saves.Backup, error)
 	BackupNow(label string) (saves.Backup, error)
@@ -194,6 +197,73 @@ func (a *App) ListMods() ([]ModInfo, error) {
 	}
 	return out, nil
 }
+
+// ConflictPlace is where a mod declares the clashing code.
+type ConflictPlace struct {
+	Mod  string `json:"mod"`
+	File string `json:"file"`
+	Line int    `json:"line"`
+}
+
+// ConflictInfo is one script conflict, in the shape the page draws. Level is
+// info, warn or fail.
+type ConflictInfo struct {
+	Level   string          `json:"level"`
+	Kind    string          `json:"kind"`
+	Target  string          `json:"target"`
+	Mods    []string        `json:"mods"`
+	Titles  []string        `json:"titles"`
+	Message string          `json:"message"`
+	Places  []ConflictPlace `json:"places"`
+}
+
+func conflictInfos(list []scriptscan.Conflict) []ConflictInfo {
+	out := make([]ConflictInfo, 0, len(list))
+	for _, c := range list {
+		info := ConflictInfo{
+			Level: strings.ToLower(string(c.Level)), Kind: c.Kind, Target: c.Target,
+			Mods: c.Mods, Titles: c.Titles, Message: c.Message, Places: []ConflictPlace{},
+		}
+		for _, pl := range c.Places {
+			info.Places = append(info.Places, ConflictPlace{Mod: pl.Mod, File: pl.File, Line: pl.Line})
+		}
+		out = append(out, info)
+	}
+	return out
+}
+
+// ScriptConflicts compares the scripts of the enabled mods and lists the
+// clashes, worst first. It reads the mods' files and writes nothing.
+func (a *App) ScriptConflicts() ([]ConflictInfo, error) {
+	cat, err := a.be.Catalog()
+	if err != nil {
+		return nil, err
+	}
+	return conflictInfos(scriptscan.Scan(cat.Scripted()).Conflicts), nil
+}
+
+// ProblemInfo is one compiler error as a sentence, with the compiler's own
+// lines in Raw for a Details disclosure.
+type ProblemInfo struct {
+	Mod      string `json:"mod"`
+	Title    string `json:"title"`
+	File     string `json:"file"`
+	Line     int    `json:"line"`
+	Kind     string `json:"kind"`
+	Sentence string `json:"sentence"`
+	Raw      string `json:"raw"`
+}
+
+func problemInfos(list []build.Problem) []ProblemInfo {
+	out := make([]ProblemInfo, 0, len(list))
+	for _, p := range list {
+		out = append(out, ProblemInfo(p))
+	}
+	return out
+}
+
+// LastBuildProblems explains the errors in the newest build log, for the last-build area of Doctor.
+func (a *App) LastBuildProblems() []ProblemInfo { return problemInfos(a.be.LastProblems()) }
 
 // SetEnabled turns a mod on or off.
 func (a *App) SetEnabled(id string, on bool) error {
@@ -402,6 +472,11 @@ type BuildResult struct {
 	Error    string   `json:"error"` // plain text, "" on success
 	Output   []string `json:"output"`
 	LogPath  string   `json:"logPath,omitempty"`
+	// Problems are the compiler errors that name a mod, one sentence each,
+	// with the compiler's own lines in Raw.
+	Problems []ProblemInfo `json:"problems"`
+	// Conflicts are the script conflicts found before the compile.
+	Conflicts []ConflictInfo `json:"conflicts"`
 }
 
 // session answers the build code's questions. The desktop app never confirms
@@ -490,7 +565,10 @@ func (a *App) Launch() (BuildResult, error) {
 }
 
 func (a *App) describe(res build.Result, sess *session) BuildResult {
-	out := BuildResult{Output: sess.lines(), LogPath: res.LogPath, Mods: len(res.Enabled)}
+	out := BuildResult{
+		Output: sess.lines(), LogPath: res.LogPath, Mods: len(res.Enabled),
+		Problems: problemInfos(res.Problems), Conflicts: conflictInfos(res.Conflicts),
+	}
 	if res.Warnings != nil {
 		out.Warnings = *res.Warnings
 	}
@@ -510,12 +588,29 @@ func (a *App) describe(res build.Result, sess *session) BuildResult {
 }
 
 func failureText(res build.Result, output []string) string {
+	if res.SCCExit == nil && res.Errors == nil {
+		var msgs []string
+		for _, c := range res.Conflicts {
+			if c.Level == scriptscan.Fail {
+				msgs = append(msgs, c.Message)
+			}
+		}
+		if len(msgs) > 0 {
+			return strings.Join(msgs, " ") + " The build stopped before compiling. Switch off one of those mods and build again."
+		}
+	}
 	text := "The build failed."
 	if res.Errors != nil && *res.Errors > 0 {
 		text = fmt.Sprintf("The build failed with %s.", plural(*res.Errors, "error"))
 	}
 	var detail []string
+	for _, pr := range res.Problems {
+		detail = append(detail, pr.Sentence)
+	}
 	for _, l := range output {
+		if len(res.Problems) > 0 {
+			break
+		}
 		if strings.Contains(l, "ERROR") || strings.Contains(strings.ToLower(l), "error") {
 			detail = append(detail, l)
 		}

@@ -86,6 +86,9 @@ func (r *Real) LogLines(maxLines int) []string {
 	return lines
 }
 
+// LastProblems implements Backend.
+func (r *Real) LastProblems() []build.Problem { return build.ExplainLastBuild(r.P) }
+
 // Unavailable is the Backend used when the PatchWire folder cannot be found.
 // Every call that can fail returns the reason, so the window shows it instead
 // of crashing.
@@ -130,3 +133,4 @@ func (unavailable) GameVersion() string                    { return "" }
 func (unavailable) RedscriptVersion() string               { return "" }
 func (u unavailable) LastBuild() (*state.Build, error)     { return nil, u.err }
 func (unavailable) LogLines(int) []string                  { return nil }
+func (unavailable) LastProblems() []build.Problem          { return nil }
