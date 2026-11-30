@@ -64,8 +64,8 @@ func ValidStatus(s string) bool { return s == Works || s == Partly || s == Broke
 
 // plainText reports whether s has no control characters, no line breaks and
 // no more than max runes.
-func plainText(s string, max int) bool {
-	if utf8.RuneCountInString(s) > max {
+func plainText(s string, limit int) bool {
+	if utf8.RuneCountInString(s) > limit {
 		return false
 	}
 	for _, r := range s {

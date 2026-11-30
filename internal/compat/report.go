@@ -56,7 +56,7 @@ func StatusLabel(status string) string {
 
 // clean makes a value safe for the form: no control characters, trimmed, at
 // most max runes.
-func clean(s string, max int) string {
+func clean(s string, limit int) string {
 	s = strings.Map(func(r rune) rune {
 		if unicode.IsControl(r) {
 			return ' '
@@ -64,8 +64,8 @@ func clean(s string, max int) string {
 		return r
 	}, s)
 	s = strings.Join(strings.Fields(s), " ")
-	if utf8.RuneCountInString(s) > max {
-		s = string([]rune(s)[:max])
+	if utf8.RuneCountInString(s) > limit {
+		s = string([]rune(s)[:limit])
 	}
 	return s
 }
