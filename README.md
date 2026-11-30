@@ -183,15 +183,25 @@ Output is plain (no colour, ASCII borders) when stdout is not a terminal, when
   (scc output). Build state is in `state/state.json`. `patchwire logs` lists them
   with the game's redscript log (`r6/logs`) and its crash reports; the app's Logs
   screen shows the same four sources.
+- Nexus update checks are optional and off until you store a personal API key.
+  `patchwire nexus key set` reads the key from standard input (hidden in a
+  terminal), checks it with Nexus Mods and stores it in the macOS Keychain
+  (service `PatchWire`, account `nexus-api-key`). The key is never written to a
+  file, a log or `state/`. `patchwire mods updates --check` asks
+  `api.nexusmods.com` for the version of each downloaded mod that has a Nexus id,
+  one request at a time, and caches the answers in `state/nexus-updates.json`
+  (no key in it). The app does the same once a day at start when
+  `nexus_check_updates` is on (default). `patchwire storage` prints the disk use.
+  Nothing else is sent anywhere.
 
 ## Desktop app
 
 `PatchWire.app` is a window over the same code as the terminal app, so both read
 and write the same settings and `state/`. Mods, the status strip,
 Build and Launch work. Setup can find the game folder and install redscript,
-and Doctor can reset to stock or uninstall. The window needs no network: its
+and Doctor can reset to stock or uninstall. The window itself needs no network: its
 fonts ship inside it (SIL OFL, see `cmd/patchwire-app/frontend/dist/fonts/OFL.txt`).
-Installing redscript still downloads it from GitHub, as in the terminal app.
+Installing redscript still downloads it from GitHub, as in the terminal app. With a Nexus key stored, it also asks Nexus Mods about mod updates.
 
 Install the Wails CLI once, then build:
 
