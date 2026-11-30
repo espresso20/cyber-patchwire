@@ -18,6 +18,7 @@ import (
 	"github.com/espresso20/cyber-patchwire/internal/importer"
 	"github.com/espresso20/cyber-patchwire/internal/modarchive"
 	"github.com/espresso20/cyber-patchwire/internal/mods"
+	"github.com/espresso20/cyber-patchwire/internal/scriptscan"
 	"github.com/espresso20/cyber-patchwire/internal/state"
 )
 
@@ -55,11 +56,15 @@ type Result struct {
 	Warnings   *int
 	Errors     *int
 	Attributed map[string][]string
-	Enabled    []string
-	CacheSHA   string
-	Notes      []string
-	Compiled   bool
-	Duration   time.Duration
+	// Problems are the compiler errors that name a mod, as sentences.
+	Problems []Problem
+	// Conflicts are the script conflicts found before the compile.
+	Conflicts []scriptscan.Conflict
+	Enabled   []string
+	CacheSHA  string
+	Notes     []string
+	Compiled  bool
+	Duration  time.Duration
 }
 
 // Preflight checks that the game folder and scc exist and scc is executable.
@@ -158,6 +163,14 @@ func run(p config.Paths, opts Options) (Result, error) {
 		return Result{Status: "skipped", CacheSHA: currentCache, Enabled: names}, nil
 	}
 
+	report := scriptscan.Scan(scripted)
+	for _, c := range report.Conflicts {
+		notify(c.Line())
+	}
+	if report.Has(scriptscan.Fail) {
+		return stopForConflicts(p, st, report, signature, start, notify, logf, touched)
+	}
+
 	if err := RestoreStock(p, st); err != nil {
 		return Result{}, err
 	}
@@ -185,7 +198,7 @@ func run(p config.Paths, opts Options) (Result, error) {
 		touched = append(touched, p.ArchiveDir, p.ArchiveLedger)
 	}
 
-	result := Result{Status: "ok", Enabled: names}
+	result := Result{Status: "ok", Enabled: names, Conflicts: report.Conflicts}
 
 	if len(scripted) == 0 {
 		note := "No enabled mods: stock cache restored, scc not run."
@@ -239,11 +252,13 @@ func run(p config.Paths, opts Options) (Result, error) {
 		result.Status = "failed"
 		found := attribute(out.Output, p.OwnedScripts, names)
 		result.Attributed = found
+		result.Problems = Explain(out.Output, p.OwnedScripts, scripted)
 		if out.TimedOut {
 			notify(fmt.Sprintf("scc timed out after %d s.", config.BuildTimeoutSeconds))
 		} else {
 			notify(fmt.Sprintf("scc exited with code %d.", out.ExitCode))
 		}
+		printProblems(result.Problems, notify)
 		printAttribution(found, notify)
 		if err := RestoreStock(p, st); err != nil {
 			result.Notes = append(result.Notes, "Stock cache could not be restored: "+err.Error())
@@ -490,6 +505,58 @@ func attribute(output, ownedPath string, enabled []string) map[string][]string {
 		}
 	}
 	return found
+}
+
+// stopForConflicts ends a build that scc would fail anyway, with the plain
+// reason and no change to the game. The run is recorded as failed, with a
+// build log that holds the conflict lines.
+func stopForConflicts(p config.Paths, st *state.State, report scriptscan.Report, signature map[string]string,
+	start time.Time, notify func(string), logf func(action, result string, paths []string) error, touched []string,
+) (Result, error) {
+	notify("The build stopped before compiling. Switch off one of the mods named above and build again.")
+	logPath, err := newLogPath(p, start)
+	if err != nil {
+		return Result{}, err
+	}
+	var text strings.Builder
+	for _, c := range report.Conflicts {
+		text.WriteString(c.Line() + "\n")
+	}
+	text.WriteString("The build stopped before compiling.\n")
+	if err := os.WriteFile(logPath, []byte(text.String()), 0o644); err != nil {
+		return Result{}, err
+	}
+	names := make([]string, 0, len(signature))
+	for name := range signature {
+		if !strings.HasPrefix(name, "archive:") {
+			names = append(names, name)
+		}
+	}
+	sort.Strings(names)
+	result := Result{Status: "failed", LogPath: logPath, Conflicts: report.Conflicts, Enabled: names}
+	if err := record(p, st, &result, signature, logPath); err != nil {
+		return Result{}, err
+	}
+	if err := logf("build", "failed (script conflict)", touched); err != nil {
+		return Result{}, err
+	}
+	return result, nil
+}
+
+// printProblems prints the compiler errors as sentences, then the label for
+// the raw lines that follow.
+func printProblems(problems []Problem, notify func(string)) {
+	if len(problems) == 0 {
+		return
+	}
+	for i, pr := range problems {
+		if i >= MaxShownLines {
+			notify(fmt.Sprintf("... %d more problem(s) in the build log.", len(problems)-i))
+			break
+		}
+		notify(pr.Sentence)
+	}
+	notify("Details:")
 }
 
 func printAttribution(found map[string][]string, notify func(string)) {
