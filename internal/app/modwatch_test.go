@@ -51,3 +51,40 @@ func TestListModsMarksEditedPlayerMod(t *testing.T) {
 		t.Fatalf("strip count = %d, want 1", status.ModsChanged)
 	}
 }
+
+func TestNewPlayerModsShowNewAndCountOnlyWhenEnabled(t *testing.T) {
+	a, _, _ := newApp(t)
+	// The fixture's plain mod is player-made and disabled, and no build has
+	// recorded it yet.
+	newFlag := func() bool {
+		t.Helper()
+		list, err := a.ListMods()
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range list {
+			if m.ID == "plain" {
+				return m.New
+			}
+		}
+		t.Fatal("plain is not listed")
+		return false
+	}
+	modsChanged := func() int {
+		t.Helper()
+		st, err := a.Status()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return st.ModsChanged
+	}
+	if !newFlag() || modsChanged() != 0 {
+		t.Fatalf("disabled new mod: new %v, strip count %d", newFlag(), modsChanged())
+	}
+	if err := a.SetEnabled("plain", true); err != nil {
+		t.Fatal(err)
+	}
+	if !newFlag() || modsChanged() != 1 {
+		t.Fatalf("enabled new mod: new %v, strip count %d", newFlag(), modsChanged())
+	}
+}

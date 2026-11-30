@@ -144,6 +144,9 @@ type Backend interface {
 	// ChangedPlayerMods names the player-made mods that differ from the last
 	// successful build. It only reads.
 	ChangedPlayerMods() ([]string, error)
+	// NewPlayerMods names the player-made mods that no successful build has
+	// recorded yet, enabled or not. It only reads.
+	NewPlayerMods() ([]string, error)
 	// NewMod makes a player-made mod folder: mod.json and a script.
 	NewMod(name, description string) error
 	// ScriptEditor is the editor choice for player-made scripts, one of the
@@ -260,6 +263,9 @@ type ModInfo struct {
 	// Changed is true for a player-made mod whose files differ from the last
 	// successful build. The row shows CHANGED.
 	Changed bool `json:"changed"`
+	// New is true for a player-made mod that no successful build has seen
+	// yet. The row shows NEW.
+	New bool `json:"new"`
 	// Download is the manifest summary of a downloaded mod: version, Nexus id,
 	// kind, source file, install date and files. Absent for bundled mods.
 	Download *mods.DownloadMeta `json:"download,omitempty"`
@@ -298,10 +304,12 @@ func (a *App) ListMods() ([]ModInfo, error) {
 	}
 	ups := a.updates(cat)
 	changed := a.changedSet()
+	fresh := a.newSet()
 	out := make([]ModInfo, 0, len(cat.Mods))
 	for _, m := range cat.Mods {
 		info := modInfo(m)
 		info.Changed = changed[m.Name]
+		info.New = fresh[m.Name]
 		if u, ok := ups[m.Name]; ok {
 			info.Update = &UpdateInfo{Version: u.Version, NexusID: u.NexusID}
 		}
@@ -613,6 +621,14 @@ func (a *App) Status() (StatusInfo, error) {
 	st.GameUpdated = a.be.PendingGameUpdate() != nil
 	st.ModUpdates = len(a.updates(cat))
 	st.ModsChanged = len(a.changedSet())
+	// A new mod counts toward the strip prompt only while it is enabled. A
+	// disabled one shows NEW and nothing else.
+	fresh := a.newSet()
+	for _, m := range cat.Mods {
+		if m.Enabled && fresh[m.Name] {
+			st.ModsChanged++
+		}
+	}
 	st.UpdateVersion = a.selfUpdateVersion()
 	return st, nil
 }

@@ -12,6 +12,9 @@ const EventModsChanged = "mods:changed"
 // ChangedPlayerMods implements Backend.
 func (r *Real) ChangedPlayerMods() ([]string, error) { return build.ChangedPlayerMods(r.P) }
 
+// NewPlayerMods implements Backend.
+func (r *Real) NewPlayerMods() ([]string, error) { return build.NewPlayerMods(r.P) }
+
 // WatchMods implements Backend. The watch covers the mods folder and each
 // player-made mod folder.
 func (r *Real) WatchMods(onChange func()) (func(), error) {
@@ -32,6 +35,7 @@ func (r *Real) WatchMods(onChange func()) (func(), error) {
 }
 
 func (u unavailable) ChangedPlayerMods() ([]string, error) { return nil, u.err }
+func (u unavailable) NewPlayerMods() ([]string, error)     { return nil, u.err }
 func (u unavailable) WatchMods(func()) (func(), error)     { return nil, u.err }
 
 // StartModWatch watches the player's mod folders while the app runs, and emits
@@ -43,6 +47,19 @@ func (a *App) StartModWatch() {
 		return
 	}
 	a.stopWatch = stop
+}
+
+// newSet is the set of player-made mods that no successful build has seen.
+func (a *App) newSet() map[string]bool {
+	names, err := a.be.NewPlayerMods()
+	if err != nil {
+		return nil
+	}
+	out := make(map[string]bool, len(names))
+	for _, n := range names {
+		out[n] = true
+	}
+	return out
 }
 
 // changedSet is the set of player-made mods that differ from the last build.
