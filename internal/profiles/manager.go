@@ -380,11 +380,56 @@ func (m *Manager) Import(file string) (Profile, error) {
 	return saved, nil
 }
 
-// LastWorkingFile and PreviousWorkingFile are the reserved file names.
+// LastWorkingFile, PreviousWorkingFile and BisectOriginalFile are the reserved
+// file names. They start with an underscore, so no list shows them.
 const (
 	LastWorkingFile     = "_last-working.json"
 	PreviousWorkingFile = "_previous-working.json"
+	BisectOriginalFile  = "_bisect-original.json"
 )
+
+// SaveBisectOriginal records the current setup as the one a broken-mod search
+// puts back. It overwrites an older one.
+func SaveBisectOriginal(p config.Paths) error {
+	cat, err := importer.Discover(p)
+	if err != nil {
+		return err
+	}
+	cur := Profile{Schema: Schema, Name: "Before the search for a broken mod", Created: now(), Updated: now(), Mods: Capture(cat)}
+	data, err := encode(cur)
+	if err != nil {
+		return err
+	}
+	return writeAtomic(filepath.Join(p.ProfilesDir, BisectOriginalFile), data)
+}
+
+// BisectOriginal reads the setup saved before a search, or nil when there is none.
+func BisectOriginal(p config.Paths) (*Profile, error) { return readReserved(p, BisectOriginalFile) }
+
+// RemoveBisectOriginal deletes the saved setup. A missing file is fine.
+func RemoveBisectOriginal(p config.Paths) error {
+	err := os.Remove(filepath.Join(p.ProfilesDir, BisectOriginalFile))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	return err
+}
+
+// ApplyBisectOriginal puts the setup saved before a search back, mods and
+// settings. It leaves the active profile alone and never builds. ok is false
+// when no setup was saved.
+func (m *Manager) ApplyBisectOriginal() (plan Plan, ok bool, err error) {
+	orig, err := BisectOriginal(m.P)
+	if err != nil || orig == nil {
+		return Plan{}, false, err
+	}
+	plan, err = m.applyProfile(*orig)
+	if err != nil {
+		return plan, true, err
+	}
+	m.record("profile apply bisect original")
+	return plan, true, nil
+}
 
 // LastWorking reads the last working build, or nil when there is none.
 func LastWorking(p config.Paths) (*Profile, error) { return readReserved(p, LastWorkingFile) }

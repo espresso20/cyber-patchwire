@@ -1,6 +1,7 @@
 package doctor
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 
@@ -145,23 +146,24 @@ func askVerdict(env Env) (verdict string, ok bool, err error) {
 
 // Bisect finds the one mod that crashes the game by halving the enabled set.
 // State persists between runs. abort restores the original set and clears it.
+// The steps are the BisectBegin, BisectSetup and BisectVerdict functions the
+// app calls too.
 func Bisect(p config.Paths, env Env, abort bool) (int, error) {
-	st, err := state.Load(p.StateFile)
+	notify := env.Notify
+	view, err := BisectStatus(p)
 	if err != nil {
 		return 0, err
 	}
-	sess := session(st)
-	notify := env.Notify
 
 	if abort {
-		if sess == nil {
+		if view == nil {
 			notify("No bisect session in progress.")
 			return 0, nil
 		}
-		if err := restoreOriginal(p, strList(sess["original"])); err != nil {
+		if err := restoreOriginal(p, view.Original); err != nil {
 			return 0, err
 		}
-		if err := saveSession(p, nil); err != nil {
+		if err := BisectClear(p); err != nil {
 			return 0, err
 		}
 		if err := actionlog.Record(p.ToolLog, "doctor bisect --abort", "ok", []string{p.ModsDir}); err != nil {
@@ -171,63 +173,36 @@ func Bisect(p config.Paths, env Env, abort bool) (int, error) {
 		return 0, nil
 	}
 
-	if sess == nil {
-		cat, err := importer.Discover(p)
-		if err != nil {
-			return 0, err
-		}
-		var enabled []string
-		for _, m := range cat.Enabled() {
-			enabled = append(enabled, m.Name)
-		}
-		if len(enabled) < 2 {
-			notify(fmt.Sprintf("Bisect needs at least 2 enabled mods. Enabled now: %d.", len(enabled)))
+	if view == nil {
+		v, err := BisectBegin(p, false)
+		var tooFew *BisectTooFewError
+		var updated *build.GameUpdatedError
+		switch {
+		case errors.As(err, &tooFew), errors.As(err, &updated):
+			notify(err.Error())
 			return 1, nil
-		}
-		sess = map[string]any{
-			"original":   enabled,
-			"candidates": enabled,
-			"tested":     nil,
-			"started":    actionlog.Now(),
-		}
-		if err := saveSession(p, sess); err != nil {
+		case err != nil:
 			return 0, err
 		}
-		notify(fmt.Sprintf("Bisect started with %d enabled mods: %s", len(enabled), strings.Join(enabled, ", ")))
+		view = &v
+		notify(fmt.Sprintf("Bisect started with %d enabled mods: %s", len(v.Original), strings.Join(v.Original, ", ")))
 	}
 
 	for {
-		candidates := strList(sess["candidates"])
-		if len(candidates) == 1 {
-			culprit := candidates[0]
-			if err := restoreOriginal(p, strList(sess["original"])); err != nil {
-				return 0, err
-			}
-			if err := saveSession(p, nil); err != nil {
-				return 0, err
-			}
-			if err := actionlog.Record(p.ToolLog, "doctor bisect", "culprit "+culprit, []string{p.ModsDir}); err != nil {
-				return 0, err
-			}
-			notify("Culprit: " + culprit)
-			notify("The original mod set is restored in mod.json. Run build to rebuild with it.")
-			return 0, nil
+		if view.Done {
+			return finishBisect(p, env, *view)
 		}
-
-		if sess["tested"] == nil {
-			tested := BisectSplit(candidates)
-			sess["tested"] = tested
-			if err := saveSession(p, sess); err != nil {
+		if !view.Testing {
+			v, err := BisectSetup(p)
+			if err != nil {
 				return 0, err
 			}
-			wanted := map[string]bool{}
-			for _, name := range strList(sess["original"]) {
-				wanted[name] = contains(tested, name)
+			view = &v
+			if view.Check {
+				notify("Testing with every mod off.")
+			} else {
+				notify(fmt.Sprintf("Testing %d of %d candidate(s): %s", len(view.On), len(view.Candidates), strings.Join(view.On, ", ")))
 			}
-			if err := setEnabledFlags(p, wanted); err != nil {
-				return 0, err
-			}
-			notify(fmt.Sprintf("Testing %d of %d candidate(s): %s", len(tested), len(candidates), strings.Join(tested, ", ")))
 			res, err := build.Run(p, build.Options{Notify: notify, Compiler: env.compiler()})
 			if err != nil {
 				return 0, err
@@ -247,14 +222,33 @@ func Bisect(p config.Paths, env Env, abort bool) (int, error) {
 			notify("Paused. Continue with: patchwire doctor bisect. Stop with: patchwire doctor bisect --abort")
 			return 0, nil
 		}
-		narrowed, err := BisectNarrow(candidates, strList(sess["tested"]), verdict)
+		v, err := BisectVerdict(p, verdict)
 		if err != nil {
 			return 0, err
 		}
-		sess["candidates"] = narrowed
-		sess["tested"] = nil
-		if err := saveSession(p, sess); err != nil {
-			return 0, err
-		}
+		view = &v
 	}
+}
+
+func finishBisect(p config.Paths, env Env, view BisectView) (int, error) {
+	if err := restoreOriginal(p, view.Original); err != nil {
+		return 0, err
+	}
+	if err := BisectClear(p); err != nil {
+		return 0, err
+	}
+	result := "culprit " + view.Culprit
+	if view.NotAMod {
+		result = "not a mod"
+	}
+	if err := actionlog.Record(p.ToolLog, "doctor bisect", result, []string{p.ModsDir}); err != nil {
+		return 0, err
+	}
+	if view.NotAMod {
+		env.Notify("The problem happens with every mod off, so it is probably not a mod. Try verifying the game files in Steam.")
+	} else {
+		env.Notify("Culprit: " + view.Culprit)
+	}
+	env.Notify("The original mod set is restored in mod.json. Run build to rebuild with it.")
+	return 0, nil
 }
