@@ -340,7 +340,7 @@ func (a *App) uninstall(yes bool) error {
 func (a *App) modsCmd() *cobra.Command {
 	c := &cobra.Command{
 		Use:   "mods",
-		Short: "list, enable, disable, create, show, edit or remove mods",
+		Short: "list, enable, disable, create, show, edit, remove or annotate mods",
 		Args:  cobra.NoArgs,
 		RunE:  func(*cobra.Command, []string) error { return a.modsList() },
 	}
@@ -363,6 +363,8 @@ func (a *App) modsCmd() *cobra.Command {
 		a.overlapsCmd(),
 		a.updatesCmd(),
 		a.changedCmd(),
+		a.noteCmd(),
+		a.tagCmd(),
 	)
 	return c
 }

@@ -495,3 +495,40 @@ func TestModsChangedListsEditedPlayerMods(t *testing.T) {
 		t.Fatalf("after recording: exit %d, output %s", code, out)
 	}
 }
+
+func TestModNoteAndTagCommands(t *testing.T) {
+	h := newHarness(t, "")
+	write(t, filepath.Join(h.p.ModsDir, "plain", "mod.json"), `{"description": "plain", "enabled": true}`)
+	write(t, filepath.Join(h.p.ModsDir, "plain", "plain.reds"), "// plain")
+
+	if code, out, _ := h.run("mods", "note", "plain", "keep", "this", "one"); code != 0 || !strings.Contains(out, "Note saved on 'plain'.") {
+		t.Fatalf("set note: exit %d, output %s", code, out)
+	}
+	if code, out, _ := h.run("mods", "note", "plain"); code != 0 || strings.TrimSpace(out) != "keep this one" {
+		t.Fatalf("show note: exit %d, output %q", code, out)
+	}
+	if code, out, _ := h.run("mods", "tag", "plain", "add", "Night Time"); code != 0 || !strings.Contains(out, "Tags on 'plain': night time.") {
+		t.Fatalf("add tag: exit %d, output %s", code, out)
+	}
+	if code, out, _ := h.run("mods", "tag", "plain", "add", "quiet"); code != 0 || !strings.Contains(out, "night time, quiet.") {
+		t.Fatalf("second tag: exit %d, output %s", code, out)
+	}
+	if code, out, _ := h.run("mods", "tag", "plain"); code != 0 || strings.TrimSpace(out) != "night time, quiet" {
+		t.Fatalf("list tags: exit %d, output %q", code, out)
+	}
+	if code, out, _ := h.run("mods", "tag", "plain", "remove", "night time"); code != 0 || !strings.Contains(out, "Tags on 'plain': quiet.") {
+		t.Fatalf("remove tag: exit %d, output %s", code, out)
+	}
+	if code, _, _ := h.run("mods", "tag", "plain", "add", "bad_tag"); code == 0 {
+		t.Fatal("a tag with an underscore was accepted")
+	}
+	if code, _, _ := h.run("mods", "tag", "plain", "sideways", "x"); code == 0 {
+		t.Fatal("a verb other than add or remove was accepted")
+	}
+	if code, _, _ := h.run("mods", "note", "nobody", "hi"); code == 0 {
+		t.Fatal("a note on an unknown mod was accepted")
+	}
+	if code, out, _ := h.run("mods", "note", "plain", ""); code != 0 || !strings.Contains(out, "Note cleared on 'plain'.") {
+		t.Fatalf("clear note: exit %d, output %s", code, out)
+	}
+}
