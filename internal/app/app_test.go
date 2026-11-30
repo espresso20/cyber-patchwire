@@ -435,12 +435,6 @@ func TestLogLinesReadsNewestBuildLog(t *testing.T) {
 	}
 }
 
-// RevealPath is faked so no test opens Finder.
-func (f *fake) RevealPath(path string) error {
-	f.calls = append(f.calls, "reveal "+path)
-	return nil
-}
-
 func TestRevealUnplacedOnlyShowsListedPaths(t *testing.T) {
 	a, _, f := newApp(t)
 	f.checks = []doctor.Check{{
@@ -454,14 +448,16 @@ func TestRevealUnplacedOnlyShowsListedPaths(t *testing.T) {
 	if len(info) != 1 || len(info[0].Files) != 1 || info[0].Files[0].Path != "/game/r6/scripts/loose.reds" {
 		t.Fatalf("files = %+v", info)
 	}
+	var shown []string
+	f.Reveal = func(p string) error { shown = append(shown, p); return nil }
 	if err := a.RevealUnplaced("/game/r6/scripts/loose.reds"); err != nil {
 		t.Fatal(err)
 	}
 	if err := a.RevealUnplaced("/etc/passwd"); err == nil {
 		t.Fatal("a path the check does not list was revealed")
 	}
-	if len(f.calls) != 1 || f.calls[0] != "reveal /game/r6/scripts/loose.reds" {
-		t.Fatalf("calls = %q", f.calls)
+	if len(shown) != 1 || shown[0] != "/game/r6/scripts/loose.reds" {
+		t.Fatalf("revealed %v", shown)
 	}
 }
 
