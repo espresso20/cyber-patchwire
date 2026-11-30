@@ -16,7 +16,7 @@ import (
 // never starts an editor or Finder. found lists the programs on the fake PATH.
 func recordEditor(f *fake, found ...string) *[]editor.Command {
 	var ran []editor.Command
-	f.Real.Editor = editor.Opener{
+	f.Editor = editor.Opener{
 		LookPath: func(name string) (string, error) {
 			for _, n := range found {
 				if n == name {
@@ -107,7 +107,7 @@ func TestScriptEditorChoiceIsSavedAndUsed(t *testing.T) {
 func TestRevealModShowsItsFolder(t *testing.T) {
 	a, r, f := newApp(t)
 	var shown []string
-	f.Real.Reveal = func(p string) error { shown = append(shown, p); return nil }
+	f.Reveal = func(p string) error { shown = append(shown, p); return nil }
 	if _, err := a.CreateScriptMod("my_mod", ""); err != nil {
 		t.Fatal(err)
 	}

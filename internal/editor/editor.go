@@ -4,7 +4,6 @@
 package editor
 
 import (
-	"errors"
 	"fmt"
 	"os/exec"
 	"strconv"
@@ -35,7 +34,7 @@ func Plan(choice, file string, line int, has func(name string) bool) (Command, e
 	switch choice {
 	case config.EditorVSCode:
 		if !has("code") {
-			return Command{}, errors.New("Visual Studio Code is not installed, or its code command is not on PATH. Choose another editor in Settings.")
+			return Command{}, userErrorf("Visual Studio Code is not installed, or its code command is not on PATH. Choose another editor in Settings.")
 		}
 		return code(), nil
 	case config.EditorDefault:
@@ -76,7 +75,10 @@ func (o Opener) Open(choice, file string, line int) error {
 		return err
 	}
 	if err := o.Run(c); err != nil {
-		return fmt.Errorf("Could not open %s: %w", file, err)
+		return userErrorf("Could not open %s: %w", file, err)
 	}
 	return nil
 }
+
+// userErrorf makes an error whose text is shown to the player as it is.
+func userErrorf(format string, a ...any) error { return fmt.Errorf(format, a...) }

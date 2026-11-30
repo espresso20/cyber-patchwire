@@ -1,7 +1,6 @@
 package app
 
 import (
-	"errors"
 	"fmt"
 	"path/filepath"
 	"strings"
@@ -14,7 +13,7 @@ import (
 // app uses; their error text is returned as it is.
 func (a *App) CreateScriptMod(name, description string) (ModInfo, error) {
 	if strings.ContainsAny(description, "\r\n") {
-		return ModInfo{}, errors.New("The description must be one line.")
+		return ModInfo{}, userErrorf("The description must be one line.")
 	}
 	name = strings.TrimSpace(name)
 	if err := a.be.NewMod(name, strings.TrimSpace(description)); err != nil {
@@ -67,12 +66,12 @@ func (a *App) playerMod(id string) (mods.Mod, error) {
 	for _, m := range cat.Mods {
 		if m.Name == id {
 			if !m.PlayerMade() {
-				return mods.Mod{}, errors.New("That mod is not one you made.")
+				return mods.Mod{}, userErrorf("That mod is not one you made.")
 			}
 			return m, nil
 		}
 	}
-	return mods.Mod{}, fmt.Errorf("There is no mod called %s.", id)
+	return mods.Mod{}, userErrorf("There is no mod called %s.", id)
 }
 
 // playerFile is file inside the player-made mod modID. It refuses a path that
@@ -83,7 +82,10 @@ func (a *App) playerFile(modID, file string) (string, error) {
 		return "", err
 	}
 	if !filepath.IsLocal(file) {
-		return "", fmt.Errorf("%q is not a file inside %s.", file, modID)
+		return "", userErrorf("%q is not a file inside %s.", file, modID)
 	}
 	return filepath.Join(m.Path, filepath.FromSlash(file)), nil
 }
+
+// userErrorf makes an error whose text is shown to the player as it is.
+func userErrorf(format string, a ...any) error { return fmt.Errorf(format, a...) }
