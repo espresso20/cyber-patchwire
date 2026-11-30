@@ -5,7 +5,15 @@ BIN := bin/patchwire
 # copy release.local.mk.example to release.local.mk and fill it in.
 -include release.local.mk
 
-VERSION ?= $(shell git describe --tags --always --dirty)
+VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
+
+# What the program reports as its version. A clean vX.Y.Z tag becomes X.Y.Z, and
+# anything else keeps the git describe text, which the program treats as a
+# development build. TEAM_ID is set only by make release, from SIGN_IDENTITY.
+VERSION_PKG := github.com/espresso20/cyber-patchwire/internal/version
+GO_VERSION := $(shell echo '$(VERSION)' | sed -E 's/^v([0-9]+\.[0-9]+\.[0-9]+)$$/\1/')
+TEAM_ID ?=
+LDFLAGS := -X $(VERSION_PKG).Version=$(GO_VERSION)$(if $(TEAM_ID), -X $(VERSION_PKG).TeamID=$(TEAM_ID))
 
 # The desktop app (Wails v2). Install the CLI once:
 #   go install github.com/wailsapp/wails/v2/cmd/wails@latest
@@ -13,10 +21,10 @@ WAILS ?= $(shell command -v wails || echo $(HOME)/go/bin/wails)
 APP_DIR := cmd/patchwire-app
 APP := $(APP_DIR)/build/bin/PatchWire.app
 
-.PHONY: build test lint fmt fmt-check run check app app-dev release
+.PHONY: build test lint fmt fmt-check run check app app-dev release publish
 
 build:
-	$(GO) build -o $(BIN) ./cmd/patchwire
+	$(GO) build -ldflags "$(LDFLAGS)" -o $(BIN) ./cmd/patchwire
 
 test:
 	$(GO) test ./...
@@ -40,7 +48,7 @@ check: fmt-check lint test
 # walking up from the executable (dev mode). A copy in /Applications finds no
 # repo and runs in installed mode, on the mods embedded in the binary.
 app:
-	cd $(APP_DIR) && $(WAILS) build
+	cd $(APP_DIR) && $(WAILS) build -ldflags "$(LDFLAGS)"
 	@echo "Built $(APP)"
 
 app-dev:
@@ -55,12 +63,20 @@ APP_ZIP := $(DIST)/PatchWire-$(VERSION)-macos-arm64.zip
 CLI_ZIP := $(DIST)/patchwire-cli-$(VERSION)-macos-arm64.zip
 NOTARIZE_ZIP := $(DIST)/PatchWire-notarize.zip
 
+# The Team ID is the text in the last parentheses of SIGN_IDENTITY.
+RELEASE_TEAM_ID := $(shell echo '$(SIGN_IDENTITY)' | sed -nE 's/.*\(([A-Za-z0-9]+)\)[^()]*$$/\1/p')
+
 release:
+	@sh tools/release-guard.sh "$(VERSION)" $(APP_DIR)/wails.json
 	@if [ -z "$(SIGN_IDENTITY)" ] || [ -z "$(NOTARY_PROFILE)" ]; then \
 		echo "Set SIGN_IDENTITY and NOTARY_PROFILE in release.local.mk (see release.local.mk.example)."; \
 		exit 1; \
 	fi
-	$(MAKE) app build
+	@if [ -z "$(RELEASE_TEAM_ID)" ]; then \
+		echo "SIGN_IDENTITY needs the Team ID in parentheses at the end, like Developer ID Application: Your Name (TEAMID)."; \
+		exit 1; \
+	fi
+	$(MAKE) app build TEAM_ID=$(RELEASE_TEAM_ID)
 	set -e; \
 	mkdir -p $(DIST); \
 	rm -f $(APP_ZIP) $(CLI_ZIP) $(NOTARIZE_ZIP); \
@@ -94,3 +110,8 @@ release:
 	spctl -a -vvv -t exec $(APP); \
 	xcrun stapler validate $(APP); \
 	ls -l $(APP_ZIP) $(CLI_ZIP) | awk '{print $$5, $$9}'
+
+# publish checks the release is ready and prints the gh command. It runs it
+# only after you answer y. See tools/publish.sh.
+publish:
+	@sh tools/publish.sh $(DIST)

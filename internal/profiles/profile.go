@@ -22,10 +22,6 @@ import (
 // Schema is the profile file format.
 const Schema = 1
 
-// AppVersion is written into exported files. It matches productVersion in
-// cmd/patchwire-app/wails.json.
-const AppVersion = "0.1.0"
-
 // Extension is the file name ending of an exported profile.
 const Extension = ".patchwire-profile"
 

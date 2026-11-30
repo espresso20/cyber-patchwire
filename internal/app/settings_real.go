@@ -7,8 +7,8 @@ import (
 
 	"github.com/espresso20/cyber-patchwire/internal/config"
 	"github.com/espresso20/cyber-patchwire/internal/nexus"
-	"github.com/espresso20/cyber-patchwire/internal/profiles"
 	"github.com/espresso20/cyber-patchwire/internal/storage"
+	"github.com/espresso20/cyber-patchwire/internal/version"
 )
 
 // Nexus implements Backend. It is nil until Keys is set.
@@ -19,7 +19,7 @@ func (r *Real) Nexus() *nexus.Service {
 	r.nxMu.Lock()
 	defer r.nxMu.Unlock()
 	if r.nx == nil {
-		r.nx = nexus.NewService(r.P, r.Keys, profiles.AppVersion)
+		r.nx = nexus.NewService(r.P, r.Keys, version.Version)
 		r.nx.Client.Base = r.NexusBase
 	}
 	return r.nx

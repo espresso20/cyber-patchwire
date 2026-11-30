@@ -13,9 +13,9 @@ import (
 
 	"github.com/espresso20/cyber-patchwire/internal/importer"
 	"github.com/espresso20/cyber-patchwire/internal/nexus"
-	"github.com/espresso20/cyber-patchwire/internal/profiles"
 	"github.com/espresso20/cyber-patchwire/internal/saves"
 	"github.com/espresso20/cyber-patchwire/internal/storage"
+	"github.com/espresso20/cyber-patchwire/internal/version"
 )
 
 var errNoKeychain = errors.New("the Keychain is not available here")
@@ -26,7 +26,7 @@ func (a *App) nexusSvc() (*nexus.Service, error) {
 	if a.Keys == nil {
 		return nil, errNoKeychain
 	}
-	svc := nexus.NewService(a.Paths, a.Keys, profiles.AppVersion)
+	svc := nexus.NewService(a.Paths, a.Keys, version.Version)
 	svc.Client.Base = a.NexusBase
 	return svc, nil
 }

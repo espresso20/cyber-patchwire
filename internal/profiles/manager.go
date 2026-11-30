@@ -14,6 +14,7 @@ import (
 	"github.com/espresso20/cyber-patchwire/internal/config"
 	"github.com/espresso20/cyber-patchwire/internal/importer"
 	"github.com/espresso20/cyber-patchwire/internal/state"
+	"github.com/espresso20/cyber-patchwire/internal/version"
 )
 
 // Manager does everything a screen or command does with profiles: it reads
@@ -257,7 +258,7 @@ func (m *Manager) Export(name, file string) error {
 	if err != nil {
 		return err
 	}
-	p.ExportedBy = "PatchWire " + AppVersion
+	p.ExportedBy = "PatchWire " + version.Version
 	data, err := encode(p)
 	if err != nil {
 		return err

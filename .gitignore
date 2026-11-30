@@ -28,3 +28,6 @@ __pycache__/
 
 # Release signing: identity and notary profile are personal, never committed
 /release.local.mk
+
+# The notes for the release being published; make publish reads them
+/RELEASE_NOTES.md

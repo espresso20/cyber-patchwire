@@ -7,9 +7,9 @@ import (
 
 	"github.com/espresso20/cyber-patchwire/internal/mods"
 	"github.com/espresso20/cyber-patchwire/internal/nexus"
-	"github.com/espresso20/cyber-patchwire/internal/profiles"
 	"github.com/espresso20/cyber-patchwire/internal/saves"
 	"github.com/espresso20/cyber-patchwire/internal/storage"
+	"github.com/espresso20/cyber-patchwire/internal/version"
 )
 
 // EventNexusChecked tells the page a background update check finished.
@@ -87,7 +87,7 @@ var errNoNexus = errors.New("Nexus updates are not available here")
 
 // SettingsInfo reads the Settings screen. It makes no request.
 func (a *App) SettingsInfo() (SettingsInfo, error) {
-	out := SettingsInfo{Version: profiles.AppVersion, ModsFolder: saves.Tilde(a.be.ModsFolder())}
+	out := SettingsInfo{Version: version.Version, ModsFolder: saves.Tilde(a.be.ModsFolder())}
 	if a.be.ModsFolder() == "" {
 		out.ModsFolder = ""
 	}
