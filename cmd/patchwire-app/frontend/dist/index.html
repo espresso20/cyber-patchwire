@@ -496,6 +496,8 @@ ol.todo li::marker { font-family: var(--font-mono); color: var(--amber); }
 .lg-tog[aria-pressed="true"].err { color: var(--red); border-color: var(--red); background: #14080F; }
 .lg-tog[aria-pressed="true"].wrn { color: var(--amber); border-color: var(--amber); background: #17110A; }
 .lg-tog:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+.lg-tog.ok[aria-pressed="true"] { color: var(--ok); border-color: var(--ok); background: #08140E; }
+.lg-tog.wm-all[aria-pressed="true"] { color: var(--cyan); border-color: var(--cyan); background: #0A1A22; }
 .lg-acts { display: flex; flex-wrap: wrap; gap: 8px 10px; margin-top: 10px; }
 .lg-count { margin-top: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font: 500 12.5px var(--font-mono); color: var(--dim); }
 .lg-count:empty { display: none; }
@@ -1638,7 +1640,7 @@ if (!NO_DOM) {
 
   function openAdd(dropped) {
     ui.panel = "add"; ui.sel = null; clearTimeout(ui.rmTimer); markNone();
-    ui.add = { dropped: dropped || [], scan: [], scanning: false, scanErr: "", msg: "", token: 0, folder: "", needsFolder: false };
+    ui.add = { dropped: dropped || [], scan: [], scanning: false, scanErr: "", msg: "", token: 0, folder: "", needsFolder: false, tab: "folder", wq: "", wst: "all" };
     renderAdd();
     if (!dropped) scan();
     if (window.matchMedia("(max-width: 900px)").matches) $("detail").scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
@@ -1743,10 +1745,67 @@ if (!NO_DOM) {
     return box;
   }
 
+  /* --- Add mods: the works-on-Mac tab --- */
+  const WM_STATUS = [["all", "All", "wm-all"], ["works", "Works", "ok"], ["partly", "Partly works", "wrn"], ["broken", "Doesn't work", "err"]];
+  function addTabBtn(a, id, title) {
+    const on = a.tab === id;
+    return h("button", { class: "lg-tab cut", type: "button", role: "tab", id: "add-tab-" + id, "aria-selected": String(on), tabindex: on ? false : "-1", text: title,
+      onclick: function () { if (a.tab !== id) { a.tab = id; renderAdd(); } } });
+  }
+  function wmRows(a, info, have) {
+    const q = a.wq.trim().toLowerCase();
+    const all = info.entries || [];
+    if (!all.length) return [h("p", { class: "empty", text: "No results yet." })];
+    const shown = all.filter(function (e) {
+      if (a.wst !== "all" && e.status !== a.wst) return false;
+      return !q || (e.name || "").toLowerCase().indexOf(q) >= 0 || String(e.nexusId).indexOf(q) >= 0;
+    }).sort(function (x, y) { return (y.tested || "").localeCompare(x.tested || ""); });
+    if (!shown.length) return [h("p", { class: "empty", text: "No mods match." })];
+    return shown.map(function (e) {
+      const bits = [];
+      if (e.gameVersion) bits.push("Game " + e.gameVersion);
+      if (e.tested) bits.push("tested " + e.tested);
+      const card = h("div", { class: "dl-card cut" }, h("div", { class: "dl-top" }, h("span", { class: "dl-name", text: e.name }), compatTag(e)), h("p", { class: "add-note", text: bits.join(" · ") }), compatNotes(e));
+      const acts = h("div", { class: "cp-btns" }, h("button", { class: "link-btn", type: "button", onclick: function () { api.openURL("https://www.nexusmods.com/cyberpunk2077/mods/" + e.nexusId); } }, "Open on Nexus"));
+      if (have[e.nexusId]) acts.appendChild(h("span", { class: "tag", text: "Installed" }));
+      card.appendChild(acts);
+      if (!have[e.nexusId]) card.appendChild(h("p", { class: "add-note", text: "Download it with Manual Download into your mods folder, then check In your folder." }));
+      return card;
+    });
+  }
+  function worksView(a) {
+    const info = ui.compat.info;
+    const have = {};
+    ui.mods.forEach(function (m) { if (m.downloaded && m.download) have[m.download.nexus_id] = true; });
+    const box = h("div", { class: "wm" });
+    box.appendChild(h("p", { class: "add-note", text: "Mods that players have tested on the Mac version, as reported to the PatchWire repo. A listed result is not a guarantee: PatchWire still checks every file you add." }));
+    const q = h("input", { type: "search", id: "wm-q", "aria-label": "Search by name or Nexus id", placeholder: "Search by name or Nexus id" });
+    q.value = a.wq;
+    const list = h("div", { class: "wm-list" });
+    const paint = function () { list.textContent = ""; wmRows(a, info || { entries: [] }, have).forEach(function (n) { list.appendChild(n); }); };
+    q.addEventListener("input", function () { a.wq = q.value; paint(); });
+    const chipBtns = WM_STATUS.map(function (s) {
+      const b = h("button", { class: "lg-tog " + s[2], type: "button", "aria-pressed": String(a.wst === s[0]), text: s[1],
+        onclick: function () { a.wst = s[0]; chipBtns.forEach(function (c) { c.setAttribute("aria-pressed", String(c === b)); }); paint(); } });
+      return b;
+    });
+    box.appendChild(h("div", { class: "lg-bar" }, q));
+    box.appendChild(h("div", { class: "lg-bar", role: "group", "aria-label": "Filter by result" }, ...chipBtns));
+    box.appendChild(list);
+    paint();
+    if (info) {
+      box.appendChild(h("p", { class: "add-note", text: "List updated " + info.updated + "." }));
+      if (!info.checked && !info.enabled) box.appendChild(h("p", { class: "add-note" }, "Turn on the list download in ", h("a", { href: "#settings", text: "Settings" }), " for the latest results."));
+    }
+    return box;
+  }
+
   function renderAdd() {
     const a = ui.add; if (!a) return;
     const d = $("detail"); d.textContent = "";
     d.appendChild(h("h2", { class: "gt add-head", text: "Add mods // Black market" }));
+    d.appendChild(h("div", { class: "lg-tabs", role: "tablist", "aria-label": "Add mods" }, addTabBtn(a, "folder", "In your folder"), addTabBtn(a, "works", "Works on Mac")));
+    if (a.tab === "works") { d.appendChild(worksView(a)); return; }
     if (a.needsFolder) {
       d.appendChild(setupCard());
     } else {
