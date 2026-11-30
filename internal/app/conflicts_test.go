@@ -42,18 +42,18 @@ func TestScriptConflictsListsOnlyEnabledMods(t *testing.T) {
 	}
 }
 
-func TestBuildStoppedByAConflictSaysWhyInThePageText(t *testing.T) {
+func TestFailedBuildWithConflictsDoesNotSayItStopped(t *testing.T) {
 	a, _, f := newApp(t)
-	f.buildRes = build.Result{Status: "failed", Conflicts: []scriptscan.Conflict{{
+	one := 1
+	f.buildRes = build.Result{Status: "failed", SCCExit: &one, Conflicts: []scriptscan.Conflict{{
 		Level: scriptscan.Fail, Kind: "add", Target: "X.F", Mods: []string{"a", "b"}, Titles: []string{"A", "B"},
-		Message: "These mods both define X.F, so the build will fail: A, B.",
+		Message: "These mods both define X.F. The build will probably fail: A, B.",
 	}}}
 	got, err := a.Build()
 	if err != nil || got.OK {
 		t.Fatalf("%+v %v", got, err)
 	}
-	want := "These mods both define X.F, so the build will fail: A, B. The build stopped before compiling. Switch off one of those mods and build again."
-	if got.Error != want || len(got.Conflicts) != 1 || got.Conflicts[0].Level != "fail" {
+	if strings.Contains(got.Error, "stopped") || len(got.Conflicts) != 1 || got.Conflicts[0].Level != "fail" {
 		t.Fatalf("%+v", got)
 	}
 }

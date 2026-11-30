@@ -588,17 +588,6 @@ func (a *App) describe(res build.Result, sess *session) BuildResult {
 }
 
 func failureText(res build.Result, output []string) string {
-	if res.SCCExit == nil && res.Errors == nil {
-		var msgs []string
-		for _, c := range res.Conflicts {
-			if c.Level == scriptscan.Fail {
-				msgs = append(msgs, c.Message)
-			}
-		}
-		if len(msgs) > 0 {
-			return strings.Join(msgs, " ") + " The build stopped before compiling. Switch off one of those mods and build again."
-		}
-	}
 	text := "The build failed."
 	if res.Errors != nil && *res.Errors > 0 {
 		text = fmt.Sprintf("The build failed with %s.", plural(*res.Errors, "error"))

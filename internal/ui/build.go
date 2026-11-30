@@ -6,7 +6,6 @@ import (
 	"strconv"
 
 	"github.com/espresso20/cyber-patchwire/internal/build"
-	"github.com/espresso20/cyber-patchwire/internal/scriptscan"
 )
 
 // BuildPanel shows the outcome of a build: green on success, cyan when the
@@ -22,14 +21,6 @@ func (t Theme) BuildPanel(res build.Result) string {
 		return t.Panel("Build", []string{"Up to date. Your chrome is already slotted."}, Accent)
 	case "failed":
 		lines := []string{"Errors: " + countText(res.Errors)}
-		if res.Errors == nil && res.SCCExit == nil && len(res.Conflicts) > 0 {
-			lines = []string{"Stopped before compiling: two mods define the same script code."}
-			for _, c := range res.Conflicts {
-				if c.Level == scriptscan.Fail {
-					lines = append(lines, c.Message)
-				}
-			}
-		}
 		names := make([]string, 0, len(res.Attributed))
 		for name := range res.Attributed {
 			names = append(names, name)

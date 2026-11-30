@@ -47,11 +47,17 @@ func TestScriptConflictCheckLevels(t *testing.T) {
 
 	g.setScript("a", "@addMethod(X) func F() {}")
 	g.setScript("b", "@addMethod(X) func F() {}")
-	_, code, err := CheckReport(g.p, runner, env.SteamUserdata)
-	if err != nil || code != 1 {
-		t.Fatalf("a FAIL check exits 1: %d %v", code, err)
+	// The conflict check is WARN, so it never sets the report's exit code to 1.
+	checks, _, err := CheckReport(g.p, runner, env.SteamUserdata)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if c := check(); c.Status != "FAIL" || len(c.Extra) != 1 || !strings.Contains(c.Extra[0], "so the build will fail") {
+	for _, c := range checks {
+		if c.Label == "script conflicts" && c.Status == "FAIL" {
+			t.Fatalf("%+v", c)
+		}
+	}
+	if c := check(); c.Status != "WARN" || len(c.Extra) != 1 || !strings.Contains(c.Extra[0], "The build will probably fail") {
 		t.Fatalf("%+v", c)
 	}
 

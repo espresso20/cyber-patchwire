@@ -232,7 +232,7 @@ func scriptConflictCheck(enabled []mods.Mod) Check {
 	n := len(rep.Conflicts)
 	switch rep.Worst() {
 	case scriptscan.Fail:
-		return Check{Status: "FAIL", Label: "script conflicts", Detail: fmt.Sprintf("%d found; the build will stop before it compiles", n), Extra: items}
+		return Check{Status: "WARN", Label: "script conflicts", Detail: fmt.Sprintf("%d found; the build will probably fail", n), Extra: items}
 	case scriptscan.Warn:
 		return Check{Status: "WARN", Label: "script conflicts", Detail: fmt.Sprintf("%d found; the build still runs, but some changes are lost", n), Extra: items}
 	case scriptscan.Info:
