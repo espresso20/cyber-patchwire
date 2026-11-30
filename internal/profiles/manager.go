@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	"github.com/espresso20/cyber-patchwire/internal/actionlog"
@@ -290,6 +291,10 @@ type ImportPreview struct {
 	Plan Plan
 	// Renamed says Name is not the name in the file.
 	Renamed bool
+	// NotesAdded and TagsAdded count what applying the import would add to
+	// the notes file. Importing it adds exactly these.
+	NotesAdded int
+	TagsAdded  int
 }
 
 func readFile(file string) (Profile, error) {
@@ -332,6 +337,13 @@ func (m *Manager) incoming(file string) (Profile, Plan, bool, error) {
 		return Profile{}, Plan{}, false, err
 	}
 	plan, clean := Make(cat, p)
+	// Make drops notes and tags. They come back for the mods it kept.
+	for id, e := range clean.Mods {
+		if src, ok := p.Mods[id]; ok {
+			e.Note, e.Tags = src.Note, src.Tags
+			clean.Mods[id] = e
+		}
+	}
 	name := strings.TrimSpace(p.Name)
 	renamed := false
 	if _, err := CleanName(name); err != nil {
@@ -375,16 +387,26 @@ func (m *Manager) PreviewImport(file string) (ImportPreview, error) {
 	if err != nil {
 		return ImportPreview{}, err
 	}
-	return ImportPreview{Name: p.Name, Note: p.Note, Plan: plan, Renamed: renamed}, nil
+	s, err := notes.Load(m.P.ModNotesFile)
+	if err != nil {
+		return ImportPreview{}, err
+	}
+	nn, nt := mergeModNotes(s, p.Mods)
+	return ImportPreview{Name: p.Name, Note: p.Note, Plan: plan, Renamed: renamed, NotesAdded: nn, TagsAdded: nt}, nil
 }
 
-// Import saves file as a profile. It does not apply it.
+// Import saves file as a profile. It does not apply it. The notes and tags in
+// the file are merged into the notes file; a saved profile holds setups only.
 func (m *Manager) Import(file string) (Profile, error) {
 	p, _, _, err := m.incoming(file)
 	if err != nil {
 		return Profile{}, err
 	}
-	// Notes and tags in a file are not applied; a saved profile holds setups only.
+	s, err := notes.Load(m.P.ModNotesFile)
+	if err != nil {
+		return Profile{}, err
+	}
+	nn, nt := mergeModNotes(s, p.Mods)
 	for id, e := range p.Mods {
 		e.Note, e.Tags = "", nil
 		p.Mods[id] = e
@@ -393,8 +415,60 @@ func (m *Manager) Import(file string) (Profile, error) {
 	if err != nil {
 		return Profile{}, err
 	}
+	if nn+nt > 0 {
+		if err := s.Save(m.P.ModNotesFile); err != nil {
+			return Profile{}, err
+		}
+	}
 	m.record("profile import " + saved.Name)
 	return saved, nil
+}
+
+// mergeModNotes adds the notes and tags that mods carries to s, and returns
+// how many notes and how many tags it added. A note is set only on a mod that
+// has none. A tag is added while the mod has fewer than notes.MaxTags tags;
+// a tag that is not valid, or that would not fit, is dropped. The mods are
+// visited in name order, so the counts do not depend on map order.
+func mergeModNotes(s notes.Store, mods map[string]ModEntry) (addedNotes, addedTags int) {
+	ids := make([]string, 0, len(mods))
+	for id := range mods {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	for _, id := range ids {
+		e := mods[id]
+		if e.Note != "" && s.Get(id).Note == "" {
+			if note, ok := incomingNote(e.Note); ok {
+				if _, err := s.SetNote(id, note); err == nil {
+					addedNotes++
+				}
+			}
+		}
+		for _, t := range e.Tags {
+			before := len(s.Get(id).Tags)
+			if _, err := s.AddTag(id, t); err != nil {
+				continue
+			}
+			if len(s.Get(id).Tags) > before {
+				addedTags++
+			}
+		}
+	}
+	return addedNotes, addedTags
+}
+
+// incomingNote cuts a note from a file to the note limit and checks it. A
+// note that is still not valid is dropped.
+func incomingNote(text string) (string, bool) {
+	r := []rune(strings.TrimSpace(text))
+	if len(r) > notes.MaxNote {
+		r = r[:notes.MaxNote]
+	}
+	clean, err := notes.CleanNote(string(r))
+	if err != nil || clean == "" {
+		return "", false
+	}
+	return clean, true
 }
 
 // LastWorkingFile, PreviousWorkingFile and BisectOriginalFile are the reserved

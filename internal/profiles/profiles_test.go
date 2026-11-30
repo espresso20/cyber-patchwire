@@ -539,3 +539,55 @@ func notesFor(t *testing.T, path, mod, note string) error {
 	}
 	return s.Save(path)
 }
+
+func TestImportMergesNotesAndTags(t *testing.T) {
+	f := newFixture(t)
+	if err := notesFor(t, f.p.ModNotesFile, "plain", "keep the quiet one"); err != nil {
+		t.Fatal(err)
+	}
+	m := f.mgr()
+	file := filepath.Join(t.TempDir(), "notes"+Extension)
+	body := `{
+  "schema": 1, "name": "With notes", "created": "x", "updated": "y",
+  "mods": {
+    "plain": {"enabled": true, "note": "from the file", "tags": ["quiet", "night", "bad!"]},
+    "payouts": {"enabled": true, "note": "pays well", "tags": ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine"]},
+    "stranger": {"enabled": true, "note": "not installed", "tags": ["ignored"]}
+  }
+}`
+	if err := os.WriteFile(file, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	pv, err := m.PreviewImport(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// payouts: one note, eight tags (the ninth does not fit). plain: one new
+	// tag, and its note stays. The stranger and the invalid tag add nothing.
+	if pv.NotesAdded != 1 || pv.TagsAdded != 9 {
+		t.Fatalf("preview counts: notes %d, tags %d; want 1 and 9", pv.NotesAdded, pv.TagsAdded)
+	}
+	if s, _ := notes.Load(f.p.ModNotesFile); s.Get("payouts").Note != "" {
+		t.Fatal("preview wrote to the notes file")
+	}
+	saved, err := m.Import(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if saved.Mods["plain"].Note != "" || saved.Mods["plain"].Tags != nil || saved.Mods["payouts"].Note != "" {
+		t.Fatalf("a saved profile holds notes: %+v", saved.Mods)
+	}
+	s, err := notes.Load(f.p.ModNotesFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := s.Get("plain"); got.Note != "keep the quiet one" || !reflect.DeepEqual(got.Tags, []string{"quiet", "night"}) {
+		t.Fatalf("plain after import: %+v", got)
+	}
+	if got := s.Get("payouts"); got.Note != "pays well" || len(got.Tags) != notes.MaxTags || got.Tags[7] != "eight" {
+		t.Fatalf("payouts after import: %+v", got)
+	}
+	if _, ok := s["stranger"]; ok {
+		t.Fatal("a mod the profile does not name gained a note")
+	}
+}

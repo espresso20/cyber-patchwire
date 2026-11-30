@@ -66,6 +66,10 @@ type ProfileImportPreview struct {
 	Renamed bool        `json:"renamed"`
 	Note    string      `json:"note"`
 	Plan    ProfilePlan `json:"plan"`
+	// NotesAdded and TagsAdded say how many mod notes and tags importing the
+	// file would add to the player's notes.
+	NotesAdded int `json:"notes_added"`
+	TagsAdded  int `json:"tags_added"`
 }
 
 func planInfo(p profiles.Plan) ProfilePlan {
@@ -255,7 +259,10 @@ func (a *App) PreviewProfileFile(file string) (ProfileImportPreview, error) {
 	if err != nil {
 		return ProfileImportPreview{}, err
 	}
-	return ProfileImportPreview{Path: file, Name: pv.Name, Renamed: pv.Renamed, Note: pv.Note, Plan: planInfo(pv.Plan)}, nil
+	return ProfileImportPreview{
+		Path: file, Name: pv.Name, Renamed: pv.Renamed, Note: pv.Note, Plan: planInfo(pv.Plan),
+		NotesAdded: pv.NotesAdded, TagsAdded: pv.TagsAdded,
+	}, nil
 }
 
 // ImportProfile saves a profile file as a profile. It does not apply it.

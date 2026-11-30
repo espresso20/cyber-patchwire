@@ -161,6 +161,9 @@ func (a *App) profileCmd() *cobra.Command {
 			}
 			a.say(pv.Plan.Summary())
 			a.printPlan(pv.Plan)
+			if pv.NotesAdded+pv.TagsAdded > 0 {
+				a.say(fmt.Sprintf("It adds %d %s and %d %s to your mod notes.", pv.NotesAdded, plural(pv.NotesAdded, "note", "notes"), pv.TagsAdded, plural(pv.TagsAdded, "tag", "tags")))
+			}
 			if !yesImport && !a.confirm("Save it as a profile? It is not applied. [y/N] ") {
 				a.say("Cancelled. Nothing was saved.")
 				return nil
