@@ -135,6 +135,9 @@ func ReadArchive(path string) (*Archive, error) {
 	indexSize := binary.LittleEndian.Uint32(head[16:20])
 	fileSize := binary.LittleEndian.Uint64(head[32:40])
 
+	if st, err := f.Stat(); err == nil && indexPos+uint64(indexSize) > uint64(st.Size()) {
+		return nil, fmt.Errorf("truncated index in %s", path)
+	}
 	idx := make([]byte, indexSize)
 	if _, err := io.ReadFull(io.NewSectionReader(f, int64(indexPos), int64(indexSize)), idx); err != nil {
 		return nil, fmt.Errorf("truncated index in %s", path)
