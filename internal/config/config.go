@@ -104,6 +104,9 @@ type Paths struct {
 	StockSHAFile  string
 	StateFile     string
 	StateDir      string
+	// ModNotesFile keeps each mod's note and tags. It is in the state folder,
+	// never in a mod folder.
+	ModNotesFile string
 	// ArchiveDir is where loose .archive mods go, archive/Mac/mod in the game
 	// folder. ArchiveLedger records the files the build placed there.
 	ArchiveDir     string
@@ -200,6 +203,7 @@ func build(mode Mode, repo, gameDir, scc, userData, crashReports string) Paths {
 		StockSHAFile:           stock + ".sha256",
 		StateFile:              filepath.Join(state, "state.json"),
 		StateDir:               state,
+		ModNotesFile:           filepath.Join(state, "mod-notes.json"),
 		ArchiveDir:             filepath.Join(gameDir, "archive", "Mac", "mod"),
 		ArchiveLedger:          filepath.Join(state, "archives.json"),
 		ReportsDir:             filepath.Join(repo, "reports"),
