@@ -412,6 +412,29 @@ ol.todo li::marker { font-family: var(--font-mono); color: var(--amber); }
 .sv-note { margin-top: 10px; color: var(--text); font-size: 13.5px; max-width: 64ch; }
 .sv-note:empty { display: none; }
 .sv-note .btn { margin-top: 8px; }
+.sv-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.sv-bar input[type="search"] { flex: 1 1 220px; min-width: 0; max-width: 360px; background: #07070D; border: 1px solid var(--line-2); padding: 8px 12px; font: 500 14px var(--font-mono); color: var(--text); }
+.sv-bar input[type="search"]:focus-visible { outline: 2px solid var(--cyan); outline-offset: 1px; }
+.sv-kinds { display: flex; flex-wrap: wrap; gap: 6px; }
+.sv-count2 { margin-top: 8px; font: 500 12.5px var(--font-mono); color: var(--dim); }
+.sv-count2:empty { display: none; }
+.sv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr)); gap: 12px; margin-top: 10px; }
+.sv-grid .empty { grid-column: 1 / -1; margin-top: 0; }
+.sv-save { --c: 12px; --fill: var(--panel-2); --edge: var(--line); padding: 10px; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.sv-shot { aspect-ratio: 16 / 9; width: 100%; background: #07070D; border: 1px solid var(--line); display: block; object-fit: cover; }
+.sv-name { font: 700 14px var(--font-display); letter-spacing: .06em; overflow-wrap: anywhere; }
+.sv-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font: 500 12px var(--font-mono); color: var(--dim); }
+.sv-stats { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; font: 500 12.5px var(--font-mono); }
+.sv-stats dt { color: var(--dim); }
+.sv-stats dd { min-width: 0; overflow-wrap: anywhere; }
+.sv-quest { font-size: 12.5px; color: var(--text); overflow-wrap: anywhere; }
+.sv-partial { font-size: 12.5px; color: var(--dim); }
+.sv-pick { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+.sv-pick:empty { display: none; }
+.sv-pick-h { font: 700 12px var(--font-display); letter-spacing: .16em; text-transform: uppercase; color: var(--cyan); }
+.sv-opt { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; text-align: left; width: 100%; background: #0C0D18; border: 1px solid var(--line-2); padding: 8px 10px; color: var(--text); font: 500 12.5px var(--font-mono); }
+.sv-opt b { font: 700 13px var(--font-display); letter-spacing: .06em; }
+.sv-opt:hover, .sv-opt:focus-visible { border-color: var(--cyan); outline: none; }
 .tag.reason-pre-build { color: var(--cyan); }
 .tag.reason-pre-restore { color: var(--amber); }
 .tag.reason-manual { color: var(--ok); }
@@ -806,6 +829,14 @@ ol.todo li::marker { font-family: var(--font-mono); color: var(--amber); }
         </div>
         <div class="sv-msg" id="sv-msg" role="status"></div>
       </div>
+      <div class="panel-h"><h2>Your saves</h2></div>
+      <div class="sv-bar">
+        <label class="sr" for="sv-q">Search saves by name or quest</label>
+        <input id="sv-q" type="search" placeholder="Search by name or quest" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <div class="sv-kinds" role="group" aria-label="Kind of save" id="sv-kinds"></div>
+      </div>
+      <div class="sv-count2" id="sv-shown" role="status"></div>
+      <div class="sv-grid" id="sv-grid"></div>
       <div class="panel-h"><h2>Backups</h2></div>
       <div class="stack" id="sv-list"></div>
     </section>
@@ -1084,6 +1115,10 @@ const api = (function () {
     deleteBackup: function (id) { return go().DeleteBackup(id); },
     setBackupBeforeBuild: function (on) { return go().SetBackupBeforeBuild(on); },
     revealBackup: function (id) { return go().RevealBackup(id); },
+    listSaves: function () { return go().ListSaves(); },
+    saveThumbnail: function (name) { return go().SaveThumbnail(name); }, // a PNG data URL
+    listBackupSaves: function (id) { return go().ListBackupSaves(id); },
+    restoreOneSave: function (id, name) { return go().RestoreOneSave(id, name); },
     logSources: function () { return go().LogSources(); },
     readLog: function (source, file, maxLines) { return go().ReadLog(source, file, maxLines); },
     revealLog: function (source, file) { return go().RevealLog(source, file); },
@@ -2572,16 +2607,92 @@ if (!NO_DOM) {
   }
   function svSay(text, kind) { const m = $("sv-msg"); m.textContent = text; m.className = "sv-msg" + (kind ? " " + kind : ""); }
 
+  /* --- your saves: cards with the in-game screenshot --- */
+  const sv = { saves: [], kind: "All", q: "", thumbs: {}, io: null };
+  const SV_KINDS = ["All", "Manual", "Auto", "Quick"];
+  function saveWhen(s) {
+    const t = s.timestamp ? new Date(s.timestamp) : null;
+    return whenText(t && !isNaN(t.getTime()) && t.getFullYear() > 1 ? s.timestamp : s.modified);
+  }
+  function playText(ns) {
+    const m = Math.floor((ns || 0) / 6e10);
+    return m < 60 ? m + " min" : Math.floor(m / 60) + " h " + (m % 60) + " min";
+  }
+  function numText(n) { return String(Math.round(n || 0)); }
+  function loadShot(img, name) {
+    if (sv.thumbs[name]) { img.src = sv.thumbs[name]; return; }
+    api.saveThumbnail(name).then(function (url) {
+      if (!url) return;
+      sv.thumbs[name] = url; img.src = url;
+    }).catch(function () { /* the empty box stays */ });
+  }
+  function saveCard(s) {
+    const img = h("img", { class: "sv-shot", alt: "", "data-save": s.name });
+    const kids = [img, h("div", { class: "sv-name", text: s.name }),
+      h("div", { class: "sv-meta" }, h("span", { class: "tag", text: s.kind }), h("span", { text: saveWhen(s) }))];
+    if (s.partial) kids.push(h("p", { class: "sv-partial", text: "Details are not available for this save." }));
+    else {
+      kids.push(h("dl", { class: "sv-stats" },
+        h("dt", { text: "Level" }), h("dd", { text: numText(s.level) }),
+        h("dt", { text: "Street cred" }), h("dd", { text: numText(s.streetCred) }),
+        h("dt", { text: "Life path" }), h("dd", { text: s.lifePath || "Unknown" }),
+        h("dt", { text: "Difficulty" }), h("dd", { text: s.difficulty || "Unknown" }),
+        h("dt", { text: "Play time" }), h("dd", { text: playText(s.playTime) })));
+      if (s.questLabel) kids.push(h("div", { class: "sv-quest", text: s.questLabel }));
+    }
+    return h.apply(null, ["div", { class: "sv-save cut", "data-name": s.name }].concat(kids));
+  }
+  function svVisible() {
+    const q = sv.q.trim().toLowerCase();
+    return sv.saves.filter(function (s) {
+      if (sv.kind !== "All" && s.kind !== sv.kind) return false;
+      return !q || s.name.toLowerCase().indexOf(q) >= 0 || (s.questLabel || "").toLowerCase().indexOf(q) >= 0;
+    });
+  }
+  function renderGrid() {
+    const grid = $("sv-grid"), shown = svVisible();
+    if (sv.io) { sv.io.disconnect(); sv.io = null; }
+    grid.textContent = "";
+    $("sv-shown").textContent = sv.saves.length ? "Showing " + shown.length + " of " + sv.saves.length : "";
+    if (!sv.saves.length) { grid.appendChild(h("p", { class: "empty", text: sv.err || "No saves found in the save folder yet." })); return; }
+    if (!shown.length) { grid.appendChild(h("p", { class: "empty", text: "No saves match." })); return; }
+    if ("IntersectionObserver" in window) {
+      sv.io = new IntersectionObserver(function (entries) {
+        entries.forEach(function (en) {
+          if (!en.isIntersecting) return;
+          sv.io.unobserve(en.target); loadShot(en.target, en.target.getAttribute("data-save"));
+        });
+      }, { rootMargin: "200px" });
+    }
+    shown.forEach(function (s) {
+      const c = saveCard(s); grid.appendChild(c);
+      const img = c.querySelector("img");
+      if (sv.io) sv.io.observe(img); else loadShot(img, s.name);
+    });
+  }
+  function renderKinds() {
+    const box = $("sv-kinds"); box.textContent = "";
+    SV_KINDS.forEach(function (k) {
+      const b = h("button", { class: "lg-tog ok cut", type: "button", "aria-pressed": String(sv.kind === k), text: k });
+      b.addEventListener("click", function () { sv.kind = k; renderKinds(); renderGrid(); });
+      box.appendChild(b);
+    });
+  }
+  $("sv-q").addEventListener("input", function () { sv.q = this.value; renderGrid(); });
+  renderKinds();
+
   function backupCard(b) {
     const idle = { timer: null };
     const restore = h("button", { class: "btn small cut gl", type: "button" }, h("span", { class: "gt", text: "Restore" }));
     const del = h("button", { class: "btn small danger cut gl", type: "button" }, h("span", { class: "gt", text: "Delete" }));
     const reveal = h("button", { class: "btn small ghost cut gl", type: "button" }, h("span", { class: "gt", text: "Show in Finder" }));
+    const one = h("button", { class: "btn small cut gl", type: "button" }, h("span", { class: "gt", text: "Restore one save\u2026" }));
+    const pick = h("div", { class: "sv-pick" });
     const note = h("div", { class: "sv-note", role: "status" });
     const err = h("div", { class: "dl-err", role: "alert" });
-    function lapse() { clearTimeout(idle.timer); note.textContent = ""; restore.hidden = false; del.hidden = false; reveal.hidden = false; }
+    function lapse() { clearTimeout(idle.timer); note.textContent = ""; restore.hidden = false; del.hidden = false; reveal.hidden = false; one.hidden = false; }
     function ask(text, label, danger, run) {
-      restore.hidden = true; del.hidden = true; reveal.hidden = true; err.textContent = "";
+      restore.hidden = true; del.hidden = true; reveal.hidden = true; one.hidden = true; pick.textContent = ""; err.textContent = "";
       note.textContent = "";
       note.appendChild(h("div", { text: text }));
       const go = h("button", { class: "btn small cut gl" + (danger ? " danger" : ""), type: "button" }, h("span", { class: "gt", text: label }));
@@ -2615,14 +2726,43 @@ if (!NO_DOM) {
       err.textContent = "";
       try { await api.revealBackup(b.id); } catch (e) { err.textContent = msgOf(e); }
     });
+    one.addEventListener("click", async function () {
+      err.textContent = "";
+      if (pick.firstChild) { pick.textContent = ""; return; }
+      let list;
+      try { list = await api.listBackupSaves(b.id); } catch (e) { err.textContent = msgOf(e); return; }
+      pick.textContent = "";
+      pick.appendChild(h("div", { class: "sv-pick-h", text: "Restore one save" }));
+      if (!list.length) pick.appendChild(h("p", { class: "dim", text: "This backup has no saves." }));
+      list.forEach(function (s) {
+        const o = h("button", { class: "sv-opt", type: "button" },
+          h("b", { text: s.name }), h("span", { text: s.kind }),
+          h("span", { text: saveWhen(s) }), s.partial ? null : h("span", { text: "Level " + s.level }));
+        o.addEventListener("click", function () {
+          // Same confirm as Restore: the button goes away after 5 seconds.
+          ask("The current copy of " + s.name + " is backed up into a new backup first, then " + s.name + " is replaced with the copy from this backup. Other saves are not touched.",
+            "Confirm restore", false, async function () {
+              note.textContent = "Restoring\u2026";
+              await api.restoreOneSave(b.id, s.name);
+              svSay(s.name + " restored from " + whenText(b.created) + ". The previous copy was backed up first.", "ok");
+              await renderSaves(true);
+            });
+        });
+        pick.appendChild(o);
+      });
+      const cancel = h("button", { class: "btn small ghost cut gl", type: "button", style: "align-self:flex-start" }, h("span", { class: "gt", text: "Cancel" }));
+      cancel.addEventListener("click", function () { pick.textContent = ""; });
+      pick.appendChild(cancel);
+      const first = pick.querySelector(".sv-opt"); if (first) first.focus();
+    });
     return h("div", { class: "sv-card cut", "data-id": b.id },
       h("div", { class: "sv-top" },
         h("span", { class: "sv-when", text: whenText(b.created) }),
         h("span", { class: "tag reason-" + b.reason, text: REASON_TEXT[b.reason] || b.reason }),
         b.label ? h("span", { class: "sv-label", text: b.label }) : null),
       h("div", { class: "sv-facts2", text: b.saveCount + (b.saveCount === 1 ? " save" : " saves") + " \u00b7 " + bytesText(b.sizeBytes) + " \u2192 " + bytesText(b.zipBytes) }),
-      h("div", { class: "sv-row" }, restore, del, reveal),
-      note, err);
+      h("div", { class: "sv-row" }, restore, one, del, reveal),
+      pick, note, err);
   }
 
   async function renderSaves(keepMsg) {
@@ -2634,6 +2774,9 @@ if (!NO_DOM) {
       $("sv-count").textContent = info.exists && info.count > 0 ? info.count + (info.count === 1 ? " save" : " saves") + " \u00b7 " + bytesText(info.sizeBytes) : "No saves found in this folder yet";
       $("sv-last").textContent = info.lastBackup ? "Last backup: " + agoText(info.lastBackup) : "No backups yet";
       $("sv-toggle").setAttribute("aria-checked", String(info.backupBeforeBuild));
+      sv.thumbs = {}; sv.err = "";
+      try { sv.saves = await api.listSaves() || []; } catch (e) { sv.saves = []; sv.err = msgOf(e); }
+      renderGrid();
       const backups = await api.listBackups();
       list.textContent = "";
       if (!backups.length) list.appendChild(h("p", { class: "empty", text: "No backups yet. PatchWire backs up your saves before each build, or click Back up now." }));
