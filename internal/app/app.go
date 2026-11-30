@@ -235,6 +235,9 @@ type ModInfo struct {
 	// Downloaded is true for a mod installed from a download. It has no
 	// settings, and RemoveDownload deletes it.
 	Downloaded bool `json:"downloaded"`
+	// PlayerMade is true for a mod folder the player wrote, not a bundled or
+	// downloaded one. The page marks these YOUR MOD.
+	PlayerMade bool `json:"player_made"`
 	// Download is the manifest summary of a downloaded mod: version, Nexus id,
 	// kind, source file, install date and files. Absent for bundled mods.
 	Download *mods.DownloadMeta `json:"download,omitempty"`
@@ -245,7 +248,7 @@ type ModInfo struct {
 func modInfo(m mods.Mod) ModInfo {
 	info := ModInfo{
 		ID: m.Name, Title: m.Title, Summary: m.SummaryTemplate, About: m.About,
-		Enabled: m.Enabled, Values: m.Values, Warnings: m.Warnings, Downloaded: m.Downloaded, Download: m.Download,
+		Enabled: m.Enabled, Values: m.Values, Warnings: m.Warnings, Downloaded: m.Downloaded, PlayerMade: m.PlayerMade(), Download: m.Download,
 		Settings: make([]SettingInfo, 0, len(m.Settings)),
 	}
 	if info.About == nil {

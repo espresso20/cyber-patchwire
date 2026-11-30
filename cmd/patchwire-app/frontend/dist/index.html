@@ -1392,17 +1392,20 @@ if (!NO_DOM) {
   function firstId() { return (ui.mods.find(function (m) { return !m.downloaded; }) || ui.mods[0]).id; }
   function buildList() {
     const ul = $("mod-list"); ul.textContent = "";
-    const ordered = ui.mods.filter(function (m) { return !m.downloaded; }).concat(ui.mods.filter(function (m) { return m.downloaded; }));
-    let sub = false, top = false;
+    const builtIn = function (m) { return !m.downloaded && !m.player_made; };
+    const ordered = ui.mods.filter(builtIn).concat(ui.mods.filter(function (m) { return m.downloaded; }), ui.mods.filter(function (m) { return m.player_made; }));
+    let sub = false, top = false, mine = false;
     ordered.forEach(function (m) {
-      if (!m.downloaded && !top) { top = true; ul.appendChild(h("li", { class: "col-title sub", "aria-hidden": "true", text: "Built in" })); }
+      if (builtIn(m) && !top) { top = true; ul.appendChild(h("li", { class: "col-title sub", "aria-hidden": "true", text: "Built in" })); }
       if (m.downloaded && !sub) { sub = true; ul.appendChild(h("li", { class: "col-title sub", "aria-hidden": "true", text: "Downloaded" })); }
+      if (m.player_made && !mine) { mine = true; ul.appendChild(h("li", { class: "col-title sub", "aria-hidden": "true", text: "Made by you" })); }
       const sum = h("span", { class: "mod-sum" });
       const tag = h("span", { class: "tag conflict", hidden: true, text: "CONFLICT" });
+      const mineTag = m.player_made ? h("span", { class: "tag kind", text: "YOUR MOD" }) : null;
       const upTag = m.update ? h("span", { class: "tag update", text: "UPDATE " + m.update.version, title: "Version " + m.update.version + " is on Nexus" }) : null;
       const cpTag = m.downloaded && m.download ? compatTag(compatEntry(m.download.nexus_id)) : null;
       const pick = h("button", { class: "mod-pick gl", type: "button", "data-mod": m.id },
-        h("span", { class: "mod-name gt" }, m.title, tag, upTag, cpTag), sum);
+        h("span", { class: "mod-name gt" }, m.title, tag, mineTag, upTag, cpTag), sum);
       const sw = h("button", { class: "switch", type: "button", role: "switch", "aria-checked": String(m.enabled), "aria-label": "Enable " + m.title });
       const li = h("li", { class: "mod-row cut" }, pick, h("div", { class: "mod-sw" }, sw));
       pick.addEventListener("click", function () { select(m.id, true); });
