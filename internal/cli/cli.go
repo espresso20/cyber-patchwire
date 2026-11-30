@@ -362,8 +362,33 @@ func (a *App) modsCmd() *cobra.Command {
 		a.conflictsCmd(),
 		a.overlapsCmd(),
 		a.updatesCmd(),
+		a.changedCmd(),
 	)
 	return c
+}
+
+func (a *App) changedCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "changed",
+		Short: "list your mods that changed since the last build",
+		Args:  cobra.NoArgs,
+		RunE: func(*cobra.Command, []string) error {
+			names, err := build.ChangedPlayerMods(a.Paths)
+			if err != nil {
+				return err
+			}
+			if len(names) == 0 {
+				a.say("No mod you made has changed since the last build.")
+				return nil
+			}
+			a.say("Changed since the last build:")
+			for _, n := range names {
+				a.say("  " + n)
+			}
+			a.say("Run patchwire build to try them.")
+			return nil
+		},
+	}
 }
 
 func (a *App) conflictsCmd() *cobra.Command {

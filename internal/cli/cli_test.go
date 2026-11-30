@@ -12,6 +12,8 @@ import (
 
 	"github.com/espresso20/cyber-patchwire/internal/build"
 	"github.com/espresso20/cyber-patchwire/internal/config"
+	"github.com/espresso20/cyber-patchwire/internal/importer"
+	"github.com/espresso20/cyber-patchwire/internal/state"
 )
 
 // okCompiler stands in for scc. It succeeds unless a .reds file says BROKEN.
@@ -451,5 +453,45 @@ func TestBuildSkipsSavesWhenSettingIsOff(t *testing.T) {
 	}
 	if _, err := os.Stat(h.p.SaveBackupsDir); err == nil {
 		t.Fatal("a backup was made with the setting off")
+	}
+}
+
+func TestModsChangedListsEditedPlayerMods(t *testing.T) {
+	h := newHarness(t, "")
+	dir := filepath.Join(h.p.ModsDir, "mine")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "mine.reds"), []byte("// mine"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "mod.json"), []byte(`{"description": "mine", "enabled": true}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	st := state.Empty()
+	st.SetPlayerHashes(map[string]string{"mine": "an old hash"})
+	if err := st.Save(h.p.StateFile); err != nil {
+		t.Fatal(err)
+	}
+	code, out, _ := h.run("mods", "changed")
+	if code != 0 || !strings.Contains(out, "Changed since the last build:") || !strings.Contains(out, "  mine") {
+		t.Fatalf("exit %d, output %s", code, out)
+	}
+
+	cat, err := importer.Discover(h.p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range cat.Mods {
+		if m.Name == "mine" {
+			st.SetPlayerHashes(map[string]string{"mine": m.SHA256})
+		}
+	}
+	if err := st.Save(h.p.StateFile); err != nil {
+		t.Fatal(err)
+	}
+	code, out, _ = h.run("mods", "changed")
+	if code != 0 || !strings.Contains(out, "No mod you made has changed since the last build.") {
+		t.Fatalf("after recording: exit %d, output %s", code, out)
 	}
 }
