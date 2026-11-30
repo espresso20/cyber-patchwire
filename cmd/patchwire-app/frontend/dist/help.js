@@ -367,6 +367,15 @@ const HELP_PAGES = [
 <li>PatchWire backs up your current saves as a <span class="chip">Before restore</span> backup, then replaces every save in the folder with the saves from the backup you chose.</li>
 </ol>
 <p><span class="chip">Show in Finder</span> shows the backup file in Finder. <span class="chip">Delete</span> removes a backup permanently.</p>
+<h3>Finding a save</h3>
+<p>The Your saves section on <a href="#saves" class="hp-go">Saves</a> shows a card for each save in the save folder. A card has the in-game screenshot, the save's name, its kind and time, and its level, street cred, life path, difficulty and play time. If PatchWire can't read a save's details, the card says so. Type a name or quest in the search box, or click a kind to show only those saves.</p>
+<h3>Restoring one save</h3>
+<ol>
+<li>Quit Cyberpunk 2077. PatchWire won't restore while the game is running.</li>
+<li>On <a href="#saves" class="hp-go">Saves</a>, find the backup and click <span class="chip">Restore one save&hellip;</span>.</li>
+<li>Click the save you want, then click <span class="chip">Confirm restore</span>.</li>
+</ol>
+<p>Only that save is replaced. PatchWire first backs up its current copy as a <span class="chip">Before restore</span> backup. To undo the change, open that backup, click <span class="chip">Restore one save&hellip;</span> and pick the same save.</p>
 <div class="hp-call warn"><span class="hp-ctag">HEADS UP</span><div>If Steam Cloud is on, Steam may ask which saves to keep the next time you launch. Choose the local ones.</div></div>
 <div class="hp-call tip"><span class="hp-ctag">TIP</span><div>Restore replaces the whole saves folder, not a single save. To undo a restore, restore the Before restore backup it created.</div></div>
 `
