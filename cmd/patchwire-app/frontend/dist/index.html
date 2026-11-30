@@ -551,6 +551,22 @@ ol.todo li::marker { font-family: var(--font-mono); color: var(--amber); }
 .pf-row .rm-note { margin-top: 10px; }
 .pf-tools { display: flex; flex-wrap: wrap; gap: 10px 12px; margin: 12px 0 4px; }
 
+/* find the broken mod */
+.bf-card { margin: 0; padding: 14px 18px 16px; --c: 12px; --edge: var(--cyan); --fill: var(--panel-2); }
+.bf-card.ok { --edge: var(--ok); }
+.bf-card.bad { --edge: var(--red); }
+.bf-card h3:focus { outline: none; }
+.bf-card h3 { font: 700 14px var(--font-display); letter-spacing: .14em; text-transform: uppercase; color: var(--cyan); margin: 0 0 6px; overflow-wrap: anywhere; }
+.bf-card p { margin: 6px 0 0; max-width: 70ch; font-size: 14px; overflow-wrap: anywhere; }
+.bf-card .bf-facts { font: 500 13.5px var(--font-mono); }
+.bf-card .bf-soft { color: var(--dim); }
+.bf-card .bf-warn { color: var(--amber); }
+.bf-card .bf-err { color: var(--red); }
+.bf-mods { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 8px; }
+.bf-mods li { font: 500 13px var(--font-body); padding: 3px 10px; border: 1px solid var(--line-2); background: #08080F; overflow-wrap: anywhere; }
+.bf-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; margin-top: 14px; }
+.bf-acts .sp { flex: 1 1 auto; }
+
 /* ---------- phones ---------- */
 @media (max-width: 900px) {
   .hp-grid { grid-template-columns: minmax(0, 1fr); gap: 14px; }
@@ -693,6 +709,8 @@ ol.todo li::marker { font-family: var(--font-mono); color: var(--amber); }
       <div class="stack" id="dp-list"></div>
       <div class="panel-h"><h2>Last build log</h2></div>
       <div class="stack"><div class="log cut" id="log" tabindex="0" role="region" aria-label="Last build log output"></div></div>
+      <div class="panel-h"><h2>Find the broken mod</h2></div>
+      <div class="stack"><div class="bf-card cut" id="bf-card"></div></div>
       <div class="panel-h"><h2 style="color:var(--red)">Danger zone</h2></div>
       <div class="stack">
         <div class="danger-zone cut">
@@ -936,6 +954,12 @@ const api = (function () {
     exportProfile: function (name) { return go().ExportProfile(name); }, // asks where to save; "" when cancelled
     chooseProfileFile: function () { return go().ChooseProfileFile(); }, // asks for a file and previews it; path "" when cancelled
     importProfile: function (path) { return go().ImportProfile(path); },
+    bisectStatus: function () { return go().BisectStatus(); },
+    bisectStart: function () { return go().BisectStart(); },
+    bisectContinue: function () { return go().BisectContinue(); },
+    bisectAnswer: function (verdict) { return go().BisectAnswer(verdict); }, // broken, works or skip
+    bisectRestore: function (disableCulprit) { return go().BisectRestore(disableCulprit); },
+    bisectCancel: function () { return go().BisectCancel(); },
     openURL: function (url) { if (window.runtime && window.runtime.BrowserOpenURL) window.runtime.BrowserOpenURL(url); },
     // Wails reports real paths for files dropped on the window; HTML5 dataTransfer does not in WKWebView.
     onFileDrop: function (fn) { if (window.runtime && window.runtime.OnFileDrop) window.runtime.OnFileDrop(fn, false); },
@@ -2045,6 +2069,117 @@ if (!NO_DOM) {
       if (!lines.length) log.appendChild(h("div", { text: "No build log yet. It appears after the first build." }));
       lines.forEach(function (l) { log.appendChild(h("div", { class: l.level ? "lv-" + l.level : "", text: l.text })); });
     } catch (e) { log.appendChild(h("div", { class: "lv-error", text: msgOf(e) })); }
+    loadBisect();
+  }
+
+  /* --- find the broken mod --- */
+  // view: idle (a button), start (the explanation), resume (a search was left open), round, result.
+  const bf = { view: "idle", info: null, notice: "", error: "", working: "", focus: false };
+  function bfPlural(n, word) { return n + " " + word + (n === 1 ? "" : "s"); }
+  async function loadBisect() {
+    try {
+      const info = await api.bisectStatus();
+      bf.info = info;
+      if (info.state === "start") { if (bf.view !== "start") bf.view = "idle"; }
+      else if (info.state === "result" && bf.view === "round") bf.view = "result";
+      else if (bf.view === "idle" || bf.view === "start") bf.view = "resume";
+    } catch (e) { bf.error = msgOf(e); }
+    drawBisect();
+  }
+  function bfApply(info) {
+    bf.info = info; bf.error = info.error || ""; bf.focus = true;
+    if (info.state === "round") bf.view = "round";
+    else if (info.state === "result") bf.view = "result";
+    else { bf.view = "idle"; bf.notice = info.notice || ""; }
+  }
+  // Runs one step. The build lines go to the strip while it works.
+  async function bfRun(label, fn) {
+    if (busy) return;
+    busy = true; building = true; bf.working = label; bf.error = ""; bf.notice = "";
+    $("btn-build").disabled = true; $("btn-launch").disabled = true;
+    hideReport(); drawBisect();
+    try { bfApply(await fn()); }
+    catch (e) { bf.error = msgOf(e); }
+    finally {
+      busy = false; building = false; bf.working = "";
+      $("btn-build").disabled = false; $("btn-launch").disabled = false;
+    }
+    await refreshAll();
+    drawBisect();
+  }
+  function bfBtn(label, fn, cls, disabled) {
+    return h("button", { class: "btn cut gl" + (cls ? " " + cls : ""), type: "button", disabled: !!disabled || !!bf.working, onclick: fn }, h("span", { class: "gt", text: label }));
+  }
+  function bfRoundTitle(i) { return "Round " + i.round + " of " + i.total; }
+  function drawBisect() {
+    const card = $("bf-card"); if (!card) return;
+    card.textContent = ""; card.className = "bf-card cut";
+    const i = bf.info || { state: "start", enabled: 0, rounds: 0, blocked: "", on: [] };
+    const acts = h("div", { class: "bf-acts" });
+    let title = null;
+    function head(text) { title = h("h3", { text: text, tabindex: "-1" }); card.appendChild(title); }
+    function p(text, cls) { card.appendChild(h("p", { class: cls || "", text: text })); }
+    if (bf.view === "idle") {
+      p("If the game crashes or misbehaves and you don't know which mod is the cause, PatchWire can find it by switching mods off in halves.");
+      if (bf.notice) p(bf.notice, "bf-facts");
+      acts.appendChild(bfBtn("Find the broken mod", function () { bf.view = "start"; bf.notice = ""; bf.error = ""; bf.focus = true; loadBisect(); }));
+    } else if (bf.view === "start") {
+      head("Before you start");
+      p("PatchWire switches off half of your mods and builds. You launch the game and play until you know whether the problem is still there, then answer. Each round halves the mods still under suspicion.");
+      p(bfPlural(i.enabled, "mod") + " " + (i.enabled === 1 ? "is" : "are") + " on. That takes up to " + bfPlural(i.rounds, "round") + ", then one last check with every mod off.", "bf-facts");
+      p("PatchWire saves your current mods and settings first and puts them back when the search ends. Your saves are backed up before every build, unless you turned that off on Saves.", "bf-soft");
+      if (i.blocked) p(i.blocked, "bf-warn");
+      acts.appendChild(bfBtn("Start", function () { bfRun("Getting round 1 ready", api.bisectStart); }, "", !!i.blocked));
+      acts.appendChild(bfBtn("Not now", function () { bf.view = "idle"; bf.focus = true; drawBisect(); }, "small ghost"));
+    } else if (bf.view === "resume") {
+      head("Search in progress");
+      if (i.state === "result") {
+        p("A search for a broken mod has finished and is waiting for you.");
+        acts.appendChild(bfBtn("Continue", function () { bf.view = "result"; bf.focus = true; drawBisect(); }));
+      } else {
+        p("A search for a broken mod is in progress (" + bfRoundTitle(i).toLowerCase() + ").");
+        acts.appendChild(bfBtn("Continue", function () { bfRun("Getting round " + i.round + " ready", api.bisectContinue); }));
+      }
+      acts.appendChild(bfBtn("Cancel", function () { bfRun("Putting your mods back", api.bisectCancel); }, "small ghost"));
+    } else if (bf.view === "round") {
+      head(bfRoundTitle(i) + (i.allOff ? " // every mod off" : ""));
+      if (i.allOff) p("This is the last check. Every mod is switched off.");
+      else {
+        p("These mods are on this round:");
+        card.appendChild(h("ul", { class: "bf-mods", "aria-label": "Mods that are on this round" }, ...i.on.map(function (m) { return h("li", { text: m.title }); })));
+      }
+      if (bf.working) card.appendChild(h("p", { class: "bf-facts", role: "status", text: bf.working + "\u2026" }));
+      else if (bf.error) {
+        card.appendChild(h("p", { class: "bf-err", role: "alert", text: bf.error }));
+        acts.appendChild(bfBtn("Try the build again", function () { bfRun("Getting round " + i.round + " ready", api.bisectContinue); }));
+      } else {
+        p("Click Launch and play until you can tell whether the problem is still there. Quit the game, then answer.", "bf-soft");
+        acts.appendChild(bfBtn("Launch", function () { runJob("launch"); }));
+        acts.appendChild(bfBtn("Still broken", function () { bfRun("Getting the next round ready", function () { return api.bisectAnswer("broken"); }); }));
+        acts.appendChild(bfBtn("Works now", function () { bfRun("Getting the next round ready", function () { return api.bisectAnswer("works"); }); }));
+        acts.appendChild(h("span", { class: "sp" }));
+        acts.appendChild(bfBtn("Can't tell, skip", function () { bfRun("Putting your mods back", function () { return api.bisectAnswer("skip"); }); }, "small ghost"));
+      }
+      acts.appendChild(bfBtn("Cancel", function () { bfRun("Putting your mods back", api.bisectCancel); }, "small ghost"));
+    } else if (bf.view === "result") {
+      if (i.notAMod) {
+        card.classList.add("bad");
+        head("Not a mod");
+        p("The problem happens with every mod off, so it is probably not a mod. Try verifying the game files in Steam.");
+        acts.appendChild(bfBtn("Restore everything as it was", function () { bfRun("Putting your mods back", function () { return api.bisectRestore(false); }); }));
+      } else {
+        card.classList.add("ok");
+        head("Result");
+        card.appendChild(h("p", null, "The problem follows ", h("strong", { text: i.culprit.title }), "."));
+        acts.appendChild(bfBtn("Switch " + i.culprit.title + " off and restore the rest", function () { bfRun("Putting your mods back", function () { return api.bisectRestore(true); }); }));
+        acts.appendChild(bfBtn("Restore everything as it was", function () { bfRun("Putting your mods back", function () { return api.bisectRestore(false); }); }, "ghost"));
+      }
+      if (bf.working) card.appendChild(h("p", { class: "bf-facts", role: "status", text: bf.working + "\u2026" }));
+      if (bf.error) card.appendChild(h("p", { class: "bf-err", role: "alert", text: bf.error }));
+    }
+    if (bf.error && bf.view !== "round" && bf.view !== "result") card.appendChild(h("p", { class: "bf-err", role: "alert", text: bf.error }));
+    card.appendChild(acts);
+    if (bf.focus && title && !busy) { bf.focus = false; title.focus({ preventScroll: true }); }
   }
 
   /* --- danger zone --- */

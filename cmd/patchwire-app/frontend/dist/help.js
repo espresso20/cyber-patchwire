@@ -333,13 +333,52 @@ const HELP_PAGES = [
 </ul>
 <h3>Reading the build log</h3>
 <p>Below the checks is the end of the newest build log. Cyan lines are notes, amber lines are warnings and red lines are errors. After a failed build, a <span class="chip">Last build errors</span> list appears above the log. It gives each error as a sentence that names the mod and the file, and <span class="chip">Details</span> under a sentence shows the compiler's own line. Read that list first, then the red lines. <a href="#help/reading-logs">Reading logs</a> covers older build logs, the redscript log and crash reports.</p>
-<div class="hp-call tip"><span class="hp-ctag">TIP</span><div>The terminal version of PatchWire has more Doctor tools: <span class="chip">patchwire doctor</span> with <span class="chip">crash</span>, <span class="chip">safe</span> (builds with every mod off) and <span class="chip">bisect</span> (finds which mod causes a problem).</div></div>
+<div class="hp-call tip"><span class="hp-ctag">TIP</span><div>If the game crashes or misbehaves and you don't know which mod is the cause, click <span class="chip">Find the broken mod</span> on Doctor. See <a href="#help/finding-a-broken-mod">Finding a broken mod</a>. The terminal also has <span class="chip">patchwire doctor</span> with <span class="chip">crash</span> and <span class="chip">safe</span> (builds with every mod off).</div></div>
 <div class="hp-call warn"><span class="hp-ctag">HEADS UP</span><div>Reset and Uninstall are in the Danger zone at the bottom of Doctor. Read <a href="#help/reset-and-uninstall">Reset and uninstall</a> before you use either.</div></div>
 `
   },
   {
-    id: "reading-logs",
+    id: "finding-a-broken-mod",
     shard: "13",
+    group: "KEEPING SAFE",
+    title: "Finding a broken mod",
+    body: `
+<p class="hp-lead">When the game crashes or misbehaves and you don't know which mod causes it, <span class="chip">Find the broken mod</span> on <a href="#doctor" class="hp-go">Doctor</a> narrows it down.</p>
+<p>PatchWire switches off half of your mods and builds. You launch the game, play until you can tell whether the problem is still there, and answer. Each answer removes half of the remaining suspects.</p>
+<h3>Before you start</h3>
+<ul>
+<li>At least 2 mods must be switched on.</li>
+<li>No game update can be waiting. If one is, finish the <span class="chip">Game update</span> step in <a href="#setup" class="hp-go">Setup</a> first. See <a href="#help/after-a-game-update">After a game update</a>.</li>
+</ul>
+<p>The start screen shows how many mods are on and the most rounds the search takes. With 8 mods that is 3 rounds, then one last check with every mod off. PatchWire saves your current mods and settings when you click <span class="chip">Start</span>, and, while the <span class="chip">Back up saves before every build</span> switch on <a href="#saves" class="hp-go">Saves</a> is on, every build backs up your saves first.</p>
+<h3>Running a round</h3>
+<ol>
+<li>PatchWire builds the round. The card shows the round number and the mods that are on.</li>
+<li>Click <span class="chip">Launch</span> and play until the problem shows, or until you've played long enough to trust that it won't. Then quit the game.</li>
+<li>Click <span class="chip">Still broken</span> if the problem happened, or <span class="chip">Works now</span> if it didn't.</li>
+</ol>
+<p>If the problem happened, the mod responsible is among the ones that were on. If it didn't, the mod is among the ones that were off. The next round tests half of what is left.</p>
+<p>If you can't tell whether the problem happened, click <span class="chip">Can't tell, skip</span>. PatchWire stops without naming a mod and puts your mods back.</p>
+<h3>The result</h3>
+<p>The card names the mod the problem follows and offers two buttons:</p>
+<ul>
+<li><span class="chip">Switch the mod off and restore the rest</span> puts back the mods and settings you had when you started, then switches off the mod it named.</li>
+<li><span class="chip">Restore everything as it was</span> puts back the mods and settings you had when you started.</li>
+</ul>
+<p>Neither button builds. Click <span class="chip">Build</span> afterward.</p>
+<p>The last round has every mod off. If the problem still happens there, no mod causes it. Try verifying the game files in Steam.</p>
+<h3>Stopping and coming back</h3>
+<p><span class="chip">Cancel</span> works at any point. It puts your mods and settings back and leaves the build pending.</p>
+<p>If you close PatchWire during a search, Doctor shows <span class="chip">A search for a broken mod is in progress</span> when you open it again. Click <span class="chip">Continue</span> to pick up the round, or <span class="chip">Cancel</span>.</p>
+<h3>In the terminal</h3>
+<p><span class="chip">patchwire doctor bisect</span> runs the same search and shares its progress with the app, so you can start in one and continue in the other. The terminal search ends when one mod is left, without the last check. <span class="chip">patchwire doctor bisect --abort</span> cancels it.</p>
+<div class="hp-call warn"><span class="hp-ctag">HEADS UP</span><div>Leave your mods and settings alone during a search. Each round switches mods itself, and restoring puts back what you had when you clicked Start.</div></div>
+<div class="hp-call tip"><span class="hp-ctag">TIP</span><div>The builds in a search are tests. PatchWire doesn't keep them as your last working build, so <span class="chip">Undo to last working build</span> still goes back to your last real one.</div></div>
+`
+  },
+  {
+    id: "reading-logs",
+    shard: "14",
     group: "KEEPING SAFE",
     title: "Reading logs",
     body: `
@@ -379,7 +418,7 @@ const HELP_PAGES = [
   },
   {
     id: "reset-and-uninstall",
-    shard: "14",
+    shard: "15",
     group: "KEEPING SAFE",
     title: "Reset and uninstall",
     body: `
