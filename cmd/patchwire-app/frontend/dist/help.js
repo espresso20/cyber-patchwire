@@ -46,6 +46,7 @@ const HELP_PAGES = [
 <li>Click <span class="chip">Launch</span> to start the game.</li>
 </ol>
 <p>If anything changed, <span class="chip">Launch</span> builds before it starts the game through Steam, so you don't have to click Build first. If that build fails, the game doesn't start.</p>
+<p>After a successful build, the <span class="chip">What changed</span> card lists what is different from the build before it: mods added or removed, settings changed from one value to another, downloaded mods with a new version, and your own mods you edited. The first build says how many mods are enabled. The same list is in the Builds log under <a href="#logs" class="hp-go">Logs</a>, and <span class="chip">patchwire build</span> prints it in the terminal.</p>
 <p>After a game update, Build and Launch stop until you finish the <span class="chip">Game update</span> step in Setup. See <a href="#help/after-a-game-update">After a game update</a>.</p>
 <p>The <span class="chip">Build</span> box in the strip shows <span class="chip">OK</span> after a successful build, <span class="chip">FAILED</span> after a failed one, and <span class="chip">NONE</span> until you've built once.</p>
 <div class="hp-call warn"><span class="hp-ctag">HEADS UP</span><div>When a build fails, open <a href="#doctor" class="hp-go">Doctor</a> and read the red lines in the last build log. <a href="#help/doctor-and-fixing-problems">Doctor and fixing problems</a> has more on reading Doctor.</div></div>
