@@ -1,0 +1,58 @@
+name: Works-on-Mac report
+description: Tell us whether a Nexus mod works on the Mac version of Cyberpunk 2077.
+title: "Compat report: "
+labels: ["compat-report"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        PatchWire filled in the fields below. Check them, add what you saw in
+        the notes, and submit. Nothing was sent until you submit this form.
+        Do not paste file paths or your user name.
+  - type: input
+    id: mod_name
+    attributes:
+      label: Mod name
+    validations:
+      required: true
+  - type: input
+    id: nexus_id
+    attributes:
+      label: Nexus mod id
+      description: The number in the mod's Nexus URL.
+    validations:
+      required: true
+  - type: input
+    id: mod_version
+    attributes:
+      label: Mod version
+  - type: dropdown
+    id: status
+    attributes:
+      label: Result
+      options:
+        - It works
+        - Partly works
+        - Doesn't work
+    validations:
+      required: true
+  - type: input
+    id: game_version
+    attributes:
+      label: Game version
+    validations:
+      required: true
+  - type: input
+    id: patchwire_version
+    attributes:
+      label: PatchWire version
+  - type: input
+    id: mod_kind
+    attributes:
+      label: Mod kind
+      description: redscript, archive or mixed.
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+      description: What you saw. What worked, what did not, and what you did.
