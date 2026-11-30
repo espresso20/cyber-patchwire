@@ -22,6 +22,13 @@ Doctor screen show the mode and the data folder on their first line.
 The app is not notarised, so macOS may ask you to approve it the first time
 (right-click, Open).
 
+When a newer release is published on GitHub, the app shows an UPDATE AVAILABLE
+pill and offers **Update now** in Settings, About. It downloads the zip, checks
+the signature, the Team ID, the notarisation and the version, and swaps itself
+in. `patchwire version --check` prints the latest version and never installs it.
+Builds made from a checkout never offer updates. Settings has a switch for the
+once-a-day check, which sends one request to api.github.com.
+
 ## Develop
 
 Clone the repo and build from it. When PatchWire finds the checkout (through
@@ -52,13 +59,33 @@ notary profile are personal, so they live in a local file that git ignores.
    ```
    xcrun notarytool store-credentials <name> --apple-id <apple id> --team-id <team id>
    ```
-3. Run `make release`. It builds the app and CLI, signs both, notarises and
+3. Set `productVersion` in `cmd/patchwire-app/wails.json` to the new version
+   (`1.2.3`), commit, and tag that commit `v1.2.3`. `make release` stops with a
+   plain message unless HEAD is exactly on a `vX.Y.Z` tag with no changes since,
+   and `productVersion` matches the tag. It does not edit `wails.json` for you.
+4. Run `make release`. It builds the app and CLI, signs both, notarises and
    staples the app, notarises the CLI, and checks the app with `spctl` and
    `stapler`.
-4. The outputs are in `dist/`:
-   - `PatchWire-<version>-macos-arm64.zip`: the app, stapled.
+5. The outputs are in `dist/`:
+   - `PatchWire-<version>-macos-arm64.zip`: the app, stapled. The in-app updater
+     looks for exactly this name.
    - `patchwire-cli-<version>-macos-arm64.zip`: the CLI. A bare binary cannot be
      stapled, so Gatekeeper checks it online.
+6. Push the tag, write the release notes in `RELEASE_NOTES.md` (git ignores it),
+   and run `make publish`. It checks that the tree is clean, the tag is on HEAD,
+   both zips are in `dist/` and the notes exist, prints the `gh release create`
+   command, and runs it only after you answer `y`.
+
+### How the version gets into the app
+
+`make app`, `make build` and `make release` set `internal/version.Version` from
+`git describe --tags --always --dirty`. A clean `vX.Y.Z` tag becomes `X.Y.Z`.
+Anything else (an untagged commit, a dirty tree) keeps the describe text, and
+the program treats it as a development build that never offers updates.
+`make release` also sets `internal/version.TeamID` from the Team ID in the last
+parentheses of `SIGN_IDENTITY`. The app compares it with the Team ID of an
+update before it installs one, so an app built any other way cannot install
+updates and only downloads them.
 
 ## Known layout (Steam, native Mac)
 

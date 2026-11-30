@@ -54,8 +54,47 @@ const HELP_PAGES = [
 `
   },
   {
-    id: "tuning-the-built-in-chrome",
+    id: "updating-patchwire",
     shard: "03",
+    group: "START HERE",
+    title: "Updating PatchWire",
+    body: `
+<p class="hp-lead">When a newer PatchWire is released, <span class="chip">UPDATE AVAILABLE</span> appears in the strip at the top. Click it to read about the update and install it.</p>
+<h3>Installing an update</h3>
+<ol>
+<li>Click <span class="chip">UPDATE AVAILABLE</span>. <a href="#settings/about" class="hp-go">Settings</a> opens at About, which shows the new version, its release date, the size of the download and the release notes. <span class="chip">View on GitHub</span> opens the release page in your browser.</li>
+<li>Click <span class="chip">Update now</span>, then <span class="chip">Download and install</span>. <span class="chip">Not now</span> closes the question and changes nothing.</li>
+<li>PatchWire downloads the update. A bar shows the progress, and <span class="chip">Cancel</span> stops it.</li>
+<li>PatchWire checks the download. When every check passes, PatchWire closes and opens again as the new version. Your old copy goes to the Trash, so it stays there until you empty it.</li>
+</ol>
+<p>The pill stays in the strip until you install the update, whether or not you click <span class="chip">Update now</span>.</p>
+<h3>What PatchWire checks</h3>
+<p>PatchWire installs the download only if all four checks pass, in this order:</p>
+<ol>
+<li>The signature on the app is intact.</li>
+<li>The app was signed by the same developer as the copy you are running.</li>
+<li>macOS accepts the app as notarised by Apple.</li>
+<li>The version inside the app matches the release.</li>
+</ol>
+<p>If a check fails, PatchWire deletes the download, installs nothing and tells you which check failed. PatchWire downloads only over HTTPS, and it refuses a file larger than 100 MB.</p>
+<p>PatchWire doesn't start the update while a build or a search for a broken mod is running. Wait for it to finish, or cancel the search, and click <span class="chip">Update now</span> again.</p>
+<h3>When PatchWire can't install it for you</h3>
+<ul>
+<li>If PatchWire can't write to the folder it runs from, it checks the download and shows the new PatchWire in Finder. Drag PatchWire into Applications, replacing the old one.</li>
+<li>A copy of PatchWire that you built yourself has no signing identity to compare against, so it can't check a download. The button reads <span class="chip">Download</span>. PatchWire saves the zip in the <span class="chip">updates</span> folder of its data folder and shows it in Finder. You open the zip and drag PatchWire into Applications yourself.</li>
+<li>A release that has no app zip for your Mac still shows the pill. <span class="chip">Update now</span> is off, and <span class="chip">View on GitHub</span> opens the release.</li>
+<li>A development build, one made from a checkout between releases, never offers updates. About says <span class="chip">Development build: updates are off.</span></li>
+</ul>
+<h3>When PatchWire checks</h3>
+<p>While <span class="chip">Check for PatchWire updates</span> is on, PatchWire asks GitHub for the latest release when it starts, if it hasn't asked in the last 24 hours. The window doesn't wait for the answer. The request goes to api.github.com without signing in. PatchWire adds its own version number to it and nothing else.</p>
+<p>Click <span class="chip">Check now</span> to ask at once. Turning the switch off stops the automatic check and keeps what an earlier check found. If GitHub has no release information, PatchWire shows nothing and writes at most one line a day to the activity log.</p>
+<h3>In Terminal</h3>
+<p><span class="chip">patchwire version</span> prints the version. <span class="chip">patchwire version --check</span> asks GitHub and prints the latest version and its release page. Terminal never installs an update.</p>
+`
+  },
+  {
+    id: "tuning-the-built-in-chrome",
+    shard: "04",
     group: "MODS",
     title: "Tuning the built-in chrome",
     body: `
@@ -73,7 +112,7 @@ const HELP_PAGES = [
   },
   {
     id: "profiles-and-undo",
-    shard: "04",
+    shard: "05",
     group: "MODS",
     title: "Profiles and undo",
     body: `
@@ -105,7 +144,7 @@ const HELP_PAGES = [
   },
   {
     id: "adding-mods-from-nexus",
-    shard: "05",
+    shard: "06",
     group: "MODS",
     title: "Adding mods from Nexus",
     body: `
@@ -125,7 +164,7 @@ const HELP_PAGES = [
   },
   {
     id: "what-works-on-mac",
-    shard: "06",
+    shard: "07",
     group: "MODS",
     title: "What works on Mac",
     body: `
@@ -154,7 +193,7 @@ const HELP_PAGES = [
   },
   {
     id: "updating-and-removing-mods",
-    shard: "07",
+    shard: "08",
     group: "MODS",
     title: "Updating and removing mods",
     body: `
@@ -181,11 +220,11 @@ const HELP_PAGES = [
   },
   {
     id: "settings-and-nexus-updates",
-    shard: "08",
+    shard: "09",
     group: "MODS",
     title: "Settings and Nexus updates",
     body: `
-<p class="hp-lead"><a href="#settings" class="hp-go">Settings</a> holds your mods folder, the save backup switch, an optional Nexus key, and how much disk PatchWire uses.</p>
+<p class="hp-lead"><a href="#settings" class="hp-go">Settings</a> holds your mods folder, the save backup switch, an optional Nexus key, how much disk PatchWire uses, and the version of PatchWire you are running.</p>
 <h3>Adding a Nexus key</h3>
 <p>A Nexus personal API key lets PatchWire ask Nexus Mods whether your downloaded mods have a newer version. You can skip it. Nothing else in PatchWire needs a key.</p>
 <ol>
@@ -204,6 +243,8 @@ const HELP_PAGES = [
 <p>On a downloaded mod, <span class="chip">Disk use</span> shows what PatchWire stores for it and what it adds to the game folder.</p>
 <h3>Deleting old build logs</h3>
 <p>Click <span class="chip">Delete build logs older than 30 days</span>. PatchWire says how many logs it will delete and how much space that frees, then waits for <span class="chip">Confirm delete</span>. The button disappears after 5 seconds if you don't click it. The newest build log stays, so Doctor can still explain your last build. PatchWire deletes nothing else from Settings.</p>
+<h3>Updating PatchWire</h3>
+<p>About shows the version you are running, the <span class="chip">Check for PatchWire updates</span> switch and <span class="chip">Check now</span>. When a newer PatchWire exists, About also shows its release notes and <span class="chip">Update now</span>. <a href="#help/updating-patchwire">Updating PatchWire</a> covers it.</p>
 <h3>In Terminal</h3>
 <p><span class="chip">patchwire nexus key set</span> reads your key from standard input without showing it, so it never appears in your shell history. <span class="chip">patchwire nexus key remove</span> and <span class="chip">patchwire nexus status</span> do what they say. <span class="chip">patchwire mods updates</span> lists the updates found so far, and adding <span class="chip">--check</span> asks Nexus Mods first. <span class="chip">patchwire storage</span> prints the disk use.</p>
 <div class="hp-call warn"><span class="hp-ctag">HEADS UP</span><div>Uninstall doesn't remove your Nexus key. Click <span class="chip">Remove key</span> first if you want it gone from the Keychain.</div></div>
@@ -211,7 +252,7 @@ const HELP_PAGES = [
   },
   {
     id: "files-you-put-in-yourself",
-    shard: "09",
+    shard: "10",
     group: "MODS",
     title: "Files you put in yourself",
     body: `
@@ -232,7 +273,7 @@ const HELP_PAGES = [
   },
   {
     id: "when-mods-conflict",
-    shard: "10",
+    shard: "11",
     group: "MODS",
     title: "When mods conflict",
     body: `
@@ -269,7 +310,7 @@ const HELP_PAGES = [
   },
   {
     id: "save-backups",
-    shard: "11",
+    shard: "12",
     group: "KEEPING SAFE",
     title: "Save backups",
     body: `
@@ -296,7 +337,7 @@ const HELP_PAGES = [
   },
   {
     id: "after-a-game-update",
-    shard: "12",
+    shard: "13",
     group: "KEEPING SAFE",
     title: "After a game update",
     body: `
@@ -332,7 +373,7 @@ const HELP_PAGES = [
   },
   {
     id: "doctor-and-fixing-problems",
-    shard: "13",
+    shard: "14",
     group: "KEEPING SAFE",
     title: "Doctor and fixing problems",
     body: `
@@ -370,7 +411,7 @@ const HELP_PAGES = [
   },
   {
     id: "finding-a-broken-mod",
-    shard: "14",
+    shard: "15",
     group: "KEEPING SAFE",
     title: "Finding a broken mod",
     body: `
@@ -409,7 +450,7 @@ const HELP_PAGES = [
   },
   {
     id: "reading-logs",
-    shard: "15",
+    shard: "16",
     group: "KEEPING SAFE",
     title: "Reading logs",
     body: `
@@ -449,7 +490,7 @@ const HELP_PAGES = [
   },
   {
     id: "reset-and-uninstall",
-    shard: "16",
+    shard: "17",
     group: "KEEPING SAFE",
     title: "Reset and uninstall",
     body: `

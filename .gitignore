@@ -31,3 +31,5 @@ __pycache__/
 
 # The notes for the release being published; make publish reads them
 /RELEASE_NOTES.md
+/update-*/
+/updates/
