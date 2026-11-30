@@ -102,9 +102,11 @@ func Run(p config.Paths, opts Options) (Result, error) {
 	}
 	res, err := run(p, opts)
 	res.Duration = time.Since(start)
-	if err == nil && (res.Status == "ok" || res.Status == "skipped") {
+	if err == nil && (res.Status == "ok" || res.Status == "skipped") && !searchingForBrokenMod(p) {
 		// A skipped build means the setup equals the last successful build.
 		// A profile file that cannot be written must not fail a build that worked.
+		// A search for a broken mod builds half the mods on purpose; that setup is
+		// a test, not a working one, so it is not kept.
 		if werr := profiles.WriteLastWorking(p); werr != nil && opts.Notify != nil {
 			opts.Notify("Could not record the last working build: " + werr.Error())
 		}
@@ -638,4 +640,14 @@ func LastBuildLog(p config.Paths, st *state.State) (string, error) {
 		}
 	}
 	return "", nil
+}
+
+// searchingForBrokenMod is true while a bisect session is in the state file.
+func searchingForBrokenMod(p config.Paths) bool {
+	st, err := state.Load(p.StateFile)
+	if err != nil {
+		return false
+	}
+	sess, ok := st.Data["bisect"].(map[string]any)
+	return ok && len(sess) > 0
 }

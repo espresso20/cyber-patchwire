@@ -252,3 +252,6 @@ func finishBisect(p config.Paths, env Env, view BisectView) (int, error) {
 	env.Notify("The original mod set is restored in mod.json. Run build to rebuild with it.")
 	return 0, nil
 }
+
+// BisectRestoreNames switches the mods back so exactly the named ones are on.
+func BisectRestoreNames(p config.Paths, original []string) error { return restoreOriginal(p, original) }

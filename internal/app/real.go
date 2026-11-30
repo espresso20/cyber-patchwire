@@ -166,3 +166,13 @@ func (u unavailable) LaunchWithoutMods(tui.Session) (bool, error) {
 func (r *Real) Profiles() (*profiles.Manager, error) { return r.Real.Profiles(), nil }
 
 func (u unavailable) Profiles() (*profiles.Manager, error) { return nil, u.err }
+
+func (u unavailable) BisectStart() (doctor.BisectView, error)   { return doctor.BisectView{}, u.err }
+func (u unavailable) BisectStatus() (*doctor.BisectView, error) { return nil, u.err }
+func (u unavailable) BisectSetup() (doctor.BisectView, error)   { return doctor.BisectView{}, u.err }
+
+func (u unavailable) BisectAnswer(string) (doctor.BisectView, error) {
+	return doctor.BisectView{}, u.err
+}
+func (u unavailable) BisectRestore(bool) error { return u.err }
+func (u unavailable) BisectCancel() error      { return u.err }

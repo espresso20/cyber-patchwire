@@ -96,6 +96,13 @@ type Backend interface {
 	SaveSupportBundle() (string, error)
 	// Profiles is the profile manager over the current paths.
 	Profiles() (*profiles.Manager, error)
+	// The search for a broken mod. None of these builds.
+	BisectStart() (doctor.BisectView, error)
+	BisectStatus() (*doctor.BisectView, error)
+	BisectSetup() (doctor.BisectView, error)
+	BisectAnswer(verdict string) (doctor.BisectView, error)
+	BisectRestore(disableCulprit bool) error
+	BisectCancel() error
 }
 
 // App is what the window talks to.
