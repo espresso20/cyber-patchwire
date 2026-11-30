@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 )
 
 var (
@@ -137,6 +138,41 @@ func TestSavesBackupWithNothingToBackUp(t *testing.T) {
 	code, _, errOut := h.run("saves", "backup")
 	if code != 1 || !strings.Contains(errOut, "There are no saves to back up.") {
 		t.Fatalf("exit %d, err %s", code, errOut)
+	}
+}
+
+func TestSavesCurrentTable(t *testing.T) {
+	h := newHarness(t, "")
+	code, out, _ := h.run("saves", "current")
+	if code != 0 || !strings.Contains(out, "There are no saves.") {
+		t.Fatalf("empty: exit %d, output %s", code, out)
+	}
+
+	auto := filepath.Join(h.p.SavesDir, "AutoSave-0")
+	write(h.t, filepath.Join(auto, "sav.dat"), "two")
+	write(h.t, filepath.Join(auto, "metadata.0.json"), `{"Data":{"metadata":{"timestampString":"10:00:00, 01.11.2026","level":12,"streetCred":34,"lifePath":"Corpo","difficulty":"Normal","playTime":3660,"trackedQuestEntry":"quests/main_quest/prologue/q004_braindance/evelyn/go_to_nightclub"}}}`)
+	manual := filepath.Join(h.p.SavesDir, "ManualSave-1")
+	write(h.t, filepath.Join(manual, "sav.dat"), "one")
+	modified := time.Date(2026, 11, 2, 12, 30, 0, 0, time.Local)
+	if err := os.Chtimes(manual, modified, modified); err != nil {
+		t.Fatal(err)
+	}
+
+	code, out, _ = h.run("saves", "current")
+	if code != 0 {
+		t.Fatalf("exit %d, output %s", code, out)
+	}
+	var lines []string
+	for _, l := range strings.Split(strings.TrimSpace(out), "\n") {
+		lines = append(lines, strings.Join(strings.Fields(l), " "))
+	}
+	want := []string{
+		"NAME KIND TIMESTAMP LEVEL STREET CRED LIFE PATH DIFFICULTY PLAY TIME QUEST",
+		"ManualSave-1 Manual 2026-11-02 12:30 details not available",
+		"AutoSave-0 Auto 2026-11-01 10:00 12 34 Corpo Normal 1 h 1 min Braindance",
+	}
+	if strings.Join(lines, "\n") != strings.Join(want, "\n") {
+		t.Fatalf("table:\n%s\nwant:\n%s", strings.Join(lines, "\n"), strings.Join(want, "\n"))
 	}
 }
 

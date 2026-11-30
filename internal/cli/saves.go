@@ -3,6 +3,7 @@ package cli
 import (
 	"fmt"
 	"strings"
+	"text/tabwriter"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -112,6 +113,12 @@ func (a *App) savesCmd() *cobra.Command {
 			Args:  cobra.NoArgs,
 			RunE:  func(*cobra.Command, []string) error { return a.savesList() },
 		},
+		&cobra.Command{
+			Use:   "current",
+			Short: "show the saves in the save folder",
+			Args:  cobra.NoArgs,
+			RunE:  func(*cobra.Command, []string) error { return a.savesCurrent() },
+		},
 		backup, restore, del,
 	)
 	return c
@@ -158,5 +165,36 @@ func (a *App) savesList() error {
 		}
 		a.say(strings.TrimRight(line, " "))
 	}
+	return nil
+}
+
+func (a *App) savesCurrent() error {
+	list, err := saves.ListSaves(a.savesStore().SavesDir)
+	if err != nil {
+		return err
+	}
+	if len(list) == 0 {
+		a.say("There are no saves.")
+		return nil
+	}
+	var b strings.Builder
+	w := tabwriter.NewWriter(&b, 0, 0, 2, ' ', 0)
+	_, _ = fmt.Fprintln(w, "NAME\tKIND\tTIMESTAMP\tLEVEL\tSTREET CRED\tLIFE PATH\tDIFFICULTY\tPLAY TIME\tQUEST")
+	for _, s := range list {
+		// note: a save with no usable timestamp shows when its folder changed.
+		when := s.Timestamp
+		if when.IsZero() {
+			when = s.Modified
+		}
+		stamp := when.Format("2006-01-02 15:04")
+		if s.Partial {
+			_, _ = fmt.Fprintf(w, "%s\t%s\t%s\tdetails not available\n", s.Name, s.Kind, stamp)
+			continue
+		}
+		_, _ = fmt.Fprintf(w, "%s\t%s\t%s\t%d\t%d\t%s\t%s\t%s\t%s\n", s.Name, s.Kind, stamp,
+			int(s.Level), int(s.StreetCred), s.LifePath, s.Difficulty, saves.FormatPlayTime(s.PlayTime), s.QuestLabel)
+	}
+	_ = w.Flush()
+	a.say(strings.TrimRight(b.String(), "\n"))
 	return nil
 }
