@@ -438,6 +438,16 @@ ol.todo li::marker { font-family: var(--font-mono); color: var(--amber); }
 .st-store .nm { grid-column: 1; font-weight: 500; }
 .st-store .sz, .st-store .btn { grid-row: 1 / span 2; }
 .tag.update { color: var(--amber); margin-left: 8px; }
+.tag.compat { margin-left: 8px; padding: 1px 7px; font-size: 10px; }
+.dl-top .tag.compat { margin-left: 0; }
+.tag.compat.ok { color: var(--ok); }
+.tag.compat.warn { color: var(--amber); }
+.tag.compat.bad { color: var(--red); }
+.cp-notes { margin-top: 8px; font-size: 13.5px; color: var(--dim-2); max-width: 64ch; overflow-wrap: anywhere; }
+.cp-result { margin: 0 0 14px; }
+.cp-report { margin: 16px 0 6px; max-width: 64ch; }
+.cp-report .col-title { margin-top: 0; }
+.cp-btns { display: flex; flex-wrap: wrap; gap: 8px 10px; margin: 10px 0 0; }
 .up-note { margin: 4px 0 14px; padding: 10px 12px; border: 1px solid var(--amber); color: var(--text); font-size: 13.5px; max-width: 64ch; }
 .up-note .link-btn { margin-right: 10px; }
 .pill.update { text-decoration: none; background: linear-gradient(100deg, var(--cyan), var(--magenta)); }
@@ -866,6 +876,16 @@ ol.todo li::marker { font-family: var(--font-mono); color: var(--amber); }
           </div>
           <div class="sv-msg" id="st-umsg" role="status"></div>
         </section>
+        <section class="card cut st-card" aria-labelledby="st-h-compat">
+          <h2 id="st-h-compat">Works-on-Mac list</h2>
+          <div class="st-row" style="margin-top:0">
+            <label for="st-compat" id="st-compat-l">Download the works-on-Mac list</label>
+            <button class="switch" id="st-compat" type="button" role="switch" aria-checked="true" aria-labelledby="st-compat-l"></button>
+          </div>
+          <p>PatchWire sends one request to GitHub, at most once a day, to get the newest list. It sends nothing else. <a class="hp-why" href="#help/the-works-on-mac-list">Help</a></p>
+          <div class="mono" id="st-compat-last"></div>
+          <div class="sv-msg" id="st-cpmsg" role="status"></div>
+        </section>
         <section class="card cut st-card" aria-labelledby="st-h-storage">
           <h2 id="st-h-storage">Storage</h2>
           <ul class="st-store" id="st-store"></ul>
@@ -1072,6 +1092,9 @@ const api = (function () {
     setNexusAutoCheck: function (on) { return go().SetNexusAutoCheck(on); },
     checkModUpdates: function () { return go().CheckModUpdates(); },
     storageInfo: function () { return go().StorageInfo(); },
+    compatList: function () { return go().CompatList(); },
+    setCompatRefresh: function (on) { return go().SetCompatRefresh(on); },
+    compatReportUrl: function (id, status) { return go().CompatReportURL(id, status); }, // status: works, partly or broken; resolves to { url, message }
     selfUpdateInfo: function () { return go().SelfUpdateInfo(); },
     setSelfUpdateCheck: function (on) { return go().SetSelfUpdateCheck(on); },
     checkSelfUpdate: function () { return go().CheckSelfUpdate(); },
@@ -1102,6 +1125,7 @@ const api = (function () {
     // Wails reports real paths for files dropped on the window; HTML5 dataTransfer does not in WKWebView.
     onFileDrop: function (fn) { if (window.runtime && window.runtime.OnFileDrop) window.runtime.OnFileDrop(fn, false); },
     onNexusChecked: function (fn) { if (window.runtime && window.runtime.EventsOn) window.runtime.EventsOn("nexus:checked", fn); },
+    onCompatRefreshed: function (fn) { if (window.runtime && window.runtime.EventsOn) window.runtime.EventsOn("compat:refreshed", fn); },
     onSelfUpdateChecked: function (fn) { if (window.runtime && window.runtime.EventsOn) window.runtime.EventsOn("selfupdate:checked", fn); },
     onSelfUpdateProgress: function (fn) { if (window.runtime && window.runtime.EventsOn) window.runtime.EventsOn("selfupdate:progress", fn); },
     onBuildLine: function (fn) { if (window.runtime && window.runtime.EventsOn) window.runtime.EventsOn("build:line", fn); }
@@ -1137,7 +1161,7 @@ if (!NO_DOM) {
     el.addEventListener("animationend", function () { el.classList.remove("flick"); }, { once: true });
   }
 
-  const ui = { mods: [], conflicts: [], overlaps: [], sel: null, rows: {}, shown: null, panel: null, add: null, rmTimer: null };
+  const ui = { mods: [], conflicts: [], overlaps: [], sel: null, rows: {}, shown: null, panel: null, add: null, rmTimer: null, compat: { info: null, byId: {} } };
 
   /* --- messages: plain text in the strip under the buttons --- */
   function notice(text, bad) {
@@ -1299,6 +1323,20 @@ if (!NO_DOM) {
   $("btn-build").addEventListener("click", function () { runJob("build"); });
   $("btn-launch").addEventListener("click", function () { runJob("launch"); });
 
+  /* --- works-on-Mac list: results players reported, matched by Nexus id --- */
+  function compatEntry(nexusId) { return nexusId ? ui.compat.byId[nexusId] || null : null; }
+  function compatTag(e) { return e ? h("span", { class: "tag compat " + e.tone, title: e.hint, text: e.label }) : null; }
+  function compatNotes(e) { return e && e.notes ? h("p", { class: "cp-notes", text: "Reported by players: " + e.notes }) : null; }
+  async function loadCompat() {
+    const byId = {};
+    try {
+      const info = await api.compatList();
+      ui.compat.info = info;
+      (info.entries || []).forEach(function (e) { byId[e.nexusId] = e; });
+    } catch (e) { ui.compat.info = null; }
+    ui.compat.byId = byId;
+  }
+
   /* --- mods list --- */
   function refreshRow(m) {
     const r = ui.rows[m.id];
@@ -1325,8 +1363,9 @@ if (!NO_DOM) {
       const sum = h("span", { class: "mod-sum" });
       const tag = h("span", { class: "tag conflict", hidden: true, text: "CONFLICT" });
       const upTag = m.update ? h("span", { class: "tag update", text: "UPDATE " + m.update.version, title: "Version " + m.update.version + " is on Nexus" }) : null;
+      const cpTag = m.downloaded && m.download ? compatTag(compatEntry(m.download.nexus_id)) : null;
       const pick = h("button", { class: "mod-pick gl", type: "button", "data-mod": m.id },
-        h("span", { class: "mod-name gt" }, m.title, tag, upTag), sum);
+        h("span", { class: "mod-name gt" }, m.title, tag, upTag, cpTag), sum);
       const sw = h("button", { class: "switch", type: "button", role: "switch", "aria-checked": String(m.enabled), "aria-label": "Enable " + m.title });
       const li = h("li", { class: "mod-row cut" }, pick, h("div", { class: "mod-sw" }, sw));
       pick.addEventListener("click", function () { select(m.id, true); });
@@ -1498,6 +1537,37 @@ if (!NO_DOM) {
     return h("button", { class: "btn small cut gl", type: "button", onclick: buildNow }, h("span", { class: "gt", text: "Build now" }));
   }
 
+  // Three buttons that open a prefilled GitHub issue. The player writes the
+  // notes and submits it there; PatchWire sends nothing.
+  function reportBlock(m) {
+    const dl = m.download || {};
+    const box = h("div", { class: "cp-report" }, h("h3", { class: "col-title sub", text: "Report a result" }));
+    if (!dl.nexus_id) {
+      box.appendChild(h("p", { class: "add-note", text: "This mod has no Nexus id, so it can't be listed or reported." }));
+      return box;
+    }
+    box.appendChild(h("p", { class: "add-note", text: "Tried this mod on the Mac game? Your browser opens a new report on GitHub with the mod and version numbers filled in. You write the notes and submit it there." }));
+    const msg = h("div", { class: "sv-msg", role: "status" });
+    const btns = [];
+    [["works", "It works", ""], ["partly", "Partly works", " ghost"], ["broken", "Doesn't work", " ghost"]].forEach(function (b) {
+      const btn = h("button", { class: "btn small" + b[2] + " cut gl", type: "button", "data-status": b[0] }, h("span", { class: "gt", text: b[1] }));
+      btn.addEventListener("click", async function () {
+        btns.forEach(function (x) { x.disabled = true; });
+        msg.textContent = ""; msg.className = "sv-msg";
+        try {
+          const r = await api.compatReportUrl(m.id, b[0]);
+          api.openURL(r.url);
+          msg.textContent = r.message; msg.className = "sv-msg ok";
+        } catch (e) { msg.textContent = msgOf(e); msg.className = "sv-msg bad"; }
+        btns.forEach(function (x) { x.disabled = false; });
+      });
+      btns.push(btn);
+    });
+    box.appendChild(h("div", { class: "cp-btns" }, ...btns));
+    box.appendChild(msg);
+    return box;
+  }
+
   function renderDownloaded(m) {
     const d = $("detail"); d.textContent = "";
     const dl = m.download || {};
@@ -1511,6 +1581,8 @@ if (!NO_DOM) {
     row("Installed", niceDate(dl.installed_at));
     row("Disk use", bytesText(dl.stored_bytes || 0) + " stored \u00b7 adds " + bytesText(dl.game_bytes || 0) + " to the game");
     d.appendChild(h("dl", { class: "dl-meta" }, ...rows));
+    const listed = compatEntry(dl.nexus_id);
+    if (listed) d.appendChild(h("div", { class: "cp-result" }, compatTag(listed), compatNotes(listed)));
     if (m.update) {
       d.appendChild(h("div", { class: "up-note", role: "status" },
         h("div", { text: "Version " + m.update.version + " is on Nexus." }),
@@ -1519,6 +1591,7 @@ if (!NO_DOM) {
     }
     d.appendChild(h("div", { class: "off-note", id: "off-note", hidden: m.enabled, text: "This mod is off. It stays in PatchWire and goes into the game when you switch it on." }));
     d.appendChild(h("details", { class: "more" }, h("summary", { text: "What's inside" }), fileList(dl.files)));
+    d.appendChild(reportBlock(m));
     d.appendChild(h("div", { class: "cf-block", id: "cf-block" }));
     fillConflicts(m.id);
     d.appendChild(h("div", { class: "cf-block", id: "ov-block" }));
@@ -1604,6 +1677,8 @@ if (!NO_DOM) {
     if (rep.version) bits.push("v" + rep.version);
     if (rep.nexus_id) bits.push("Nexus " + rep.nexus_id);
     if (bits.length) top.appendChild(h("span", { class: "dl-ver", text: bits.join(" \u00b7 ") }));
+    const listed = compatEntry(rep.nexus_id);
+    if (listed) top.appendChild(compatTag(listed));
     const err = h("div", { class: "dl-err", role: "alert" });
     const row = h("div", { class: "dl-row" }, h("span", { class: "sz", text: niceSize(rep.size || 0) }));
     if (KIND_OK[rep.kind]) row.appendChild(h("span", { class: "tag kind", text: rep.kind }));
@@ -1628,6 +1703,7 @@ if (!NO_DOM) {
       if ((rep.reasons || []).length) card.appendChild(h("ul", { class: "dl-why" }, ...rep.reasons.map(function (r) { return h("li", { text: r }); })));
     }
     if ((rep.files || []).length) card.appendChild(h("details", { class: "more" }, h("summary", { text: "What's inside" }), fileList(rep.files)));
+    if (listed) card.appendChild(compatNotes(listed));
     card.appendChild(err);
     return card;
   }
@@ -2703,7 +2779,7 @@ if (!NO_DOM) {
     $("st-oldtext").textContent = info.oldLogCount ? info.oldLogCount + (info.oldLogCount === 1 ? " build log is" : " build logs are") + " older than " + info.oldLogDays + " days (" + bytesText(info.oldLogBytes) + ")." : "No build logs are older than " + info.oldLogDays + " days.";
   }
   async function renderSettings(keepMsg) {
-    if (!keepMsg) { stSay("st-nmsg", "", ""); stSay("st-umsg", "", ""); stSay("st-smsg", "", ""); suSay("", "", "su-msg"); suSay("", "", "su-cmsg"); }
+    if (!keepMsg) { stSay("st-nmsg", "", ""); stSay("st-umsg", "", ""); stSay("st-smsg", "", ""); stSay("st-cpmsg", "", ""); suSay("", "", "su-msg"); suSay("", "", "su-cmsg"); }
     try {
       const info = await api.settingsInfo();
       st.info = info;
@@ -2713,8 +2789,26 @@ if (!NO_DOM) {
       drawNexus(info);
       try { drawSelfUpdate(await api.selfUpdateInfo()); } catch (e) { suSay(msgOf(e), "bad", "su-cmsg"); }
     } catch (e) { stSay("st-nmsg", msgOf(e), "bad"); }
+    try { drawCompat(await api.compatList()); } catch (e) { stSay("st-cpmsg", msgOf(e), "bad"); }
     try { drawStorage(await api.storageInfo()); } catch (e) { stSay("st-smsg", msgOf(e), "bad"); }
   }
+  function drawCompat(info) {
+    $("st-compat").setAttribute("aria-checked", String(!!info.enabled));
+    $("st-compat-last").textContent = "List dated " + info.updated + " \u00b7 " + (info.checked ? "last downloaded " + agoText(info.checked) : "not downloaded yet, using the list built into this version");
+  }
+  $("st-compat").addEventListener("click", async function () {
+    const sw = $("st-compat"), want = sw.getAttribute("aria-checked") !== "true";
+    sw.setAttribute("aria-checked", String(want));
+    try { await api.setCompatRefresh(want); stSay("st-cpmsg", want ? "PatchWire downloads the list when it starts, at most once a day." : "PatchWire uses the list built into this version.", "ok"); }
+    catch (e) { sw.setAttribute("aria-checked", String(!want)); stSay("st-cpmsg", msgOf(e), "bad"); }
+  });
+  // A new list arrived in the background: redraw whatever shows a badge.
+  api.onCompatRefreshed(async function () {
+    await loadCompat();
+    await refreshAll();
+    if (ui.shown === "settings") renderSettings(true);
+    if (ui.panel === "add" && ui.add) renderAdd();
+  });
   $("st-pick").addEventListener("click", async function () {
     try {
       const dir = await api.pickModsFolder();
@@ -2997,6 +3091,7 @@ if (!NO_DOM) {
   /* --- boot --- */
   (async function () {
     try {
+      await loadCompat();
       ui.mods = await api.listMods();
     } catch (e) {
       $("mod-list").textContent = "";

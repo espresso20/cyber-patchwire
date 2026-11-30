@@ -152,7 +152,7 @@ const HELP_PAGES = [
 <ol>
 <li>On <a href="#mods" class="hp-go">Mods</a>, click <span class="chip">Add mods</span>. The first time, PatchWire asks where you keep downloaded mods. Click <span class="chip">Create Downloads › Cyberpunk Mods</span> to make a new folder, or <span class="chip">Choose a folder</span> to use one you already have. PatchWire looks only in this folder.</li>
 <li>On the mod's Nexus page, click <span class="chip">Manual Download</span> and save the file in your mods folder. PatchWire reads <span class="chip">.zip</span>, <span class="chip">.7z</span> and <span class="chip">.rar</span> files.</li>
-<li>Click <span class="chip">Add mods</span> again, or <span class="chip">Look again</span> if the panel is already open. PatchWire shows a card for each file, with either <span class="chip">Install</span> or <span class="chip">Can't install</span> and the reason. <span class="chip">What's inside</span> lists the files in the download.</li>
+<li>Click <span class="chip">Add mods</span> again, or <span class="chip">Look again</span> if the panel is already open. PatchWire shows a card for each file, with either <span class="chip">Install</span> or <span class="chip">Can't install</span> and the reason. <span class="chip">What's inside</span> lists the files in the download. A green, amber or red badge on a card is a result players reported for that mod. <a href="#help/the-works-on-mac-list">The works-on-Mac list</a> explains the badges.</li>
 <li>Click <span class="chip">Install</span>. The mod appears under <span class="chip">Downloaded</span> in the Mods list.</li>
 <li>Click <span class="chip">Build now</span> in the green message, or click Build or Launch in the strip.</li>
 </ol>
@@ -192,8 +192,41 @@ const HELP_PAGES = [
 `
   },
   {
-    id: "updating-and-removing-mods",
+    id: "the-works-on-mac-list",
     shard: "08",
+    group: "MODS",
+    title: "The works-on-Mac list",
+    body: `
+<p class="hp-lead">Most Nexus mods don't work on the Mac game. The list shows results that players reported for the mods people have tried. A listed result is what players reported. It isn't a guarantee.</p>
+<h3>Reading the badges</h3>
+<p>PatchWire matches the list to your mods by Nexus id. A mod with a listed result shows a badge on its card in <span class="chip">Add mods</span>, on its row under <span class="chip">Downloaded</span>, and at the top of its panel. A mod with no result shows nothing.</p>
+<ul>
+<li><span class="chip">WORKS ON MAC</span> and a game version, in green. Players ran it on that game version and it worked.</li>
+<li><span class="chip">PARTLY WORKS</span>, in amber. Some of it worked. The notes say what.</li>
+<li><span class="chip">BROKEN ON MAC</span>, in red. Players ran it and it didn't work.</li>
+</ul>
+<p>The notes appear below <span class="chip">What's inside</span> on a card, and below the badge in the mod's panel. Hover over a badge to see the game version and the day it was tested.</p>
+<p>A badge doesn't change what you can install. PatchWire's own check of the file decides, so a mod marked <span class="chip">BROKEN ON MAC</span> still installs if the check passes, and a mod with no badge can still be refused. See <a href="#help/what-works-on-mac">What works on Mac</a>.</p>
+<h3>Reporting a result</h3>
+<ol>
+<li>On <a href="#mods" class="hp-go">Mods</a>, click the mod under <span class="chip">Downloaded</span>. The mod needs a Nexus id, which comes from the file name Nexus gives the download.</li>
+<li>Under <span class="chip">Report a result</span>, click <span class="chip">It works</span>, <span class="chip">Partly works</span> or <span class="chip">Doesn't work</span>.</li>
+<li>Your browser opens a new issue on GitHub. The form already has the mod's name, Nexus id and version, the result, the game version, the PatchWire version and the kind of mod (redscript, archive or mixed). Add what you saw in <span class="chip">Notes</span> and submit it.</li>
+</ol>
+<p>PatchWire puts no file paths, user names or other details about your Mac in the form. It sends nothing itself. Nothing reaches GitHub until you submit the issue, and you need a GitHub account to do that.</p>
+<p>The maintainer adds a result to the list only when he can reproduce it, or when two different players report the same result. A report you submit can take a while to appear, and some never do.</p>
+<h3>Getting new results</h3>
+<p>The list is built into PatchWire. While <span class="chip">Download the works-on-Mac list</span> is on in <a href="#settings" class="hp-go">Settings</a>, PatchWire also downloads the newest copy from the PatchWire repository on GitHub when it starts, if the last download was more than 24 hours ago. That is one request, and it waits at most 5 seconds. PatchWire uses whichever copy has the later date. If GitHub has no list to give, PatchWire keeps the one it has and says nothing.</p>
+<p>With the switch off, PatchWire uses the list built into your version, and updating PatchWire brings a newer one.</p>
+<h3>In Terminal</h3>
+<p><span class="chip nw">patchwire compat</span> prints the list, and <span class="chip nw">patchwire compat 12507</span> prints one mod's entry by its Nexus id. They read the built-in list and the copy the app last downloaded, and make no request.</p>
+<p><span class="chip nw">patchwire compat report pretty-mod works</span> builds the report for a downloaded mod, prints the address and asks before it opens your browser. Replace <span class="chip nw">pretty-mod</span> with the mod's name from <span class="chip nw">patchwire mods list</span>, and <span class="chip nw">works</span> with <span class="chip nw">partly</span> or <span class="chip nw">broken</span> as needed.</p>
+<div class="hp-call tip"><span class="hp-ctag">TIP</span><div>A result is for one game version. PatchWire has been tested with 2.5.0 only, so a result from another version may not match what you see.</div></div>
+`
+  },
+  {
+    id: "updating-and-removing-mods",
+    shard: "09",
     group: "MODS",
     title: "Updating and removing mods",
     body: `
@@ -220,11 +253,11 @@ const HELP_PAGES = [
   },
   {
     id: "settings-and-nexus-updates",
-    shard: "09",
+    shard: "10",
     group: "MODS",
     title: "Settings and Nexus updates",
     body: `
-<p class="hp-lead"><a href="#settings" class="hp-go">Settings</a> holds your mods folder, the save backup switch, an optional Nexus key, how much disk PatchWire uses, and the version of PatchWire you are running.</p>
+<p class="hp-lead"><a href="#settings" class="hp-go">Settings</a> holds your mods folder, the save backup switch, an optional Nexus key, the switch for downloading the works-on-Mac list, how much disk PatchWire uses, and the version of PatchWire you are running.</p>
 <h3>Adding a Nexus key</h3>
 <p>A Nexus personal API key lets PatchWire ask Nexus Mods whether your downloaded mods have a newer version. You can skip it. Nothing else in PatchWire needs a key.</p>
 <ol>
@@ -238,6 +271,8 @@ const HELP_PAGES = [
 <p>While <span class="chip">Check for mod updates once a day</span> is on, PatchWire also checks when it starts, if the last check was more than 24 hours ago. The window doesn't wait for it. With no key, PatchWire sends nothing.</p>
 <p>A mod with a newer version shows <span class="chip">UPDATE</span> and the version on its row, and a number appears next to Mods in the sidebar. Click the mod to read <span class="chip">Version</span> and the number on Nexus, with an <span class="chip">Open the Files tab</span> link. To install it, follow <a href="#help/updating-and-removing-mods">Updating and removing mods</a>.</p>
 <p>When both versions are plain numbers such as 1.9 and 1.10, PatchWire flags the update only if Nexus has the higher one. Otherwise any difference counts as an update. A mod whose file has no version is never flagged.</p>
+<h3>Downloading the works-on-Mac list</h3>
+<p><span class="chip">Download the works-on-Mac list</span> is on by default. It lets PatchWire fetch the newest list of player-reported results from GitHub at start-up, at most once a day. See <a href="#help/the-works-on-mac-list">The works-on-Mac list</a>.</p>
 <h3>Seeing disk use</h3>
 <p>The Storage list shows the size of downloaded mods, save backups, build logs, reports, the staging folder and the stock backups. <span class="chip">Show in Finder</span> shows the folder in Finder.</p>
 <p>On a downloaded mod, <span class="chip">Disk use</span> shows what PatchWire stores for it and what it adds to the game folder.</p>
@@ -252,7 +287,7 @@ const HELP_PAGES = [
   },
   {
     id: "files-you-put-in-yourself",
-    shard: "10",
+    shard: "11",
     group: "MODS",
     title: "Files you put in yourself",
     body: `
@@ -273,7 +308,7 @@ const HELP_PAGES = [
   },
   {
     id: "when-mods-conflict",
-    shard: "11",
+    shard: "12",
     group: "MODS",
     title: "When mods conflict",
     body: `
@@ -310,7 +345,7 @@ const HELP_PAGES = [
   },
   {
     id: "save-backups",
-    shard: "12",
+    shard: "13",
     group: "KEEPING SAFE",
     title: "Save backups",
     body: `
@@ -337,7 +372,7 @@ const HELP_PAGES = [
   },
   {
     id: "after-a-game-update",
-    shard: "13",
+    shard: "14",
     group: "KEEPING SAFE",
     title: "After a game update",
     body: `
@@ -373,7 +408,7 @@ const HELP_PAGES = [
   },
   {
     id: "doctor-and-fixing-problems",
-    shard: "14",
+    shard: "15",
     group: "KEEPING SAFE",
     title: "Doctor and fixing problems",
     body: `
@@ -411,7 +446,7 @@ const HELP_PAGES = [
   },
   {
     id: "finding-a-broken-mod",
-    shard: "15",
+    shard: "16",
     group: "KEEPING SAFE",
     title: "Finding a broken mod",
     body: `
@@ -450,7 +485,7 @@ const HELP_PAGES = [
   },
   {
     id: "reading-logs",
-    shard: "16",
+    shard: "17",
     group: "KEEPING SAFE",
     title: "Reading logs",
     body: `
@@ -490,7 +525,7 @@ const HELP_PAGES = [
   },
   {
     id: "reset-and-uninstall",
-    shard: "17",
+    shard: "18",
     group: "KEEPING SAFE",
     title: "Reset and uninstall",
     body: `
