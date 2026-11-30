@@ -94,8 +94,41 @@ const HELP_PAGES = [
 `
   },
   {
-    id: "tuning-the-built-in-chrome",
+    id: "using-the-keyboard",
     shard: "04",
+    group: "START HERE",
+    title: "Using the keyboard",
+    body: `
+<p class="hp-lead">Every button, switch, chip and tab takes Tab in the order it appears on the screen, and Space or Return presses it.</p>
+<h3>Moving between screens</h3>
+<p>Hold <span class="chip nw">&#8984;</span> and press a number to open a screen from the sidebar.</p>
+<table class="hp-table">
+<thead><tr><th>Keys</th><th>Screen</th></tr></thead>
+<tbody>
+<tr><td><span class="chip nw">&#8984;1</span></td><td>Mods</td></tr>
+<tr><td><span class="chip nw">&#8984;2</span></td><td>Setup</td></tr>
+<tr><td><span class="chip nw">&#8984;3</span></td><td>Doctor</td></tr>
+<tr><td><span class="chip nw">&#8984;4</span></td><td>Saves</td></tr>
+<tr><td><span class="chip nw">&#8984;5</span></td><td>Logs</td></tr>
+<tr><td><span class="chip nw">&#8984;6</span></td><td>Settings</td></tr>
+<tr><td><span class="chip nw">&#8984;7</span></td><td>Help</td></tr>
+</tbody>
+</table>
+<h3>Search and closing</h3>
+<table class="hp-table">
+<thead><tr><th>Key</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><span class="chip nw">/</span></td><td>Moves the cursor to the search box on Mods, Saves, Logs or Help.</td></tr>
+<tr><td><span class="chip nw">Esc</span></td><td>Closes the profile menu. On Mods, it also closes the panel in the detail column and selects the first mod.</td></tr>
+</tbody>
+</table>
+<h3>Tabs</h3>
+<p>On Logs, and in the Add mods panel, the left and right arrow keys move between the tabs.</p>
+`
+  },
+  {
+    id: "tuning-the-built-in-chrome",
+    shard: "05",
     group: "MODS",
     title: "Tuning the built-in chrome",
     body: `
@@ -113,7 +146,7 @@ const HELP_PAGES = [
   },
   {
     id: "profiles-and-undo",
-    shard: "05",
+    shard: "06",
     group: "MODS",
     title: "Profiles and undo",
     body: `
@@ -145,7 +178,7 @@ const HELP_PAGES = [
   },
   {
     id: "adding-mods-from-nexus",
-    shard: "06",
+    shard: "07",
     group: "MODS",
     title: "Adding mods from Nexus",
     body: `
@@ -165,7 +198,7 @@ const HELP_PAGES = [
   },
   {
     id: "what-works-on-mac",
-    shard: "07",
+    shard: "08",
     group: "MODS",
     title: "What works on Mac",
     body: `
@@ -194,7 +227,7 @@ const HELP_PAGES = [
   },
   {
     id: "the-works-on-mac-list",
-    shard: "08",
+    shard: "09",
     group: "MODS",
     title: "The works-on-Mac list",
     body: `
@@ -228,7 +261,7 @@ const HELP_PAGES = [
   },
   {
     id: "updating-and-removing-mods",
-    shard: "09",
+    shard: "10",
     group: "MODS",
     title: "Updating and removing mods",
     body: `
@@ -262,7 +295,7 @@ const HELP_PAGES = [
   },
   {
     id: "settings-and-nexus-updates",
-    shard: "10",
+    shard: "11",
     group: "MODS",
     title: "Settings and Nexus updates",
     body: `
@@ -296,7 +329,7 @@ const HELP_PAGES = [
   },
   {
     id: "files-you-put-in-yourself",
-    shard: "11",
+    shard: "12",
     group: "MODS",
     title: "Files you put in yourself",
     body: `
@@ -317,7 +350,7 @@ const HELP_PAGES = [
   },
   {
     id: "writing-your-own-script-mod",
-    shard: "12",
+    shard: "13",
     group: "MODS",
     title: "Writing your own script mod",
     body: `
@@ -344,7 +377,7 @@ const HELP_PAGES = [
   },
   {
     id: "when-mods-conflict",
-    shard: "13",
+    shard: "14",
     group: "MODS",
     title: "When mods conflict",
     body: `
@@ -381,7 +414,7 @@ const HELP_PAGES = [
   },
   {
     id: "save-backups",
-    shard: "14",
+    shard: "15",
     group: "KEEPING SAFE",
     title: "Save backups",
     body: `
@@ -417,7 +450,7 @@ const HELP_PAGES = [
   },
   {
     id: "after-a-game-update",
-    shard: "15",
+    shard: "16",
     group: "KEEPING SAFE",
     title: "After a game update",
     body: `
@@ -453,7 +486,7 @@ const HELP_PAGES = [
   },
   {
     id: "doctor-and-fixing-problems",
-    shard: "16",
+    shard: "17",
     group: "KEEPING SAFE",
     title: "Doctor and fixing problems",
     body: `
@@ -492,7 +525,7 @@ const HELP_PAGES = [
   },
   {
     id: "finding-a-broken-mod",
-    shard: "17",
+    shard: "18",
     group: "KEEPING SAFE",
     title: "Finding a broken mod",
     body: `
@@ -531,7 +564,7 @@ const HELP_PAGES = [
   },
   {
     id: "reading-logs",
-    shard: "18",
+    shard: "19",
     group: "KEEPING SAFE",
     title: "Reading logs",
     body: `
@@ -571,7 +604,7 @@ const HELP_PAGES = [
   },
   {
     id: "reset-and-uninstall",
-    shard: "19",
+    shard: "20",
     group: "KEEPING SAFE",
     title: "Reset and uninstall",
     body: `

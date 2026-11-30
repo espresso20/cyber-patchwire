@@ -569,6 +569,9 @@ ol.todo li::marker { font-family: var(--font-mono); color: var(--amber); }
 /* ---------- help ---------- */
 .hp-why { font: 600 11px var(--font-display); letter-spacing: .16em; text-transform: uppercase; color: var(--cyan); text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; margin-left: 8px; }
 .hp-why:hover { color: #7DFAFF; }
+.hp-table { width: 100%; max-width: 560px; border-collapse: collapse; margin: 8px 0 18px; font-size: 14px; }
+.hp-table th, .hp-table td { text-align: left; padding: 7px 10px 7px 0; border-bottom: 1px solid var(--line-2); vertical-align: top; }
+.hp-table th { font: 600 11px var(--font-display); letter-spacing: .18em; text-transform: uppercase; color: var(--dim); }
 .hp-search { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0 0 16px; }
 .hp-search input { flex: 1 1 260px; min-width: 0; max-width: 420px; background: #07070D; border: 1px solid var(--line-2); padding: 9px 12px; font: 500 14px var(--font-mono); color: var(--text); }
 .hp-search input:focus-visible { outline: 2px solid var(--cyan); outline-offset: 1px; }
@@ -1545,14 +1548,7 @@ if (!NO_DOM) {
   }
   $("mod-q").addEventListener("input", function () { ui.modQ = this.value; buildList(); });
   $("mod-tagf").addEventListener("change", function () { ui.modTag = this.value; buildList(); });
-  // / jumps to the search box on the Mods screen, unless the player is typing already.
-  document.addEventListener("keydown", function (e) {
-    if (e.key !== "/" || ui.shown !== "mods" || e.metaKey || e.ctrlKey || e.altKey) return;
-    const t = e.target;
-    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
-    e.preventDefault();
-    $("mod-q").focus();
-  });
+
 
   /* --- detail panel --- */
   function select(id, userAction) {
@@ -2050,8 +2046,16 @@ if (!NO_DOM) {
   const WM_STATUS = [["all", "All", "wm-all"], ["works", "Works", "ok"], ["partly", "Partly works", "wrn"], ["broken", "Doesn't work", "err"]];
   function addTabBtn(a, id, title) {
     const on = a.tab === id;
-    return h("button", { class: "lg-tab cut", type: "button", role: "tab", id: "add-tab-" + id, "aria-selected": String(on), tabindex: on ? false : "-1", text: title,
-      onclick: function () { if (a.tab !== id) { a.tab = id; renderAdd(); } } });
+    const ids = ["folder", "works"];
+    return h("button", { class: "lg-tab cut", type: "button", role: "tab", id: "add-tab-" + id, "aria-selected": String(on), text: title,
+      onclick: function () { if (a.tab !== id) { a.tab = id; renderAdd(); } },
+      onkeydown: function (e) {
+        if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+        e.preventDefault();
+        const to = ids[(ids.indexOf(id) + (e.key === "ArrowRight" ? 1 : ids.length - 1)) % ids.length];
+        a.tab = to; renderAdd();
+        const nb = document.getElementById("add-tab-" + to); if (nb) nb.focus();
+      } });
   }
   function wmRows(a, info, have) {
     const q = a.wq.trim().toLowerCase();
@@ -2202,7 +2206,6 @@ if (!NO_DOM) {
     const st = pf.st, nm = $("pf-name"), shown = st.active && st.edited;
     nm.textContent = st.active || "None"; nm.classList.toggle("none", !st.active);
     $("pf-dot").hidden = !shown; $("pf-edited").hidden = !shown;
-    $("pf-pick").setAttribute("aria-label", "Profile: " + (st.active || "none") + (shown ? ", edited" : "") + ". Open the profile menu");
     $("pf-save").disabled = !st.active;
     $("pf-save").title = st.active ? "Write the current mods and settings into " + st.active : "Use Save as to make a profile first";
     $("pf-undo").disabled = !st.canUndo;
@@ -2646,7 +2649,7 @@ if (!NO_DOM) {
         const edge = c.state === "warn" ? "--edge:rgba(255,159,28,.6)" : c.state === "fail" ? "--edge:rgba(255,0,60,.6)" : null;
         const files = c.files || [];
         const items = files.map(function (f) {
-          const reveal = h("button", { class: "btn small ghost cut gl", type: "button", "aria-label": "Show " + f.name + " in Finder" }, h("span", { class: "gt", text: "Show in Finder" }));
+          const reveal = h("button", { class: "btn small ghost cut gl", type: "button", "aria-label": "Show in Finder: " + f.name }, h("span", { class: "gt", text: "Show in Finder" }));
           reveal.addEventListener("click", async function () { try { await api.revealUnplaced(f.path); } catch (e) { notice(msgOf(e), true); } });
           return h("li", {}, h("span", { class: "mono", text: f.name }), reveal);
         });
@@ -3108,7 +3111,7 @@ if (!NO_DOM) {
     const box = $("lg-tabs"); box.textContent = "";
     LOG_TABS.forEach(function (t) {
       const on = t.id === lg.source;
-      const b = h("button", { class: "lg-tab cut", type: "button", role: "tab", id: "lg-tab-" + t.id, "aria-selected": String(on), tabindex: on ? false : "-1", text: t.title });
+      const b = h("button", { class: "lg-tab cut", type: "button", role: "tab", id: "lg-tab-" + t.id, "aria-selected": String(on), text: t.title });
       b.addEventListener("click", function () { lg.source = t.id; lg.all = false; renderLogs(); });
       b.addEventListener("keydown", function (e) {
         const i = LOG_TABS.indexOf(t);
@@ -3538,6 +3541,43 @@ if (!NO_DOM) {
     else if (e.key === "Escape" && $("hp-q").value) { $("hp-q").value = ""; helpQuery = ""; drawHelpNav(); }
   });
   $("hp-select").addEventListener("change", function () { if ($("hp-select").value) location.hash = "#help/" + $("hp-select").value; });
+
+  /* --- keyboard: ⌘1 to ⌘7 open the sidebar screens, / focuses a search box, Esc closes what is open --- */
+  const SEARCH_BOX = { mods: "mod-q", saves: "sv-q", logs: "lg-q", help: "hp-q" };
+  const NAV_LINKS = Array.prototype.slice.call(document.querySelectorAll(".nav a"));
+  NAV_LINKS.forEach(function (a, i) { a.setAttribute("aria-keyshortcuts", "Meta+" + (i + 1)); });
+  // Esc closes the panel in the detail column and selects the first mod again.
+  function closePanel() {
+    if (ui.panel === "profiles") { pf.imp = null; pf.edit = null; pf.rm = null; pf.msg = ""; pf.bad = false; }
+    ui.panel = null; ui.add = null; clearTimeout(ui.rmTimer);
+    if (!ui.mods.length) { $("detail").textContent = ""; return; }
+    select(firstId(), false);
+    const r = ui.rows[ui.sel];
+    if (r) r.pick.focus();
+  }
+  document.addEventListener("keydown", function (e) {
+    if (e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && /^[1-7]$/.test(e.key)) {
+      const link = NAV_LINKS[Number(e.key) - 1];
+      if (link) { e.preventDefault(); location.hash = "#" + link.dataset.screen; }
+      return;
+    }
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const t = e.target;
+    const typing = !!t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+    if (e.key === "/" && !typing) {
+      const el = SEARCH_BOX[ui.shown] ? $(SEARCH_BOX[ui.shown]) : null;
+      if (el && el.offsetParent !== null) { e.preventDefault(); el.focus(); }
+      return;
+    }
+    if (e.key !== "Escape") return;
+    // Esc closes the profile menu first, then the panel in the detail column.
+    if (t && t.closest && t.closest(".pf-pickwrap")) {
+      if (pf.open) { e.preventDefault(); pfMenu(false); $("pf-pick").focus(); }
+      return;
+    }
+    if (pf.open) { e.preventDefault(); pfMenu(false); return; }
+    if (ui.panel) { e.preventDefault(); closePanel(); }
+  });
 
   /* --- routing --- */
   const SCREENS = ["mods", "setup", "doctor", "saves", "logs", "settings", "help"];
