@@ -1328,19 +1328,25 @@ if (!NO_DOM) {
   function hideReport() { const box = $("build-report"); box.hidden = true; box.textContent = ""; }
   function showReport(r) {
     const box = $("build-report"); box.textContent = "";
-    const problems = r.problems || [], conflicts = r.conflicts || [];
+    const problems = r.problems || [], conflicts = r.conflicts || [], changes = (r.ok && r.changes) || [];
     const failed = !r.ok;
     const loud = conflicts.some(function (c) { return c.level !== "info"; });
-    if (!problems.length && (!conflicts.length || (r.ok && !loud))) { box.hidden = true; return; }
-    box.classList.toggle("warn", !failed);
-    const title = problems.length ? "What went wrong" : "Script conflicts";
+    const showConflicts = conflicts.length && (problems.length || !r.ok || loud);
+    if (!problems.length && !changes.length && !showConflicts) { box.hidden = true; return; }
+    const onlyChanges = !problems.length && !showConflicts;
+    box.classList.toggle("warn", !failed && !onlyChanges);
+    const title = problems.length ? "What went wrong" : (showConflicts ? "Script conflicts" : "What changed");
     const close = h("button", { class: "btn small ghost cut gl", type: "button", onclick: hideReport }, h("span", { class: "gt", text: "Dismiss" }));
     box.appendChild(h("div", { class: "report-head" }, h("h2", { id: "br-h", text: title }), close));
     if (problems.length) box.appendChild(problemItems(problems));
-    if (conflicts.length) {
+    if (showConflicts) {
       if (problems.length) box.appendChild(h("h3", { class: "col-title set-head", text: "Script conflicts" }));
       box.appendChild(conflictItems(conflicts));
       box.appendChild(h("p", { class: "cf-help" }, "What to do: ", helpLink("When mods conflict")));
+    }
+    if (changes.length) {
+      if (problems.length || showConflicts) box.appendChild(h("h3", { class: "col-title set-head", text: "What changed" }));
+      box.appendChild(h("ul", { class: "pb-list" }, ...changes.map(function (c) { return h("li", {}, h("span", { class: "sentence", text: c })); })));
     }
     box.hidden = false;
   }
