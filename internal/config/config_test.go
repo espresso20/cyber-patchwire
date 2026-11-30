@@ -442,3 +442,18 @@ func TestSavesPathsAndBackupSetting(t *testing.T) {
 		t.Fatalf("env override: %q, %v", p.SavesDir, err)
 	}
 }
+
+func TestNexusAutoCheckDefaultsOnAndRoundTrips(t *testing.T) {
+	repo := t.TempDir()
+	p, err := LoadMode(Dev, repo, noEnv)
+	if err != nil || !p.NexusAutoCheck {
+		t.Fatalf("absent key must mean true: %v, %v", p.NexusAutoCheck, err)
+	}
+	if err := SaveNexusAutoCheck(p, false); err != nil {
+		t.Fatal(err)
+	}
+	p, err = LoadMode(Dev, repo, noEnv)
+	if err != nil || p.NexusAutoCheck {
+		t.Fatalf("after off: %v, %v", p.NexusAutoCheck, err)
+	}
+}

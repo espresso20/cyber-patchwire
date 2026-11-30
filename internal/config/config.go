@@ -81,6 +81,10 @@ type Paths struct {
 	// BackupSavesBeforeBuild is save_backup_before_build in config.local.json.
 	// It defaults to true.
 	BackupSavesBeforeBuild bool
+	// NexusAutoCheck is nexus_check_updates in config.local.json: check
+	// downloaded mods for new versions once a day when a Nexus key is stored.
+	// It defaults to true. The key itself is never in any file.
+	NexusAutoCheck bool
 	// DownloadedDir holds the third-party mods the importer installed, one
 	// folder per mod. It sits beside mods/ in both modes.
 	DownloadedDir string
@@ -176,6 +180,7 @@ func build(mode Mode, repo, gameDir, scc, userData, crashReports string) Paths {
 		SaveBackupsDir:         filepath.Join(repo, "save-backups"),
 		ProfilesDir:            filepath.Join(repo, "profiles"),
 		BackupSavesBeforeBuild: true,
+		NexusAutoCheck:         true,
 		ConfigDir:              configDir,
 		SettingsFile:           settings,
 		BackupsDir:             backups,
@@ -198,6 +203,8 @@ type localConfig struct {
 	ModsFolder string `json:"mods_folder"`
 	// SaveBackupBeforeBuild is a pointer so that an absent key means true.
 	SaveBackupBeforeBuild *bool `json:"save_backup_before_build"`
+	// NexusCheckUpdates is a pointer so that an absent key means true.
+	NexusCheckUpdates *bool `json:"nexus_check_updates"`
 }
 
 // Load resolves the paths for the repo at repo. It reads config.local.json
@@ -213,6 +220,7 @@ func LoadMode(mode Mode, repo string, env Env) (Paths, error) {
 	gameDir := filepath.Join(home, "Library", "Application Support", "Steam", "steamapps", "common", "Cyberpunk 2077")
 	var scc, modsFolder string
 	backupSaves := true
+	nexusAuto := true
 
 	data, err := os.ReadFile(filepath.Join(repo, "config.local.json"))
 	switch {
@@ -228,6 +236,9 @@ func LoadMode(mode Mode, repo string, env Env) (Paths, error) {
 		modsFolder = cfg.ModsFolder
 		if cfg.SaveBackupBeforeBuild != nil {
 			backupSaves = *cfg.SaveBackupBeforeBuild
+		}
+		if cfg.NexusCheckUpdates != nil {
+			nexusAuto = *cfg.NexusCheckUpdates
 		}
 	case !errors.Is(err, fs.ErrNotExist):
 		return Paths{}, fmt.Errorf("read config.local.json: %w", err)
@@ -246,6 +257,7 @@ func LoadMode(mode Mode, repo string, env Env) (Paths, error) {
 	p := build(mode, repo, gameDir, scc, "", "")
 	p.ModsFolder = ExpandHome(modsFolder)
 	p.BackupSavesBeforeBuild = backupSaves
+	p.NexusAutoCheck = nexusAuto
 	if v, ok := env("PATCHWIRE_SAVES_DIR"); ok && v != "" {
 		p.SavesDir = ExpandHome(v)
 	}
@@ -262,6 +274,12 @@ func SaveModsFolder(p Paths, dir string) error {
 // under p.Repo. Other keys are kept.
 func SaveBackupBeforeBuild(p Paths, on bool) error {
 	return saveLocalKey(p, "save_backup_before_build", on)
+}
+
+// SaveNexusAutoCheck writes nexus_check_updates into config.local.json under
+// p.Repo. Other keys are kept.
+func SaveNexusAutoCheck(p Paths, on bool) error {
+	return saveLocalKey(p, "nexus_check_updates", on)
 }
 
 // saveLocalKey sets one key in config.local.json, keeping the others.
