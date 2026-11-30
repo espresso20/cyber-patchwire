@@ -130,7 +130,7 @@ func (a *App) root() *cobra.Command {
 		SilenceErrors: true,
 	}
 	root.PersistentFlags().BoolVar(&a.noColor, "no-color", false, "plain output: no colour, ASCII borders (also NO_COLOR)")
-	root.AddCommand(a.statusCmd(), a.modsCmd(), a.buildCmd(), a.launchCmd(), a.resetCmd(), a.doctorCmd(), a.setupCmd(), a.addCmd(), a.savesCmd(), a.logsCmd(), a.profileCmd(), a.nexusCmd(), a.storageCmd(), a.versionCmd())
+	root.AddCommand(a.statusCmd(), a.modsCmd(), a.buildCmd(), a.launchCmd(), a.resetCmd(), a.doctorCmd(), a.setupCmd(), a.addCmd(), a.savesCmd(), a.logsCmd(), a.profileCmd(), a.nexusCmd(), a.storageCmd(), a.versionCmd(), a.compatCmd())
 	return root
 }
 
