@@ -97,6 +97,123 @@ func (s *Store) Restore(id string) (Backup, error) {
 	return b, nil
 }
 
+// checkSaveName rejects a save name that could point outside the save folder.
+func checkSaveName(name string) error {
+	if name == "" || strings.ContainsAny(name, `/\`) || strings.Contains(name, "..") || strings.HasPrefix(name, ".") {
+		return userErrorf("%q is not a save name.", name)
+	}
+	return nil
+}
+
+// RestoreOne replaces the save folder saveName with its copy in backup backupID.
+// No other save folder is touched. It returns the pre-restore backup of the
+// current copy, or a zero Backup when there was no current copy. The order is:
+// refuse while the game runs, check the entries for that save, back up the
+// current saves, unpack the save beside the save folder, then swap it in.
+func (s *Store) RestoreOne(backupID, saveName string) (Backup, error) {
+	if err := checkSaveName(saveName); err != nil {
+		return Backup{}, err
+	}
+	b, err := s.find(backupID)
+	if err != nil {
+		return Backup{}, err
+	}
+	running := s.Running
+	if running == nil {
+		running = DefaultRunning
+	}
+	up, err := running()
+	if err != nil {
+		return Backup{}, userErrorf("Could not check whether Cyberpunk 2077 is running: %w", err)
+	}
+	if up {
+		return Backup{}, ErrGameRunning
+	}
+
+	zr, err := zip.OpenReader(filepath.Join(s.BackupsDir, b.ID+".zip"))
+	if err != nil {
+		return Backup{}, userErrorf("Could not open the backup: %w", err)
+	}
+	defer func() { _ = zr.Close() }()
+
+	noSave := userErrorf("That backup has no save called %s.", saveName)
+	var picked []*zip.File
+	for _, f := range zr.File {
+		if strings.HasPrefix(f.Name, saveName+"/") {
+			picked = append(picked, f)
+		}
+	}
+	if len(picked) == 0 {
+		return Backup{}, noSave
+	}
+	entries, err := checkEntries(picked)
+	if err != nil {
+		return Backup{}, err
+	}
+	if len(entries) == 0 {
+		return Backup{}, noSave
+	}
+
+	live := filepath.Join(s.SavesDir, saveName)
+	var pre Backup
+	if exists(live) {
+		pre, err = s.Create(ReasonPreRestore, saveName)
+		if err != nil && !errors.Is(err, ErrNoSaves) {
+			return Backup{}, userErrorf("Could not back up your current saves first: %w. Nothing was changed.", err)
+		}
+	}
+
+	parent := filepath.Dir(s.SavesDir)
+	if err := os.MkdirAll(parent, 0o755); err != nil {
+		return Backup{}, err
+	}
+	tmp, err := os.MkdirTemp(parent, ".saves-restore-")
+	if err != nil {
+		return Backup{}, err
+	}
+	defer func() { _ = os.RemoveAll(tmp) }()
+	if err := os.Chmod(tmp, 0o755); err != nil {
+		return Backup{}, err
+	}
+	if err := extract(entries, tmp); err != nil {
+		return Backup{}, userErrorf("Could not unpack the backup: %w. Your saves were not changed.", err)
+	}
+	got, err := walk(tmp)
+	if err != nil {
+		return Backup{}, err
+	}
+	if len(got) != len(entries) {
+		return Backup{}, userErrorf("The backup unpacked %d files, expected %d. Your saves were not changed.", len(got), len(entries))
+	}
+
+	if err := os.MkdirAll(s.SavesDir, 0o755); err != nil {
+		return Backup{}, err
+	}
+	aside := ""
+	if exists(live) {
+		stamp := s.now().Format(idTimeLayout)
+		aside = filepath.Join(parent, fmt.Sprintf("%s.replaced-%s", saveName, stamp))
+		for i := 2; exists(aside); i++ {
+			aside = filepath.Join(parent, fmt.Sprintf("%s.replaced-%s-%d", saveName, stamp, i))
+		}
+		if err := s.rename(live, aside); err != nil {
+			return Backup{}, userErrorf("Could not move your current %s aside: %w. Nothing was changed.", saveName, err)
+		}
+	}
+	if err := s.rename(filepath.Join(tmp, saveName), live); err != nil {
+		if aside != "" {
+			if rerr := s.rename(aside, live); rerr != nil {
+				return Backup{}, userErrorf("Restore failed (%w) and your old %s could not be put back. It is in %s.", err, saveName, aside)
+			}
+		}
+		return Backup{}, userErrorf("Could not put the restored %s in place: %w. Your old save was put back.", saveName, err)
+	}
+	if aside != "" {
+		_ = os.RemoveAll(aside)
+	}
+	return pre, nil
+}
+
 func exists(p string) bool {
 	_, err := os.Lstat(p)
 	return err == nil

@@ -1,9 +1,11 @@
 package saves
 
 import (
+	"archive/zip"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -228,4 +230,86 @@ func ListSaves(savesDir string) ([]SaveInfo, error) {
 	}
 	sortSaves(out)
 	return out, nil
+}
+
+// ListBackupSaves reads the saves inside backup backupID without unpacking it.
+// Each top-level folder with a sav.dat is one save. Thumbnails are not read.
+// The list is newest first, as ListSaves sorts it.
+func (s *Store) ListBackupSaves(backupID string) ([]SaveInfo, error) {
+	zipPath, err := s.ZipPath(backupID)
+	if err != nil {
+		return nil, err
+	}
+	zr, err := zip.OpenReader(zipPath)
+	if err != nil {
+		return nil, userErrorf("Could not open the backup: %w", err)
+	}
+	defer func() { _ = zr.Close() }()
+
+	type folder struct {
+		hasSav   bool
+		modified time.Time
+		metas    map[string]*zip.File
+	}
+	folders := map[string]*folder{}
+	for _, f := range zr.File {
+		if f.FileInfo().IsDir() {
+			continue
+		}
+		name, rest, ok := strings.Cut(f.Name, "/")
+		if !ok || name == "" || strings.Contains(rest, "/") {
+			continue
+		}
+		fd := folders[name]
+		if fd == nil {
+			fd = &folder{metas: map[string]*zip.File{}}
+			folders[name] = fd
+		}
+		switch {
+		case rest == "sav.dat":
+			fd.hasSav = true
+			fd.modified = f.Modified
+		case metaNameRE.MatchString(rest):
+			fd.metas[rest] = f
+		}
+	}
+
+	names := make([]string, 0, len(folders))
+	for name := range folders {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+
+	out := []SaveInfo{}
+	for _, name := range names {
+		fd := folders[name]
+		if !fd.hasSav {
+			continue
+		}
+		metaNames := make([]string, 0, len(fd.metas))
+		for n := range fd.metas {
+			metaNames = append(metaNames, n)
+		}
+		best, ok := highestMeta(metaNames)
+		if !ok {
+			out = append(out, buildSave(name, fd.modified, nil, false))
+			continue
+		}
+		data, err := readZipFile(fd.metas[best])
+		if err != nil {
+			return nil, userErrorf("Could not read the backup: %w", err)
+		}
+		out = append(out, buildSave(name, fd.modified, data, true))
+	}
+	sortSaves(out)
+	return out, nil
+}
+
+func readZipFile(f *zip.File) ([]byte, error) {
+	rc, err := f.Open()
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rc.Close() }()
+	return io.ReadAll(rc)
 }
