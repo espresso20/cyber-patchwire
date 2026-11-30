@@ -162,6 +162,11 @@ func source(p config.Paths, id string) Source {
 	}
 	sort.Slice(s.Files, func(i, j int) bool {
 		a, b := s.Files[i], s.Files[j]
+		// Build log names carry their start time, which is what "newest"
+		// means for them, as in build.LastBuildLog.
+		if id == Builds {
+			return a.Name > b.Name
+		}
 		if !a.Modified.Equal(b.Modified) {
 			return a.Modified.After(b.Modified)
 		}
