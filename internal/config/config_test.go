@@ -493,3 +493,27 @@ func TestCompatRefreshDefaultsOnAndRoundTrips(t *testing.T) {
 		t.Fatalf("after on: %v, %v", p.CompatRefresh, err)
 	}
 }
+
+func TestScriptEditorDefaultsToAutoAndRoundTrips(t *testing.T) {
+	repo := t.TempDir()
+	p, err := LoadMode(Dev, repo, noEnv)
+	if err != nil || p.ScriptEditor != EditorAuto {
+		t.Fatalf("absent key must mean auto: %q, %v", p.ScriptEditor, err)
+	}
+	if err := SaveScriptEditor(p, EditorVSCode); err != nil {
+		t.Fatal(err)
+	}
+	if p, err = LoadMode(Dev, repo, noEnv); err != nil || p.ScriptEditor != EditorVSCode || !p.CompatRefresh {
+		t.Fatalf("after vscode: %q, %v", p.ScriptEditor, err)
+	}
+	if err := SaveScriptEditor(p, "emacs"); err == nil {
+		t.Fatal("an unknown editor was saved")
+	}
+	path := filepath.Join(repo, "config.local.json")
+	if err := os.WriteFile(path, []byte(`{"script_editor": "nano"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if p, err = LoadMode(Dev, repo, noEnv); err != nil || p.ScriptEditor != EditorAuto {
+		t.Fatalf("unknown value in file must fall back to auto: %q, %v", p.ScriptEditor, err)
+	}
+}

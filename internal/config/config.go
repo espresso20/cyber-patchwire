@@ -91,6 +91,9 @@ type Paths struct {
 	// CompatRefresh is compat_refresh in config.local.json: download the
 	// works-on-Mac list from GitHub at most once a day. It defaults to true.
 	CompatRefresh bool
+	// ScriptEditor is script_editor in config.local.json: which editor opens a
+	// player-made mod's script. One of the Editor constants. It defaults to auto.
+	ScriptEditor string
 	// DownloadedDir holds the third-party mods the importer installed, one
 	// folder per mod. It sits beside mods/ in both modes.
 	DownloadedDir string
@@ -189,6 +192,7 @@ func build(mode Mode, repo, gameDir, scc, userData, crashReports string) Paths {
 		NexusAutoCheck:         true,
 		SelfUpdateCheck:        true,
 		CompatRefresh:          true,
+		ScriptEditor:           EditorAuto,
 		ConfigDir:              configDir,
 		SettingsFile:           settings,
 		BackupsDir:             backups,
@@ -217,6 +221,21 @@ type localConfig struct {
 	SelfUpdateCheck *bool `json:"selfupdate_check"`
 	// CompatRefresh is a pointer so that an absent key means true.
 	CompatRefresh *bool `json:"compat_refresh"`
+	// ScriptEditor is one of the Editor constants. An absent or unknown value means auto.
+	ScriptEditor string `json:"script_editor"`
+}
+
+// The script editor choices. Auto opens the script in Visual Studio Code when
+// the code command is on PATH, and in the default text editor when it is not.
+const (
+	EditorAuto    = "auto"
+	EditorVSCode  = "vscode"
+	EditorDefault = "default"
+)
+
+// ValidEditor reports whether v is one of the Editor constants.
+func ValidEditor(v string) bool {
+	return v == EditorAuto || v == EditorVSCode || v == EditorDefault
 }
 
 // Load resolves the paths for the repo at repo. It reads config.local.json
@@ -235,6 +254,7 @@ func LoadMode(mode Mode, repo string, env Env) (Paths, error) {
 	nexusAuto := true
 	selfUpdate := true
 	compatRefresh := true
+	scriptEditor := EditorAuto
 
 	data, err := os.ReadFile(filepath.Join(repo, "config.local.json"))
 	switch {
@@ -260,6 +280,9 @@ func LoadMode(mode Mode, repo string, env Env) (Paths, error) {
 		if cfg.CompatRefresh != nil {
 			compatRefresh = *cfg.CompatRefresh
 		}
+		if ValidEditor(cfg.ScriptEditor) {
+			scriptEditor = cfg.ScriptEditor
+		}
 	case !errors.Is(err, fs.ErrNotExist):
 		return Paths{}, fmt.Errorf("read config.local.json: %w", err)
 	}
@@ -280,6 +303,7 @@ func LoadMode(mode Mode, repo string, env Env) (Paths, error) {
 	p.NexusAutoCheck = nexusAuto
 	p.SelfUpdateCheck = selfUpdate
 	p.CompatRefresh = compatRefresh
+	p.ScriptEditor = scriptEditor
 	if v, ok := env("PATCHWIRE_SAVES_DIR"); ok && v != "" {
 		p.SavesDir = ExpandHome(v)
 	}
@@ -314,6 +338,15 @@ func SaveSelfUpdateCheck(p Paths, on bool) error {
 // Other keys are kept.
 func SaveCompatRefresh(p Paths, on bool) error {
 	return saveLocalKey(p, "compat_refresh", on)
+}
+
+// SaveScriptEditor writes script_editor into config.local.json under p.Repo.
+// Other keys are kept. An unknown choice is refused.
+func SaveScriptEditor(p Paths, choice string) error {
+	if !ValidEditor(choice) {
+		return fmt.Errorf("%q is not an editor choice", choice)
+	}
+	return saveLocalKey(p, "script_editor", choice)
 }
 
 // saveLocalKey sets one key in config.local.json, keeping the others.
