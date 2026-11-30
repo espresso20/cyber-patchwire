@@ -20,6 +20,7 @@ import (
 	"github.com/espresso20/cyber-patchwire/internal/modarchive"
 	"github.com/espresso20/cyber-patchwire/internal/mods"
 	"github.com/espresso20/cyber-patchwire/internal/nexus"
+	"github.com/espresso20/cyber-patchwire/internal/notes"
 	"github.com/espresso20/cyber-patchwire/internal/profiles"
 	"github.com/espresso20/cyber-patchwire/internal/saves"
 	"github.com/espresso20/cyber-patchwire/internal/scriptscan"
@@ -147,6 +148,9 @@ type Backend interface {
 	// NewPlayerMods names the player-made mods that no successful build has
 	// recorded yet, enabled or not. It only reads.
 	NewPlayerMods() ([]string, error)
+	// ModNotes is the note and tags kept for each mod. SaveModNotes writes them.
+	ModNotes() (notes.Store, error)
+	SaveModNotes(s notes.Store) error
 	// NewMod makes a player-made mod folder: mod.json and a script.
 	NewMod(name, description string) error
 	// ScriptEditor is the editor choice for player-made scripts, one of the
@@ -266,6 +270,10 @@ type ModInfo struct {
 	// New is true for a player-made mod that no successful build has seen
 	// yet. The row shows NEW.
 	New bool `json:"new"`
+	// Note and Tags are what the player wrote about the mod. They are kept in
+	// the state folder, never in the mod folder.
+	Note string   `json:"note,omitempty"`
+	Tags []string `json:"tags,omitempty"`
 	// Download is the manifest summary of a downloaded mod: version, Nexus id,
 	// kind, source file, install date and files. Absent for bundled mods.
 	Download *mods.DownloadMeta `json:"download,omitempty"`
@@ -305,11 +313,17 @@ func (a *App) ListMods() ([]ModInfo, error) {
 	ups := a.updates(cat)
 	changed := a.changedSet()
 	fresh := a.newSet()
+	kept, err := a.be.ModNotes()
+	if err != nil {
+		return nil, err
+	}
 	out := make([]ModInfo, 0, len(cat.Mods))
 	for _, m := range cat.Mods {
 		info := modInfo(m)
 		info.Changed = changed[m.Name]
 		info.New = fresh[m.Name]
+		e := kept.Get(m.Name)
+		info.Note, info.Tags = e.Note, e.Tags
 		if u, ok := ups[m.Name]; ok {
 			info.Update = &UpdateInfo{Version: u.Version, NexusID: u.NexusID}
 		}

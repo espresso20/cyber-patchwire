@@ -3,6 +3,7 @@ package app
 import (
 	"github.com/espresso20/cyber-patchwire/internal/build"
 	"github.com/espresso20/cyber-patchwire/internal/modwatch"
+	"github.com/espresso20/cyber-patchwire/internal/notes"
 )
 
 // EventModsChanged tells the page that a player-made mod folder changed on
@@ -14,6 +15,12 @@ func (r *Real) ChangedPlayerMods() ([]string, error) { return build.ChangedPlaye
 
 // NewPlayerMods implements Backend.
 func (r *Real) NewPlayerMods() ([]string, error) { return build.NewPlayerMods(r.P) }
+
+// ModNotes implements Backend.
+func (r *Real) ModNotes() (notes.Store, error) { return notes.Load(r.P.ModNotesFile) }
+
+// SaveModNotes implements Backend.
+func (r *Real) SaveModNotes(s notes.Store) error { return s.Save(r.P.ModNotesFile) }
 
 // WatchMods implements Backend. The watch covers the mods folder and each
 // player-made mod folder.
@@ -36,6 +43,8 @@ func (r *Real) WatchMods(onChange func()) (func(), error) {
 
 func (u unavailable) ChangedPlayerMods() ([]string, error) { return nil, u.err }
 func (u unavailable) NewPlayerMods() ([]string, error)     { return nil, u.err }
+func (u unavailable) ModNotes() (notes.Store, error)       { return nil, u.err }
+func (u unavailable) SaveModNotes(notes.Store) error       { return u.err }
 func (u unavailable) WatchMods(func()) (func(), error)     { return nil, u.err }
 
 // StartModWatch watches the player's mod folders while the app runs, and emits
