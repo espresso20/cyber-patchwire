@@ -129,6 +129,13 @@ main { min-width: 0; padding: 0 max(24px, env(safe-area-inset-right, 0px)) 56px 
   animation: glitch .5s steps(1, end) 1;
 }
 .pill[hidden] { display: none; }
+.pill.updated { text-decoration: none; background: linear-gradient(100deg, var(--red), var(--amber)); }
+.gu-block { margin-top: 18px; max-width: 66ch; }
+.gu-block h3 { font: 700 13px var(--font-display); letter-spacing: .16em; text-transform: uppercase; color: var(--cyan); margin-bottom: 4px; }
+.gu-block p { color: var(--dim); font-size: 13.5px; }
+.gu-block .done-line { color: var(--ok); font: 500 12.5px var(--font-mono); margin-top: 6px; }
+.gu-block ul { margin: 8px 0 0 18px; font-size: 13.5px; }
+.gu-note { margin-top: 12px; color: var(--amber); font-size: 13.5px; max-width: 66ch; }
 .actions { display: flex; align-items: center; gap: 12px; }
 .btn {
   --c: 10px; --edge: var(--cyan); --fill: #0C1220; padding: 11px 22px; border: 0; color: var(--cyan);
@@ -289,6 +296,8 @@ ol.todo li::marker { font-family: var(--font-mono); color: var(--amber); }
 .dz-msg .btn { margin-top: 8px; }
 .step-msg { font: 500 12.5px var(--font-mono); margin-top: 10px; color: var(--ok); white-space: pre-line; overflow-wrap: anywhere; }
 .step-msg.bad { color: var(--red); }
+.step-msg.warn { color: var(--amber); }
+.step-msg.plain { color: var(--dim); font-family: inherit; font-size: 13px; }
 .found { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
 .found li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; font: 500 13px var(--font-mono); color: var(--text); overflow-wrap: anywhere; }
 .found li span { flex: 1 1 260px; min-width: 0; }
@@ -406,6 +415,7 @@ ol.todo li::marker { font-family: var(--font-mono); color: var(--amber); }
 .tag.reason-pre-build { color: var(--cyan); }
 .tag.reason-pre-restore { color: var(--amber); }
 .tag.reason-manual { color: var(--ok); }
+.tag.reason-game-update { color: var(--magenta); }
 
 /* ---------- logs ---------- */
 .lg-tabs { display: flex; flex-wrap: wrap; gap: 6px; max-width: 880px; }
@@ -583,6 +593,7 @@ ol.todo li::marker { font-family: var(--font-mono); color: var(--amber); }
           <div class="kv"><span>Mods</span><b id="st-mods">9/9</b></div>
           <div class="kv ok" id="st-build"><span>Build</span><b id="st-build-v">OK</b></div>
           <span class="pill" id="st-pending" hidden>Build pending</span>
+          <a class="pill updated" id="st-updated" href="#setup" hidden>Game updated</a>
           <div class="kv"><span>Time</span><b id="st-time">--:--</b></div>
         </div>
         <div class="actions">
@@ -815,6 +826,10 @@ const api = (function () {
     build: function () { return go().Build(); },
     launch: function () { return go().Launch(); },
     setupSteps: function () { return go().SetupSteps(); },
+    gameUpdate: function () { return go().GameUpdate(); },
+    checkRedscript: function () { return go().CheckRedscript(); },
+    refreshStock: function () { return go().RefreshStock(); },
+    launchWithoutMods: function () { return go().LaunchWithoutMods(); },
     doctorChecks: function () { return go().DoctorChecks(); },
     logLines: function () { return go().LogLines(); },
     scriptConflicts: function () { return go().ScriptConflicts(); },
@@ -901,7 +916,8 @@ if (!NO_DOM) {
       $("st-red").textContent = s.redscript;
       $("st-mods").textContent = s.modsOn + "/" + s.modsTotal;
       const state = s.buildState;
-      $("st-pending").hidden = state !== "pending";
+      $("st-pending").hidden = state !== "pending" || !!s.gameUpdated;
+      $("st-updated").hidden = !s.gameUpdated;
       $("st-build").hidden = state === "pending";
       $("st-build").className = "kv " + (state === "failed" ? "bad" : state === "never" ? "none" : "ok");
       $("st-build-v").textContent = state === "failed" ? "FAILED" : state === "never" ? "NONE" : "OK";
@@ -1460,6 +1476,7 @@ if (!NO_DOM) {
   /* --- setup --- */
   const STATE_TEXT = { done: "Done", needed: "Needed", blocked: "Blocked", unknown: "Unknown" };
   let openStep = null;
+  let guOpened = false; // the Game update step opens by itself once
   let found = null; // candidates from the last "Find the game", kept across redraws
   let setupMsg = null; // {text, bad}: the outcome of the last fix, shown above the list
 
@@ -1529,8 +1546,74 @@ if (!NO_DOM) {
     return h("div", {}, ask, h("div", { class: "step-actions" }, first, go, cancel), box);
   }
 
+  // The Game update step: check redscript, refresh the stock backup, rebuild, or play without mods.
+  function gameUpdateUI() {
+    const root = h("div", {});
+    const intro = h("p", { class: "what" });
+    const note = h("p", { class: "gu-note", hidden: true });
+    root.append(intro, note);
+    function block(title, text, label, go) {
+      const msg = h("div", { class: "step-msg", role: "status" });
+      const extra = h("div", {});
+      const btn = h("button", { class: "btn small cut gl", type: "button" }, h("span", { class: "gt", text: label }));
+      btn.addEventListener("click", function () { go(btn, msg, extra); });
+      const el = h("div", { class: "gu-block" }, h("h3", { text: title }), h("p", { text: text }), h("div", { class: "step-actions" }, btn), msg, extra);
+      root.appendChild(el);
+      return { btn: btn, msg: msg, el: el };
+    }
+    block("Check redscript", "Compares your redscript with the versions known to work with this game, and with the newest release when you are online.", "Check redscript", async function (btn, msg, extra) {
+      btn.disabled = true; stepMsg(msg, "Checking\u2026", false); extra.textContent = "";
+      try {
+        const c = await api.checkRedscript();
+        stepMsg(msg, c.message, false); msg.classList.toggle("warn", c.level === "warn");
+        if (c.release) extra.appendChild(h("div", { class: "step-actions" }, h("button", { class: "btn small ghost cut gl", type: "button", onclick: function () { api.openURL(c.release); } }, h("span", { class: "gt", text: "Open the release page" }))));
+        if (c.canInstall) extra.appendChild(installUI());
+      } catch (e) { stepMsg(msg, msgOf(e), true); }
+      btn.disabled = false;
+    });
+    const stock = block("Refresh the stock backup", "The stock backup is PatchWire's copy of the game's original scripts. If the update replaced the scripts, PatchWire keeps the old backup under its old version and backs up the new files. If the update left them alone, the old backup stays.", "Refresh stock backup", async function (btn, msg) {
+      btn.disabled = true; stepMsg(msg, "Refreshing\u2026", false);
+      try { const r = await api.refreshStock(); await afterSetupFix(r.line); }
+      catch (e) { btn.disabled = false; stepMsg(msg, msgOf(e), true); }
+    });
+    const rebuild = block("Rebuild", "Builds your enabled mods against the new game files. A successful build ends the update and turns Build and Launch back on.", "Build now", function () { runJob("build"); });
+    rebuild.btn.disabled = true;
+    block("Launch without mods", "Restores the game's original scripts and starts the game with no mods, so you can play before the mods work again.", "Launch without mods", async function (btn, msg, extra) {
+      extra.textContent = ""; stepMsg(msg, "", false);
+      let lines;
+      try { lines = await api.resetPreview(); } catch (e) { stepMsg(msg, msgOf(e), true); return; }
+      btn.hidden = true;
+      const ok = h("button", { class: "btn small cut gl", type: "button" }, h("span", { class: "gt", text: "Confirm and launch" }));
+      const no = h("button", { class: "btn small ghost cut gl", type: "button" }, h("span", { class: "gt", text: "Cancel" }));
+      extra.append(h("p", { text: "This restores the game's original scripts and removes the mod scripts from the game folder:" }), h("ul", {}, ...lines.map(function (l) { return h("li", { text: l }); })), h("div", { class: "step-actions" }, ok, no));
+      ok.focus();
+      no.addEventListener("click", function () { extra.textContent = ""; btn.hidden = false; btn.focus(); });
+      ok.addEventListener("click", async function () {
+        ok.disabled = true; no.disabled = true; stepMsg(msg, "Restoring\u2026", false);
+        try {
+          const r = await api.launchWithoutMods();
+          extra.textContent = ""; btn.hidden = false;
+          stepMsg(msg, [r.line].concat(r.output || []).join("\n"), false);
+          refreshStatus(); refreshBadges();
+        } catch (e) { extra.textContent = ""; btn.hidden = false; stepMsg(msg, msgOf(e), true); }
+      });
+    });
+    api.gameUpdate().then(function (g) {
+      intro.textContent = g.pending ? "Build and Launch are paused until these steps are done." + (g.savesBackup ? " Your saves were backed up when PatchWire saw the update. The backup is on the Saves screen." : "") : "";
+      if (g.note) { note.textContent = g.note; note.hidden = false; }
+      if (g.stock) {
+        stock.btn.disabled = true;
+        stock.el.appendChild(h("div", { class: "done-line", text: g.stock === "new" ? "Done. The new scripts are the stock backup." : "Done. The old stock backup stays." }));
+      }
+      rebuild.btn.disabled = !g.stock;
+      if (!g.stock) rebuild.el.appendChild(h("div", { class: "step-msg plain", text: "Refresh the stock backup first." }));
+    }, function (e) { intro.textContent = msgOf(e); });
+    return root;
+  }
+
   async function renderSetup() {
     const steps = await api.setupSteps();
+    if (!guOpened && steps.some(function (s) { return s.key === "game_update"; })) { guOpened = true; openStep = "game_update"; }
     const done = steps.filter(function (s) { return s.state === "done"; }).length;
     setBadge("badge-setup", steps.length - done);
     $("setup-summary").textContent = "";
@@ -1539,7 +1622,7 @@ if (!NO_DOM) {
     sm.textContent = setupMsg ? setupMsg.text : ""; sm.style.color = setupMsg && setupMsg.bad ? "var(--red)" : "";
     const list = $("setup-list"); list.textContent = "";
     steps.forEach(function (s, i) {
-      const expandable = !!(s.todo || s.what || s.action === "find_game" || s.action === "install_redscript");
+      const expandable = !!(s.todo || s.what || s.key === "game_update" || s.action === "find_game" || s.action === "install_redscript");
       const isOpen = expandable && openStep === s.key;
       const stateTag = h("span", { class: "state " + s.state, text: STATE_TEXT[s.state] || "Needed" });
       const head = h("button", { class: "step-btn gl", type: "button", "aria-expanded": String(isOpen), "aria-controls": "step-" + s.key, disabled: !expandable },
@@ -1547,8 +1630,8 @@ if (!NO_DOM) {
         h("span", { class: "step-title gt", text: s.title }), stateTag,
         h("span", { class: "step-detail", text: s.detail }));
       const body = h("div", { class: "step-body", id: "step-" + s.key, hidden: !isOpen });
-      if (s.what) body.appendChild(h("p", { class: "what", text: s.what }));
-      if (s.todo) body.appendChild(h("ol", { class: "todo" }, ...s.todo.map(function (t) { return h("li", { text: t }); })));
+      if (s.what && s.key !== "game_update") body.appendChild(h("p", { class: "what", text: s.what }));
+      if (s.todo && s.key !== "game_update") body.appendChild(h("ol", { class: "todo" }, ...s.todo.map(function (t) { return h("li", { text: t }); })));
       if (s.copy) {
         const input = h("input", { id: "copy-text", type: "text", readonly: true, value: s.copy, "aria-label": "Launch option to copy" });
         const live = h("div", { class: "live", role: "status" });
@@ -1569,6 +1652,8 @@ if (!NO_DOM) {
         });
         body.appendChild(h("div", { class: "copybox" }, input, btn));
         body.appendChild(live);
+      } else if (s.key === "game_update") {
+        body.appendChild(gameUpdateUI());
       } else if (s.action === "build") {
         body.appendChild(h("button", { class: "btn small cut gl", type: "button", onclick: function () { runJob("build"); } }, h("span", { class: "gt", text: "Build now" })));
       } else if (s.action === "find_game") {
@@ -1686,7 +1771,7 @@ if (!NO_DOM) {
   }
 
   /* --- saves --- */
-  const REASON_TEXT = { "manual": "Manual", "pre-build": "Before build", "pre-restore": "Before restore" };
+  const REASON_TEXT = { "manual": "Manual", "pre-build": "Before build", "pre-restore": "Before restore", "game-update": "After game update" };
   // Decimal units, like Finder and the build line.
   function bytesText(n) {
     const units = ["B", "KB", "MB", "GB", "TB"];
@@ -2050,6 +2135,9 @@ if (!NO_DOM) {
     if (ui.mods.length) select(firstId(), false);
     else { $("mod-list").appendChild(h("li", { class: "dim", text: "No mods found in the mods folder." })); $("detail").textContent = ""; }
     loadConflicts();
+    // A new game version is noticed here, once: the saves are backed up and the strip says so.
+    try { await api.gameUpdate(); }
+    catch (e) { notice("Could not back up your saves after the game update. " + msgOf(e), true); }
     await refreshStatus();
     refreshBadges();
     route();

@@ -46,6 +46,7 @@ const HELP_PAGES = [
 <li>Click <span class="chip">Launch</span> to start the game.</li>
 </ol>
 <p>If anything changed, <span class="chip">Launch</span> builds before it starts the game through Steam, so you don't have to click Build first. If that build fails, the game doesn't start.</p>
+<p>After a game update, Build and Launch stop until you finish the <span class="chip">Game update</span> step in Setup. See <a href="#help/after-a-game-update">After a game update</a>.</p>
 <p>The <span class="chip">Build</span> box in the strip shows <span class="chip">OK</span> after a successful build, <span class="chip">FAILED</span> after a failed one, and <span class="chip">NONE</span> until you've built once.</p>
 <div class="hp-call warn"><span class="hp-ctag">HEADS UP</span><div>When a build fails, open <a href="#doctor" class="hp-go">Doctor</a> and read the red lines in the last build log. <a href="#help/doctor-and-fixing-problems">Doctor and fixing problems</a> has more on reading Doctor.</div></div>
 <div class="hp-call tip"><span class="hp-ctag">TIP</span><div>PatchWire backs up your saves before each build. See <a href="#help/save-backups">Save backups</a>.</div></div>
@@ -217,7 +218,7 @@ const HELP_PAGES = [
 <li>Optionally, type a label of up to 60 characters, such as "before the Arasaka heist".</li>
 <li>Click <span class="chip">Back up now</span>.</li>
 </ol>
-<p>PatchWire never deletes manual backups or <span class="chip">Before restore</span> backups on its own.</p>
+<p>PatchWire never deletes manual backups, <span class="chip">Before restore</span> backups or <span class="chip">After game update</span> backups on its own. See <a href="#help/after-a-game-update">After a game update</a>.</p>
 <h3>Restoring a backup</h3>
 <ol>
 <li>Quit Cyberpunk 2077. PatchWire won't restore while the game is running.</li>
@@ -230,8 +231,44 @@ const HELP_PAGES = [
 `
   },
   {
-    id: "doctor-and-fixing-problems",
+    id: "after-a-game-update",
     shard: "10",
+    group: "KEEPING SAFE",
+    title: "After a game update",
+    body: `
+<p class="hp-lead">When Steam changes the game's version, PatchWire pauses Build and Launch until you update it for the new version.</p>
+<h3>What PatchWire does when it sees an update</h3>
+<p>PatchWire compares the game's version with the version recorded with the stock backup. It checks when the app starts, before every build and launch, and in <a href="#doctor" class="hp-go">Doctor</a>. When the versions differ:</p>
+<ul>
+<li>It backs up your saves, once for each new version. The backup shows as <span class="chip">After game update</span> on <a href="#saves" class="hp-go">Saves</a>, and PatchWire never deletes it on its own.</li>
+<li>The strip shows <span class="chip">GAME UPDATED</span>.</li>
+<li>Build and Launch stop with the message "Cyberpunk updated to X (was Y). Open Setup to update PatchWire for it."</li>
+<li>Doctor shows <span class="chip">Fail</span> on the game version, and Setup gets a <span class="chip">Game update</span> step at the top.</li>
+</ul>
+<h3>Updating PatchWire for the new version</h3>
+<p>The <span class="chip">Game update</span> step in <a href="#setup" class="hp-go">Setup</a> opens by itself. Work through its three parts in order.</p>
+<ol>
+<li>Click <span class="chip">Check redscript</span>. PatchWire compares your redscript with the versions known to work with this game. Right now it knows one pair: redscript 1.0.2 with game 2.5.0. PatchWire reads your redscript version from the last build log, so it can't tell before your first build. When you're online it also asks GitHub for the newest redscript release, and it shows the release page if there is a newer one. The install button appears only for redscript 1.0.2, the one release PatchWire can check against a checksum.</li>
+<li>Click <span class="chip">Refresh stock backup</span>. The stock backup is PatchWire's copy of the game's original scripts, and PatchWire never puts a backup from an older game over a newer one. It looks at the game's script file and picks one of three outcomes:
+<ul>
+<li>The update replaced the scripts. PatchWire keeps the old backup as <span class="chip">final.redscripts.stock.&lt;old version&gt;</span> in its backups folder and backs up the new scripts. It also moves an old <span class="chip">final.redscripts.bk</span> there, as <span class="chip">final.redscripts.bk.&lt;old version&gt;</span>.</li>
+<li>The update left the scripts alone, because the file still holds PatchWire's last build or the old stock. The old backup stays.</li>
+<li>Anything else, such as a missing script file, a stock backup that doesn't match its record, or a script file that another tool built. PatchWire changes nothing and says what to check. Verify the game files in Steam, then try again.</li>
+</ul></li>
+<li>Click <span class="chip">Build now</span>. The build compiles your mods again even if nothing changed. When it succeeds, the update is finished, the strip clears and Build and Launch work again. If it fails, the step stays open.</li>
+</ol>
+<p>PatchWire has been tested with game 2.5.0 only. For another version, Setup says so, and the steps above still work.</p>
+<h3>Playing without mods</h3>
+<p><span class="chip">Launch without mods</span> in the Game update step restores the game's original scripts and starts the game through Steam, with no build. It lists what it will do and waits for <span class="chip">Confirm and launch</span>. If the stock backup hasn't been refreshed yet, it does that first.</p>
+<h3>In the terminal</h3>
+<p><span class="chip">patchwire status</span> shows the update. <span class="chip">patchwire setup game-update</span> runs the same three steps and asks before each one. Add <span class="chip">--yes</span> to answer yes to every question.</p>
+<div class="hp-call warn"><span class="hp-ctag">HEADS UP</span><div>Reset and Uninstall refuse to put back a stock backup from an older game version. Refresh the stock backup first.</div></div>
+<div class="hp-call tip"><span class="hp-ctag">TIP</span><div>A game update can break mods that worked before. If the game crashes after you rebuild, use <a href="#help/doctor-and-fixing-problems">Doctor</a> to find out why.</div></div>
+`
+  },
+  {
+    id: "doctor-and-fixing-problems",
+    shard: "11",
     group: "KEEPING SAFE",
     title: "Doctor and fixing problems",
     body: `
@@ -255,7 +292,7 @@ const HELP_PAGES = [
 <li><strong>archive overlaps.</strong> Two archive mods, or a mod and a file of yours, replace the same game files. This is information. See <a href="#help/when-mods-conflict">When mods conflict</a>.</li>
 <li><strong>foreign scripts, archive files.</strong> Files you added yourself. See <a href="#help/files-you-put-in-yourself">Files you put in yourself</a>.</li>
 <li><strong>mod folders.</strong> A mod has a problem and was skipped. The result names the mod and the problem.</li>
-<li><strong>game version.</strong> The game's version differs from the one recorded with the stock backup, usually after a game update. PatchWire has been tested with 2.5.0 only.</li>
+<li><strong>game version.</strong> Fail means the game's version differs from the one recorded with the stock backup, usually after a game update. Builds are paused. See <a href="#help/after-a-game-update">After a game update</a>. Otherwise PatchWire has been tested with 2.5.0 only.</li>
 <li><strong>free disk space.</strong> The game's disk has less than 2 GB free.</li>
 <li><strong>Steam.</strong> Steam isn't running. Start it before you click Launch.</li>
 <li><strong>steam launch options.</strong> <span class="chip nw">-skipStartScreen</span> isn't set. This is optional; see the Setup steps.</li>
@@ -269,7 +306,7 @@ const HELP_PAGES = [
   },
   {
     id: "reading-logs",
-    shard: "11",
+    shard: "12",
     group: "KEEPING SAFE",
     title: "Reading logs",
     body: `
@@ -309,7 +346,7 @@ const HELP_PAGES = [
   },
   {
     id: "reset-and-uninstall",
-    shard: "12",
+    shard: "13",
     group: "KEEPING SAFE",
     title: "Reset and uninstall",
     body: `
@@ -318,7 +355,7 @@ const HELP_PAGES = [
 <p>Click <span class="chip">Reset to stock</span>. PatchWire lists what it will do, then waits for you to click <span class="chip">Confirm reset</span>. The button disappears after 5 seconds if you don't click it.</p>
 <p><strong>Reset removes:</strong></p>
 <ul>
-<li>The mod-built scripts in the game. PatchWire puts back the originals from the stock backup.</li>
+<li>The mod-built scripts in the game. PatchWire puts back the originals from the stock backup. After a game update it refuses until the stock backup is refreshed.</li>
 <li>The <span class="chip">patchwire</span> folder in the game's <span class="chip">r6/scripts</span> folder.</li>
 <li>The <span class="chip">final.redscripts.bk</span> file.</li>
 <li>The archive files that PatchWire placed in the game. Other archive files stay.</li>
