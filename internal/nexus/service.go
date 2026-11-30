@@ -17,6 +17,7 @@ import (
 	"github.com/espresso20/cyber-patchwire/internal/actionlog"
 	"github.com/espresso20/cyber-patchwire/internal/config"
 	"github.com/espresso20/cyber-patchwire/internal/keychain"
+	"github.com/espresso20/cyber-patchwire/internal/mods"
 )
 
 // CheckInterval is how often the automatic check runs.
@@ -28,6 +29,17 @@ type Installed struct {
 	NexusID int
 	Title   string
 	Version string
+}
+
+// InstalledFrom lists the downloaded mods in cat that have a Nexus id.
+func InstalledFrom(cat mods.Catalog) []Installed {
+	var out []Installed
+	for _, m := range cat.Mods {
+		if m.Downloaded && m.Download != nil && m.Download.NexusID != 0 {
+			out = append(out, Installed{ID: m.Name, NexusID: m.Download.NexusID, Title: m.Title, Version: m.Download.Version})
+		}
+	}
+	return out
 }
 
 // Entry is what the last check learned about one mod.

@@ -75,22 +75,12 @@ type StorageFreed struct {
 	Bytes int64 `json:"bytes"`
 }
 
-func installedFor(cat mods.Catalog) []nexus.Installed {
-	var out []nexus.Installed
-	for _, m := range cat.Mods {
-		if m.Downloaded && m.Download != nil && m.Download.NexusID != 0 {
-			out = append(out, nexus.Installed{ID: m.Name, NexusID: m.Download.NexusID, Title: m.Title, Version: m.Download.Version})
-		}
-	}
-	return out
-}
-
 func (a *App) updates(cat mods.Catalog) map[string]nexus.Update {
 	svc := a.be.Nexus()
 	if svc == nil {
 		return map[string]nexus.Update{}
 	}
-	return svc.Updates(installedFor(cat))
+	return svc.Updates(nexus.InstalledFrom(cat))
 }
 
 var errNoNexus = errors.New("Nexus updates are not available here")
@@ -167,7 +157,7 @@ func (a *App) CheckModUpdates() (CheckSummary, error) {
 	if err != nil {
 		return CheckSummary{}, err
 	}
-	res, err := svc.Check(context.Background(), installedFor(cat))
+	res, err := svc.Check(context.Background(), nexus.InstalledFrom(cat))
 	if err != nil {
 		if errors.Is(err, nexus.ErrNoKey) {
 			return CheckSummary{}, errors.New("add your Nexus key first")

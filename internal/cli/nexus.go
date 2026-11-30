@@ -1,0 +1,235 @@
+package cli
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"strings"
+	"time"
+
+	"github.com/spf13/cobra"
+	"golang.org/x/term"
+
+	"github.com/espresso20/cyber-patchwire/internal/importer"
+	"github.com/espresso20/cyber-patchwire/internal/nexus"
+	"github.com/espresso20/cyber-patchwire/internal/profiles"
+	"github.com/espresso20/cyber-patchwire/internal/saves"
+	"github.com/espresso20/cyber-patchwire/internal/storage"
+)
+
+var errNoKeychain = errors.New("the Keychain is not available here")
+
+// nexusSvc is the Nexus service over a.Keys. With no Keys it refuses, so a
+// test that forgets to set one cannot reach the real Keychain.
+func (a *App) nexusSvc() (*nexus.Service, error) {
+	if a.Keys == nil {
+		return nil, errNoKeychain
+	}
+	svc := nexus.NewService(a.Paths, a.Keys, profiles.AppVersion)
+	svc.Client.Base = a.NexusBase
+	return svc, nil
+}
+
+func (a *App) nexusCmd() *cobra.Command {
+	c := &cobra.Command{
+		Use:   "nexus",
+		Short: "your Nexus Mods key and update checks",
+		Args:  cobra.NoArgs,
+		RunE:  func(*cobra.Command, []string) error { return a.nexusStatus() },
+	}
+	key := &cobra.Command{
+		Use:   "key",
+		Short: "store or remove your Nexus personal API key in the macOS Keychain",
+		Args:  cobra.NoArgs,
+	}
+	key.AddCommand(
+		&cobra.Command{
+			Use:   "set",
+			Short: "read a key from standard input, check it with Nexus Mods and store it",
+			Long: "Reads the key from standard input without showing it, so it never appears on a command line. " +
+				"The key is checked with Nexus Mods and stored in the macOS Keychain only when Nexus accepts it.",
+			Args: cobra.NoArgs,
+			RunE: func(*cobra.Command, []string) error { return a.nexusKeySet() },
+		},
+		&cobra.Command{
+			Use:   "remove",
+			Short: "delete the key from the Keychain",
+			Args:  cobra.NoArgs,
+			RunE: func(*cobra.Command, []string) error {
+				svc, err := a.nexusSvc()
+				if err != nil {
+					return err
+				}
+				if err := svc.RemoveKey(); err != nil {
+					return err
+				}
+				a.say("The Nexus key is removed from your Keychain.")
+				return nil
+			},
+		},
+	)
+	c.AddCommand(key, &cobra.Command{
+		Use:   "status",
+		Short: "say whether a key is stored and when mods were last checked",
+		Args:  cobra.NoArgs,
+		RunE:  func(*cobra.Command, []string) error { return a.nexusStatus() },
+	})
+	return c
+}
+
+// readSecret reads one line without echo from a terminal, or plain from a pipe.
+func (a *App) readSecret() (string, error) {
+	in := a.Stdin
+	if in == nil {
+		in = os.Stdin
+	}
+	if term.IsTerminal(int(in.Fd())) {
+		_, _ = fmt.Fprint(a.Err, "Nexus personal API key (input is hidden): ")
+		b, err := term.ReadPassword(int(in.Fd()))
+		_, _ = fmt.Fprintln(a.Err)
+		return string(b), err
+	}
+	line, err := a.In.ReadString('\n')
+	if err != nil && line == "" {
+		return "", errors.New("no key was given on standard input")
+	}
+	return strings.TrimSpace(line), nil
+}
+
+func (a *App) nexusKeySet() error {
+	svc, err := a.nexusSvc()
+	if err != nil {
+		return err
+	}
+	key, err := a.readSecret()
+	if err != nil {
+		return err
+	}
+	acct, err := svc.SaveKey(context.Background(), key)
+	if err != nil {
+		return err
+	}
+	a.say("Signed in as " + acct.Name + " · " + accountKind(acct))
+	a.say("The key is stored in your Keychain. It is only sent to Nexus Mods.")
+	return nil
+}
+
+func accountKind(a nexus.Account) string {
+	if a.Premium {
+		return "Premium"
+	}
+	return "Free"
+}
+
+func (a *App) nexusStatus() error {
+	svc, err := a.nexusSvc()
+	if err != nil {
+		return err
+	}
+	st := svc.Status()
+	switch {
+	case st.KeyError != "":
+		a.say("Key: could not read the Keychain (" + st.KeyError + ")")
+	case !st.HasKey:
+		a.say("Key: none stored. Add one with: patchwire nexus key set")
+	case st.Account != nil:
+		a.say("Key: stored. Signed in as " + st.Account.Name + " · " + accountKind(*st.Account))
+	default:
+		a.say("Key: stored")
+	}
+	a.say("Update checks: " + map[bool]string{true: "on, once a day", false: "off"}[a.Paths.NexusAutoCheck])
+	if st.LastChecked.IsZero() {
+		a.say("Last checked: never")
+	} else {
+		a.say("Last checked: " + st.LastChecked.Local().Format("2006-01-02 15:04"))
+	}
+	return nil
+}
+
+func (a *App) updatesCmd() *cobra.Command {
+	var check bool
+	c := &cobra.Command{
+		Use:   "updates",
+		Short: "list downloaded mods that have a newer version on Nexus Mods",
+		Long: "Lists what the last check found. With --check, asks Nexus Mods first (needs a stored key). " +
+			"To update a mod, download the new version into your mods folder and add it again.",
+		Args: cobra.NoArgs,
+		RunE: func(*cobra.Command, []string) error { return a.modsUpdates(check) },
+	}
+	c.Flags().BoolVar(&check, "check", false, "ask Nexus Mods now")
+	return c
+}
+
+func (a *App) modsUpdates(check bool) error {
+	svc, err := a.nexusSvc()
+	if err != nil {
+		return err
+	}
+	cat, err := importer.Discover(a.Paths)
+	if err != nil {
+		return err
+	}
+	installed := nexus.InstalledFrom(cat)
+	if !svc.Status().HasKey {
+		if check {
+			return errors.New("no Nexus key is stored. Add one with: patchwire nexus key set")
+		}
+		a.say("No Nexus key is stored, so no update checks run. Add one with: patchwire nexus key set")
+		return nil
+	}
+	if check {
+		res, err := svc.Check(context.Background(), installed)
+		if err != nil {
+			return err
+		}
+		a.say(fmt.Sprintf("Checked %d of %d mods.", res.Checked, len(installed)))
+		if res.Failed > 0 {
+			a.say(fmt.Sprintf("%d could not be checked.", res.Failed))
+		}
+		if res.Stopped != "" {
+			a.say(res.Stopped)
+		}
+	}
+	ups := svc.Updates(installed)
+	if len(ups) == 0 {
+		a.say("No updates found.")
+		return nil
+	}
+	for _, m := range installed {
+		if u, ok := ups[m.ID]; ok {
+			a.say(fmt.Sprintf("%s: installed %s, Nexus has %s. https://www.nexusmods.com/%s/mods/%d?tab=files", m.Title, orUnknown(m.Version), u.Version, nexus.Game, m.NexusID))
+		}
+	}
+	a.say("Download the new version into your mods folder, then add it with: patchwire add")
+	return nil
+}
+
+func orUnknown(v string) string {
+	if v == "" {
+		return "unknown"
+	}
+	return v
+}
+
+func (a *App) storageCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "storage",
+		Short: "show how much disk PatchWire uses",
+		Args:  cobra.NoArgs,
+		RunE: func(*cobra.Command, []string) error {
+			for _, it := range storage.Report(a.Paths) {
+				size := saves.FormatBytes(it.Bytes)
+				if !it.Exists {
+					size = "none yet"
+				}
+				a.say(fmt.Sprintf("%-16s %10s  %s", it.Title, size, saves.Tilde(it.Dir)))
+			}
+			plan := storage.OldBuildLogs(a.Paths, time.Now(), storage.LogAge)
+			if len(plan.Paths) > 0 {
+				a.say(fmt.Sprintf("%d build logs older than 30 days could be deleted in the app (Settings), freeing %s.", len(plan.Paths), saves.FormatBytes(plan.Bytes)))
+			}
+			return nil
+		},
+	}
+}

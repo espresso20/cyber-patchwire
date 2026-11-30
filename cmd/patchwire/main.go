@@ -11,6 +11,7 @@ import (
 	"github.com/espresso20/cyber-patchwire/internal/cli"
 	"github.com/espresso20/cyber-patchwire/internal/config"
 	"github.com/espresso20/cyber-patchwire/internal/game"
+	"github.com/espresso20/cyber-patchwire/internal/keychain"
 	"github.com/espresso20/cyber-patchwire/internal/tui"
 	"github.com/espresso20/cyber-patchwire/internal/ui"
 	"golang.org/x/term"
@@ -45,6 +46,7 @@ func run() int {
 		Err:      os.Stderr,
 		Compiler: build.ExecCompiler{},
 		Opener:   game.OpenCommand{},
+		Keys:     keychain.New(),
 	}
 	interactive := isTerminal(os.Stdin) && isTerminal(os.Stdout)
 	if len(rest) == 0 {

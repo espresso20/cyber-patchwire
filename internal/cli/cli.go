@@ -21,6 +21,7 @@ import (
 	"github.com/espresso20/cyber-patchwire/internal/doctor"
 	"github.com/espresso20/cyber-patchwire/internal/game"
 	"github.com/espresso20/cyber-patchwire/internal/importer"
+	"github.com/espresso20/cyber-patchwire/internal/keychain"
 	"github.com/espresso20/cyber-patchwire/internal/modarchive"
 	"github.com/espresso20/cyber-patchwire/internal/mods"
 	"github.com/espresso20/cyber-patchwire/internal/saves"
@@ -65,6 +66,13 @@ type App struct {
 	// SavesRunning says whether the game runs, for saves restore. Nil means a
 	// real process check.
 	SavesRunning func() (bool, error)
+	// Keys keeps the Nexus key. main sets the real Keychain. Nil means the
+	// Nexus commands refuse, so tests never reach the real Keychain.
+	Keys keychain.Store
+	// NexusBase replaces the Nexus API address. Only tests set it.
+	NexusBase string
+	// Stdin is where `nexus key set` reads the key. Nil means os.Stdin.
+	Stdin *os.File
 	// noColor is the --no-color flag.
 	noColor bool
 }
@@ -119,7 +127,7 @@ func (a *App) root() *cobra.Command {
 		SilenceErrors: true,
 	}
 	root.PersistentFlags().BoolVar(&a.noColor, "no-color", false, "plain output: no colour, ASCII borders (also NO_COLOR)")
-	root.AddCommand(a.statusCmd(), a.modsCmd(), a.buildCmd(), a.launchCmd(), a.resetCmd(), a.doctorCmd(), a.setupCmd(), a.addCmd(), a.savesCmd(), a.logsCmd(), a.profileCmd())
+	root.AddCommand(a.statusCmd(), a.modsCmd(), a.buildCmd(), a.launchCmd(), a.resetCmd(), a.doctorCmd(), a.setupCmd(), a.addCmd(), a.savesCmd(), a.logsCmd(), a.profileCmd(), a.nexusCmd(), a.storageCmd())
 	return root
 }
 
@@ -350,6 +358,7 @@ func (a *App) modsCmd() *cobra.Command {
 		a.removeCmd(),
 		a.conflictsCmd(),
 		a.overlapsCmd(),
+		a.updatesCmd(),
 	)
 	return c
 }
