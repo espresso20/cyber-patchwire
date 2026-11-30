@@ -670,6 +670,9 @@ type BuildResult struct {
 	Problems []ProblemInfo `json:"problems"`
 	// Conflicts are the script conflicts found before the compile.
 	Conflicts []ConflictInfo `json:"conflicts"`
+	// Changes is what changed since the last successful build, one sentence
+	// each. Set only when the build succeeded.
+	Changes []string `json:"changes"`
 }
 
 // session answers the build code's questions. The desktop app never confirms
@@ -785,6 +788,7 @@ func (a *App) describe(res build.Result, sess *session) BuildResult {
 	case "ok":
 		out.OK = true
 		out.Line = build.SlottedLine(out.Mods, res.Warnings)
+		out.Changes = build.ChangeLines(res.Changes)
 	case "skipped":
 		out.OK, out.Skipped = true, true
 		out.Line = fmt.Sprintf("Nothing changed. %s already slotted.", plural(out.Mods, "mod"))

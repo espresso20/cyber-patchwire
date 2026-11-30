@@ -532,3 +532,17 @@ func TestModNoteAndTagCommands(t *testing.T) {
 		t.Fatalf("clear note: exit %d, output %s", code, out)
 	}
 }
+
+func TestBuildPrintsWhatChanged(t *testing.T) {
+	h := newHarness(t, "")
+	code, out, _ := h.run("build")
+	if code != 0 || !strings.Contains(out, "First build. 1 mod enabled.") {
+		t.Fatalf("first build: exit %d, output %s", code, out)
+	}
+	write(t, filepath.Join(h.p.ModsDir, "plain", "mod.json"), `{"description": "plain", "enabled": true}`)
+	write(t, filepath.Join(h.p.ModsDir, "plain", "plain.reds"), "// plain")
+	code, out, _ = h.run("build")
+	if code != 0 || !strings.Contains(out, "Added plain.") {
+		t.Fatalf("second build: exit %d, output %s", code, out)
+	}
+}

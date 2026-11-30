@@ -15,8 +15,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/espresso20/cyber-patchwire/internal/build"
 	"github.com/espresso20/cyber-patchwire/internal/config"
 	"github.com/espresso20/cyber-patchwire/internal/doctor"
+	"github.com/espresso20/cyber-patchwire/internal/state"
 )
 
 // The four sources, as the page and the CLI name them.
@@ -243,7 +245,24 @@ func Read(p config.Paths, id, file string, maxLines int) (Reading, error) {
 	if id == Crashes && filepath.Ext(path) == ".ips" {
 		r.Facts = ipsFacts(path)
 	}
+	if id == Builds {
+		r.Facts = buildFacts(p, path)
+	}
 	return r, nil
+}
+
+// buildFacts gives the build log of the last successful build what changed
+// since the build before it. Other build logs get none.
+func buildFacts(p config.Paths, path string) []Fact {
+	st, err := state.Load(p.StateFile)
+	if err != nil {
+		return nil
+	}
+	sum := st.LastSummary()
+	if sum == nil || sum.LogPath == "" || filepath.Clean(sum.LogPath) != filepath.Clean(path) {
+		return nil
+	}
+	return []Fact{{Label: "What changed", Value: strings.Join(build.ChangeLines(sum), " ")}}
 }
 
 // prettyIPS spreads the body of an .ips report over several lines, since the

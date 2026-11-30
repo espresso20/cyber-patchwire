@@ -13,10 +13,10 @@ import (
 func (t Theme) BuildPanel(res build.Result) string {
 	switch res.Status {
 	case "ok":
-		return t.Panel("Build", []string{
-			build.SlottedLine(len(res.Enabled), res.Warnings),
-			fmt.Sprintf("Duration %.1fs", res.Duration.Seconds()),
-		}, OK)
+		lines := []string{build.SlottedLine(len(res.Enabled), res.Warnings)}
+		lines = append(lines, build.ChangeLines(res.Changes)...)
+		lines = append(lines, fmt.Sprintf("Duration %.1fs", res.Duration.Seconds()))
+		return t.Panel("Build", lines, OK)
 	case "skipped":
 		return t.Panel("Build", []string{"Up to date. Your chrome is already slotted."}, Accent)
 	case "failed":
