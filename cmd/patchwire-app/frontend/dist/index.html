@@ -1860,6 +1860,7 @@ if (!NO_DOM) {
     let files = [];
     try { files = (await api.archiveHealth(id)) || []; } catch (e) { return; }
     if (!block.isConnected || !files.length) return;
+    block.appendChild(h("h3", { class: "col-title set-head", text: "Archive files" }));
     files.forEach(function (f) {
       const n = f.resources;
       const check = f.crc_ok ? "The CRC check passes." : "The CRC check fails. The file may be damaged. Download it again.";

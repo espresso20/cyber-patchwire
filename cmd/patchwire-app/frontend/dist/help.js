@@ -249,6 +249,8 @@ const HELP_PAGES = [
 </ol>
 <p>Remove deletes PatchWire's copy of the mod. The file you downloaded stays in your mods folder.</p>
 <p>With a Nexus key, PatchWire can tell you when a mod has a newer version. See <a href="#help/settings-and-nexus-updates">Settings and Nexus updates</a>.</p>
+<h3>Archive files</h3>
+<p>A downloaded mod that ships <span class="chip nw">.archive</span> files lists them on its panel under <span class="chip">Archive files</span>. Each file shows how many resources it holds and whether its CRC check passes. If the check fails, the file may be damaged. Download the mod again and add it.</p>
 <h3>Notes and tags</h3>
 <p>Select any mod on <a href="#mods" class="hp-go">Mods</a> to write a note on it and add tags. The note box saves when you leave it. A note holds up to 500 characters. A mod can have up to 8 tags, each up to 24 letters, digits, spaces or hyphens. PatchWire keeps tags in lower case.</p>
 <p>PatchWire keeps notes and tags in its own state folder, not in the mod folder, so a build leaves them alone. Removing a mod does not delete its note or tags. A profile file holds each mod's note and tags. Importing the file adds them to your notes. A mod that already has a note keeps it, and a mod with 8 tags takes no more. A saved profile keeps no notes.</p>
@@ -474,6 +476,7 @@ const HELP_PAGES = [
 <li><strong>script conflicts.</strong> Two mods that are switched on change the same script code. The result lists them. See <a href="#help/when-mods-conflict">When mods conflict</a>.</li>
 <li><strong>archive overlaps.</strong> Two archive mods, or a mod and a file of yours, replace the same game files. This is information. See <a href="#help/when-mods-conflict">When mods conflict</a>.</li>
 <li><strong>foreign scripts, archive files.</strong> Files you added yourself. See <a href="#help/files-you-put-in-yourself">Files you put in yourself</a>.</li>
+<li><strong>Files PatchWire did not place.</strong> Warn. It lists the <span class="chip nw">.reds</span> files and the folders that hold them in <span class="chip nw">r6/scripts</span>, and the files in <span class="chip nw">archive/Mac/mod</span> that PatchWire didn't put there. They may be mods you installed by hand. Click <span class="chip">Show in Finder</span> beside one to see it. PatchWire leaves them alone.</li>
 <li><strong>mod folders.</strong> A mod has a problem and was skipped. The result names the mod and the problem.</li>
 <li><strong>game version.</strong> Fail means the game's version differs from the one recorded with the stock backup, usually after a game update. Builds are paused. See <a href="#help/after-a-game-update">After a game update</a>. Otherwise PatchWire has been tested with 2.5.0 only.</li>
 <li><strong>free disk space.</strong> The game's disk has less than 2 GB free.</li>
