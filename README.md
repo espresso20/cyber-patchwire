@@ -143,7 +143,7 @@ patchwire mods set <mod> <key> <value> # validated against type and range
 patchwire build [--force] [--adopt-stock]
 patchwire launch                       # build (if changed), then open the game through Steam
 patchwire reset                        # restore stock, remove patchwire files (asks first)
-patchwire doctor check|logs|crash|safe|bisect [--abort]
+patchwire doctor check|logs|crash|safe|bisect [--abort]   # bisect shares its progress with Doctor in the app
 patchwire logs [activity|builds|redscript|crashes] [--lines N] [--file NAME]
 ```
 
