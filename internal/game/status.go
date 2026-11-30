@@ -34,6 +34,17 @@ func ParseRedscriptVersion(log string) string {
 	return m[len(m)-1][1]
 }
 
+// InstalledRedscript returns the redscript version from the newest build
+// log, or "" when there is none.
+func InstalledRedscript(p config.Paths) string {
+	st, err := state.Load(p.StateFile)
+	if err != nil {
+		return ""
+	}
+	v, _ := redscriptFromLastLog(p, st)
+	return v
+}
+
 // Status gathers the summary that "status" prints and the menu's status bar
 // shows. It writes nothing except the action log line.
 func Status(p config.Paths) (Snapshot, error) {
@@ -131,6 +142,12 @@ func Status(p config.Paths) (Snapshot, error) {
 		{Level: cacheLevel, Label: "Cache state", Value: fmt.Sprintf("%s (%s)", cacheKind, filepath.Base(p.ScriptCache))},
 		{Level: ui.LInfo, Label: "Cache .bk file", Value: fmt.Sprintf("%s (%s)", presentOrAbsent(isFile(p.ScriptCacheBK)), filepath.Base(p.ScriptCacheBK))},
 		{Level: ui.LInfo, Label: "Enabled mods", Value: enabledText},
+	}
+	if pend := build.PendingGameUpdate(p, st); pend != nil {
+		fields = append([]ui.Field{{
+			Level: ui.LFail, Label: "Game update",
+			Value: fmt.Sprintf("Cyberpunk updated to %s (was %s). Builds are paused. Run patchwire setup game-update.", pend.New, pend.Old),
+		}}, fields...)
 	}
 	if len(cat.Invalid) > 0 {
 		names := make([]string, 0, len(cat.Invalid))

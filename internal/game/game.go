@@ -257,3 +257,45 @@ func intText(v *int) string {
 	}
 	return fmt.Sprint(*v)
 }
+
+// LaunchWithoutMods puts the game back to stock and starts it through Steam,
+// with no build. When a game update is waiting it settles the stock backup
+// first, so an old backup never goes over the new game. Reset asks its usual
+// question; the bool is false when that was answered no, and nothing ran.
+func LaunchWithoutMods(p config.Paths, opts ResetOptions, opener Opener) (bool, error) {
+	notify := opts.Notify
+	if notify == nil {
+		notify = func(string) {}
+	}
+	st, err := state.Load(p.StateFile)
+	if err != nil {
+		return false, err
+	}
+	if pend := build.PendingGameUpdate(p, st); pend != nil && pend.Stock == "" {
+		if err := build.RecordGameUpdate(p, st, notify); err != nil {
+			notify("Carrying on without a save backup: " + err.Error())
+		}
+		if _, err := build.RefreshStock(p, st, notify); err != nil {
+			return false, err
+		}
+	}
+	answered, yes := false, false
+	asked := opts
+	asked.Confirm = func(prompt string) bool {
+		ok := opts.Confirm(prompt)
+		if !answered {
+			answered, yes = true, ok
+		}
+		return ok
+	}
+	if err := Reset(p, asked); err != nil {
+		return false, err
+	}
+	if !yes {
+		return false, nil
+	}
+	if err := opener.Open(p.SteamLaunchURL); err != nil {
+		return false, fmt.Errorf("open %s: %w", p.SteamLaunchURL, err)
+	}
+	return true, actionlog.Record(p.ToolLog, "launch without mods", "ok", nil)
+}

@@ -71,7 +71,11 @@ func Checks(p config.Paths, r Runner, steamUserdata string) ([]Check, error) {
 	if err != nil {
 		return nil, err
 	}
+	pend := build.PendingGameUpdate(p, st)
 	switch {
+	case pend != nil:
+		add("FAIL", "game version", fmt.Sprintf(
+			"Cyberpunk updated to %s (was %s). Builds are paused. Open Setup, Game update.", pend.New, pend.Old))
 	case version == "":
 		add("WARN", "game version", "could not read CFBundleShortVersionString from Info.plist")
 	case stockVersion == "":

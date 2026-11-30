@@ -60,7 +60,7 @@ type Step struct {
 // folder, as doctor.LaunchOptionsCheck takes it. The runner is part of the
 // signature for the wizard; no step runs a command yet.
 func Steps(p config.Paths, _ doctor.Runner, steamUserdata string) []Step {
-	return []Step{
+	steps := []Step{
 		gameStep(p),
 		versionStep(p),
 		redscriptStep(p),
@@ -69,6 +69,44 @@ func Steps(p config.Paths, _ doctor.Runner, steamUserdata string) []Step {
 		modsStep(p),
 		buildStep(p),
 	}
+	if g := gameUpdateStep(p); g != nil {
+		steps = append([]Step{*g}, steps...)
+	}
+	return steps
+}
+
+// GameUpdateKey is the Key of the game update step.
+const GameUpdateKey = "game_update"
+
+// gameUpdateStep is the step that opens when the game version changed. It
+// is nil when no update is waiting.
+func gameUpdateStep(p config.Paths) *Step {
+	st, err := state.Load(p.StateFile)
+	if err != nil {
+		return nil
+	}
+	pend := build.PendingGameUpdate(p, st)
+	if pend == nil {
+		return nil
+	}
+	s := &Step{
+		Key: GameUpdateKey, Title: "Game update", State: Blocked,
+		Detail: fmt.Sprintf("Cyberpunk updated to %s (was %s)", pend.New, pend.Old),
+		What:   "Build and Launch are paused until PatchWire is updated for the new version.",
+	}
+	if pend.SavesBackup != "" {
+		s.Detail += ". Your saves were backed up"
+	}
+	if pend.Stock == "" {
+		s.Todo = []string{
+			"Check that your redscript works with game " + pend.New + ".",
+			"Refresh the stock backup of the game's scripts.",
+		}
+	}
+	s.Todo = append(s.Todo,
+		"Build.",
+		"Run patchwire setup game-update in a terminal to do these steps with prompts.")
+	return s
 }
 
 // Open counts the steps that are not Done.
