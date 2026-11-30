@@ -142,6 +142,7 @@ patchwire build [--force] [--adopt-stock]
 patchwire launch                       # build (if changed), then open the game through Steam
 patchwire reset                        # restore stock, remove patchwire files (asks first)
 patchwire doctor check|logs|crash|safe|bisect [--abort]
+patchwire logs [activity|builds|redscript|crashes] [--lines N] [--file NAME]
 ```
 
 Output is plain (no colour, ASCII borders) when stdout is not a terminal, when
@@ -172,7 +173,9 @@ Output is plain (no colour, ASCII borders) when stdout is not a terminal, when
   environment variables `PATCHWIRE_GAME_DIR` and `PATCHWIRE_SCC`. Environment wins. The old `CP2077_GAME_DIR`, `CP2077_SCC` and `CP2077_REPO` names still work when the new name is unset.
 - `PATCHWIRE_SPLASH` (`image`, `pixels`, `pixels256`, `ascii`, `off`) forces the startup splash tier; size limits still apply and `off` hides it.
 - Logs: `logs/patchwire.log` (one line per action) and `logs/build-<timestamp>.log`
-  (scc output). Build state is in `state/state.json`.
+  (scc output). Build state is in `state/state.json`. `patchwire logs` lists them
+  with the game's redscript log (`r6/logs`) and its crash reports; the app's Logs
+  screen shows the same four sources.
 
 ## Desktop app
 

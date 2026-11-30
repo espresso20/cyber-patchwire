@@ -407,6 +407,40 @@ ol.todo li::marker { font-family: var(--font-mono); color: var(--amber); }
 .tag.reason-pre-restore { color: var(--amber); }
 .tag.reason-manual { color: var(--ok); }
 
+/* ---------- logs ---------- */
+.lg-tabs { display: flex; flex-wrap: wrap; gap: 6px; max-width: 880px; }
+.lg-tab { background: #0C0D18; border: 1px solid var(--line-2); padding: 8px 16px; font: 600 12px var(--font-display); letter-spacing: .16em; text-transform: uppercase; color: var(--dim); }
+.lg-tab:hover { color: var(--text); border-color: var(--dim-2); }
+.lg-tab[aria-selected="true"] { color: var(--cyan); border-color: var(--cyan); background: #0A1A22; }
+.lg-tab:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+.lg-card { margin-top: 12px; max-width: 1100px; padding: 14px 16px 16px; }
+.lg-where { font-size: 13px; color: var(--dim); overflow-wrap: anywhere; }
+.lg-files { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; max-height: 188px; overflow-y: auto; padding-right: 4px; }
+.lg-file { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 14px; text-align: left; background: #0C0D18; border: 1px solid var(--line); padding: 6px 10px; font: 500 12.5px var(--font-mono); color: var(--dim); }
+.lg-file:hover { color: var(--text); border-color: var(--line-2); }
+.lg-file[aria-current="true"] { color: var(--cyan); border-color: var(--cyan); }
+.lg-file:focus-visible { outline: 2px solid var(--cyan); outline-offset: 1px; }
+.lg-file .nm { overflow-wrap: anywhere; min-width: 0; }
+.lg-file .mt { color: var(--dim-2); white-space: nowrap; }
+.lg-facts { display: flex; flex-wrap: wrap; gap: 4px 22px; margin-top: 10px; font: 500 13px var(--font-mono); }
+.lg-facts:empty { display: none; }
+.lg-facts span b { color: var(--dim); font-weight: 500; margin-right: 6px; }
+.lg-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: 12px; }
+.lg-bar input[type="search"] { flex: 1 1 220px; min-width: 0; background: #07070D; border: 1px solid var(--line-2); padding: 8px 12px; font: 500 14px var(--font-mono); color: var(--text); }
+.lg-bar input[type="search"]:focus-visible { outline: 2px solid var(--cyan); outline-offset: 1px; }
+.lg-tog { background: #0C0D18; border: 1px solid var(--line-2); padding: 7px 12px; font: 600 12px var(--font-display); letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
+.lg-tog[aria-pressed="true"].err { color: var(--red); border-color: var(--red); background: #14080F; }
+.lg-tog[aria-pressed="true"].wrn { color: var(--amber); border-color: var(--amber); background: #17110A; }
+.lg-tog:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+.lg-acts { display: flex; flex-wrap: wrap; gap: 8px 10px; margin-top: 10px; }
+.lg-count { margin-top: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font: 500 12.5px var(--font-mono); color: var(--dim); }
+.lg-count:empty { display: none; }
+.lg-shell { margin-top: 8px; padding: 0; overflow: hidden; }
+.lg-view { max-height: 58vh; min-height: 120px; overflow: auto; padding: 14px 16px; }
+.lg-view > div { min-height: 1.7em; }
+.lg-view:focus-visible { outline: 2px solid var(--cyan); outline-offset: -2px; }
+.lg-empty { margin-top: 12px; }
+
 /* ---------- help ---------- */
 .hp-why { font: 600 11px var(--font-display); letter-spacing: .16em; text-transform: uppercase; color: var(--cyan); text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; margin-left: 8px; }
 .hp-why:hover { color: #7DFAFF; }
@@ -511,7 +545,8 @@ ol.todo li::marker { font-family: var(--font-mono); color: var(--amber); }
       <a class="cut gl" href="#setup" data-screen="setup"><span class="idx">02</span><span class="lbl gt">Setup</span><span class="badge" id="badge-setup" hidden>1</span></a>
       <a class="cut gl" href="#doctor" data-screen="doctor"><span class="idx">03</span><span class="lbl gt">Doctor</span><span class="badge" id="badge-doctor" hidden>1</span></a>
       <a class="cut gl" href="#saves" data-screen="saves"><span class="idx">04</span><span class="lbl gt">Saves</span></a>
-      <a class="cut gl" href="#help" data-screen="help"><span class="idx">05</span><span class="lbl gt">Help</span></a>
+      <a class="cut gl" href="#logs" data-screen="logs"><span class="idx">05</span><span class="lbl gt">Logs</span></a>
+      <a class="cut gl" href="#help" data-screen="help"><span class="idx">06</span><span class="lbl gt">Help</span></a>
     </nav>
     <div class="side-foot"><b>PATCHWIRE</b><br>macOS</div>
   </aside>
@@ -598,6 +633,34 @@ ol.todo li::marker { font-family: var(--font-mono); color: var(--amber); }
       </div>
       <div class="panel-h"><h2>Backups</h2></div>
       <div class="stack" id="sv-list"></div>
+    </section>
+
+    <section class="screen" id="screen-logs" aria-labelledby="h-logs" hidden>
+      <div class="screen-head"><h1 id="h-logs">Logs // Black Box</h1><p>What PatchWire and the game wrote. <a class="hp-why" href="#help/reading-logs">Help</a></p></div>
+      <div class="lg-tabs" role="tablist" aria-label="Logs" id="lg-tabs"></div>
+      <div class="card cut lg-card">
+        <div class="lg-where mono" id="lg-where"></div>
+        <div class="lg-files" id="lg-files"></div>
+        <div class="lg-facts" id="lg-facts"></div>
+        <p class="empty lg-empty" id="lg-empty" hidden></p>
+        <div id="lg-body">
+          <div class="lg-bar">
+            <label class="sr" for="lg-q">Show only lines containing</label>
+            <input id="lg-q" type="search" placeholder="Filter lines" autocomplete="off" autocapitalize="off" spellcheck="false">
+            <button class="lg-tog err cut" id="lg-err" type="button" aria-pressed="false">Errors only</button>
+            <button class="lg-tog wrn cut" id="lg-wrn" type="button" aria-pressed="false">Warnings only</button>
+          </div>
+          <div class="lg-count" id="lg-count" role="status"></div>
+          <div class="log lg-shell cut"><div class="lg-view" id="lg-view" tabindex="0" role="region" aria-label="Log lines"></div></div>
+        </div>
+        <div class="lg-acts">
+          <button class="btn small cut gl" id="lg-refresh" type="button"><span class="gt">Refresh</span></button>
+          <button class="btn small cut gl" id="lg-copy" type="button"><span class="gt">Copy</span></button>
+          <button class="btn small ghost cut gl" id="lg-reveal" type="button"><span class="gt">Show in Finder</span></button>
+          <button class="btn small cut gl" id="lg-bundle" type="button" hidden><span class="gt">Save a support bundle</span></button>
+        </div>
+        <div class="sv-msg" id="lg-msg" role="status"></div>
+      </div>
     </section>
 
     <section class="screen" id="screen-help" aria-labelledby="h-help" hidden>
@@ -750,6 +813,10 @@ const api = (function () {
     deleteBackup: function (id) { return go().DeleteBackup(id); },
     setBackupBeforeBuild: function (on) { return go().SetBackupBeforeBuild(on); },
     revealBackup: function (id) { return go().RevealBackup(id); },
+    logSources: function () { return go().LogSources(); },
+    readLog: function (source, file, maxLines) { return go().ReadLog(source, file, maxLines); },
+    revealLog: function (source, file) { return go().RevealLog(source, file); },
+    saveSupportBundle: function () { return go().SaveSupportBundle(); },
     openURL: function (url) { if (window.runtime && window.runtime.BrowserOpenURL) window.runtime.BrowserOpenURL(url); },
     // Wails reports real paths for files dropped on the window; HTML5 dataTransfer does not in WKWebView.
     onFileDrop: function (fn) { if (window.runtime && window.runtime.OnFileDrop) window.runtime.OnFileDrop(fn, false); },
@@ -1608,6 +1675,148 @@ if (!NO_DOM) {
     catch (e) { sw.setAttribute("aria-checked", String(!want)); svSay(msgOf(e), "bad"); }
   });
 
+  /* --- logs --- */
+  // One tab per source. "first" tabs show the start of the file (crash reports), the rest show the end.
+  const LOG_TABS = [
+    { id: "activity", title: "Activity", lines: 2000, empty: "Nothing is recorded yet. PatchWire adds a line each time it changes something." },
+    { id: "builds", title: "Builds", lines: 2000, empty: "No build logs yet. They appear after your first build." },
+    { id: "redscript", title: "redscript", lines: 2000, empty: "No redscript log yet. The game writes it in its r6/logs folder after a build or a launch.", noFolder: "The game has no r6/logs folder yet. It creates one the first time the game runs with redscript." },
+    { id: "crashes", title: "Crashes", lines: 200, first: true, empty: "No crash reports for Cyberpunk 2077. macOS adds one to the folder above each time the game crashes.", noFolder: "The macOS crash report folder was not found." }
+  ];
+  const lg = { source: "activity", file: {}, all: false, sources: [], reading: null, seq: 0 };
+  const LOG_SOURCE_OF = function (id) { return LOG_TABS.filter(function (t) { return t.id === id; })[0]; };
+  function lgSay(text, kind) { const m = $("lg-msg"); m.textContent = text; m.className = "sv-msg" + (kind ? " " + kind : ""); }
+  function lgSource() { return lg.sources.filter(function (s) { return s.id === lg.source; })[0] || null; }
+  function lgFile() {
+    const s = lgSource(); if (!s || !s.files.length) return "";
+    const want = lg.file[lg.source];
+    return s.files.some(function (f) { return f.name === want; }) ? want : s.files[0].name;
+  }
+  function lgVisible() {
+    const r = lg.reading; if (!r) return [];
+    const q = $("lg-q").value.trim().toLowerCase();
+    const e = $("lg-err").getAttribute("aria-pressed") === "true", w = $("lg-wrn").getAttribute("aria-pressed") === "true";
+    return r.lines.filter(function (l) {
+      if ((e || w) && !((e && l.level === "error") || (w && l.level === "warn"))) return false;
+      return !q || l.text.toLowerCase().indexOf(q) >= 0;
+    });
+  }
+  function drawTabs() {
+    const box = $("lg-tabs"); box.textContent = "";
+    LOG_TABS.forEach(function (t) {
+      const on = t.id === lg.source;
+      const b = h("button", { class: "lg-tab cut", type: "button", role: "tab", id: "lg-tab-" + t.id, "aria-selected": String(on), tabindex: on ? false : "-1", text: t.title });
+      b.addEventListener("click", function () { lg.source = t.id; lg.all = false; renderLogs(); });
+      b.addEventListener("keydown", function (e) {
+        const i = LOG_TABS.indexOf(t);
+        const to = e.key === "ArrowRight" ? LOG_TABS[(i + 1) % LOG_TABS.length] : e.key === "ArrowLeft" ? LOG_TABS[(i + LOG_TABS.length - 1) % LOG_TABS.length] : null;
+        if (to) { e.preventDefault(); lg.source = to.id; lg.all = false; renderLogs().then(function () { $("lg-tab-" + to.id).focus(); }); }
+      });
+      box.appendChild(b);
+    });
+  }
+  function drawFiles() {
+    const s = lgSource(), box = $("lg-files"), cur = lgFile();
+    box.textContent = "";
+    if (!s || s.files.length < 2) { box.hidden = true; return; }
+    box.hidden = false;
+    s.files.forEach(function (f) {
+      const b = h("button", { class: "lg-file", type: "button", "aria-current": f.name === cur ? "true" : false },
+        h("span", { class: "nm", text: f.name }), h("span", { class: "mt", text: bytesText(f.size) + " \u00b7 " + whenText(f.modified) }));
+      b.addEventListener("click", function () { lg.file[lg.source] = f.name; lg.all = false; renderLogs(true); });
+      box.appendChild(b);
+    });
+  }
+  function drawView() {
+    const view = $("lg-view"), r = lg.reading, tab = LOG_SOURCE_OF(lg.source), shown = lgVisible();
+    view.textContent = "";
+    const frag = document.createDocumentFragment();
+    shown.forEach(function (l) { frag.appendChild(h("div", { class: l.level ? "lv-" + l.level : "", text: l.text || "\u00a0" })); });
+    view.appendChild(frag);
+    const c = $("lg-count"); c.textContent = "";
+    if (!r) return;
+    const filtering = shown.length !== r.lines.length;
+    let text;
+    if (filtering) text = shown.length + " of " + r.lines.length + " loaded lines match.";
+    else if (r.cut) text = tab.first ? "Showing the first " + r.lines.length + " of " + r.total + " lines." : "Showing the last " + r.lines.length + " of " + r.total + " lines.";
+    else text = r.lines.length + (r.lines.length === 1 ? " line." : " lines.");
+    c.appendChild(h("span", { text: text }));
+    if (r.cut) {
+      const more = h("button", { class: "btn small ghost cut gl", type: "button" }, h("span", { class: "gt", text: "Load all" }));
+      more.addEventListener("click", function () { lg.all = true; renderLogs(true); });
+      c.appendChild(more);
+      if (filtering || $("lg-q").value) c.appendChild(h("span", { text: "The filter only searches the lines loaded." }));
+    }
+    if (!shown.length && r.lines.length) view.appendChild(h("div", { text: "No line matches." }));
+  }
+  async function renderLogs(keepMsg) {
+    if (!keepMsg) lgSay("", "");
+    const seq = ++lg.seq, tab = LOG_SOURCE_OF(lg.source);
+    drawTabs();
+    try { lg.sources = (await api.logSources()) || []; }
+    catch (e) { lg.sources = []; $("lg-body").hidden = true; $("lg-empty").hidden = false; $("lg-empty").textContent = msgOf(e); return; }
+    if (seq !== lg.seq) return;
+    const s = lgSource();
+    $("lg-where").textContent = s ? s.dir : "";
+    $("lg-bundle").hidden = lg.source !== "crashes";
+    $("lg-facts").textContent = "";
+    drawFiles();
+    const file = lgFile();
+    $("lg-reveal").disabled = !s || (!s.exists && !s.files.length);
+    $("lg-copy").disabled = !file;
+    if (!file) {
+      lg.reading = null;
+      $("lg-body").hidden = true;
+      $("lg-empty").hidden = false;
+      $("lg-empty").textContent = s && !s.exists && tab.noFolder ? tab.noFolder : tab.empty;
+      return;
+    }
+    $("lg-body").hidden = false; $("lg-empty").hidden = true;
+    try { lg.reading = await api.readLog(lg.source, file, lg.all ? 0 : tab.lines); }
+    catch (e) { lg.reading = null; $("lg-view").textContent = ""; $("lg-count").textContent = ""; lgSay(msgOf(e), "bad"); return; }
+    if (seq !== lg.seq) return;
+    lg.file[lg.source] = file;
+    const facts = $("lg-facts");
+    (lg.reading.facts || []).forEach(function (f) { facts.appendChild(h("span", {}, h("b", { text: f.label }), f.value)); });
+    $("lg-where").textContent = lg.reading.path;
+    drawView();
+    const view = $("lg-view");
+    view.scrollTop = tab.first ? 0 : view.scrollHeight;
+  }
+  ["lg-q"].forEach(function (id) { $(id).addEventListener("input", drawView); });
+  ["lg-err", "lg-wrn"].forEach(function (id) {
+    $(id).addEventListener("click", function () {
+      const b = $(id); b.setAttribute("aria-pressed", String(b.getAttribute("aria-pressed") !== "true")); drawView();
+    });
+  });
+  $("lg-refresh").addEventListener("click", function () { renderLogs(); });
+  $("lg-copy").addEventListener("click", async function () {
+    const lines = lgVisible().map(function (l) { return l.text; }), text = lines.join("\n");
+    const n = lines.length + (lines.length === 1 ? " line" : " lines");
+    try {
+      if (!navigator.clipboard || !navigator.clipboard.writeText) throw new Error("no clipboard");
+      await navigator.clipboard.writeText(text);
+      lgSay("Copied " + n + ".", "ok");
+    } catch (e) {
+      // Select the lines and ask the browser to copy them. If that is refused too, they stay selected.
+      const view = $("lg-view"), range = document.createRange(), sel = window.getSelection();
+      range.selectNodeContents(view); sel.removeAllRanges(); sel.addRange(range);
+      let done = false; try { done = document.execCommand("copy"); } catch (e2) { done = false; }
+      lgSay(done ? "Copied " + n + "." : "The lines are selected. Press Cmd+C to copy them.", done ? "ok" : "");
+    }
+  });
+  $("lg-reveal").addEventListener("click", async function () {
+    try { await api.revealLog(lg.source, lgFile()); } catch (e) { lgSay(msgOf(e), "bad"); }
+  });
+  $("lg-bundle").addEventListener("click", async function () {
+    const btn = $("lg-bundle"); btn.disabled = true; lgSay("Saving the bundle\u2026", "");
+    try {
+      const path = await api.saveSupportBundle();
+      lgSay("Saved " + path + ". It holds your logs, crash reports from the last launch and your mod list. It holds no saves.", "ok");
+    } catch (e) { lgSay(msgOf(e), "bad"); }
+    btn.disabled = false;
+  });
+
   /* --- help: the pages come from help.js (HELP_PAGES) --- */
   const HELP_GROUPS = ["START HERE", "MODS", "KEEPING SAFE"];
   const helpPlain = HELP_PAGES.map(function (p) { return (p.title + " " + p.body.replace(/<[^>]*>/g, " ")).toLowerCase().replace(/\s+/g, " "); });
@@ -1672,7 +1881,7 @@ if (!NO_DOM) {
   $("hp-select").addEventListener("change", function () { if ($("hp-select").value) location.hash = "#help/" + $("hp-select").value; });
 
   /* --- routing --- */
-  const SCREENS = ["mods", "setup", "doctor", "saves", "help"];
+  const SCREENS = ["mods", "setup", "doctor", "saves", "logs", "help"];
   function route() {
     const parts = (location.hash || "").replace("#", "").split("/");
     const name = parts[0];
@@ -1686,6 +1895,7 @@ if (!NO_DOM) {
     if (screen === "setup") renderSetup();
     if (screen === "doctor") renderDoctor();
     if (screen === "saves") renderSaves();
+    if (screen === "logs") renderLogs();
     if (screen === "help") renderHelp(parts[1]);
     window.scrollTo(0, 0);
   }

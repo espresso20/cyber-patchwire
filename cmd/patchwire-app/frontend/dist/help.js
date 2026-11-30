@@ -223,14 +223,54 @@ const HELP_PAGES = [
 <li><strong>Save backups.</strong> Warn means you have saves but no backups. Click <span class="chip">Back up now</span> on <a href="#saves" class="hp-go">Saves</a>.</li>
 </ul>
 <h3>Reading the build log</h3>
-<p>Below the checks is the end of the newest build log. Cyan lines are notes, amber lines are warnings and red lines are errors. After a failed build, read the red lines first.</p>
+<p>Below the checks is the end of the newest build log. Cyan lines are notes, amber lines are warnings and red lines are errors. After a failed build, read the red lines first. <a href="#help/reading-logs">Reading logs</a> covers older build logs, the redscript log and crash reports.</p>
 <div class="hp-call tip"><span class="hp-ctag">TIP</span><div>The terminal version of PatchWire has more Doctor tools: <span class="chip">patchwire doctor</span> with <span class="chip">crash</span>, <span class="chip">safe</span> (builds with every mod off) and <span class="chip">bisect</span> (finds which mod causes a problem).</div></div>
 <div class="hp-call warn"><span class="hp-ctag">HEADS UP</span><div>Reset and Uninstall are in the Danger zone at the bottom of Doctor. Read <a href="#help/reset-and-uninstall">Reset and uninstall</a> before you use either.</div></div>
 `
   },
   {
-    id: "reset-and-uninstall",
+    id: "reading-logs",
     shard: "10",
+    group: "KEEPING SAFE",
+    title: "Reading logs",
+    body: `
+<p class="hp-lead"><a href="#logs" class="hp-go">Logs</a> shows the files to read when a build fails or the game crashes.</p>
+<h3>The four tabs</h3>
+<ul>
+<li><span class="chip">Activity</span> is PatchWire's own record. Each line has the time, what PatchWire did, the result and the files it touched. It is <span class="chip nw">logs/patchwire.log</span> in the PatchWire folder.</li>
+<li><span class="chip">Builds</span> lists every build log, newest first. Each build writes one to the <span class="chip nw">logs</span> folder.</li>
+<li><span class="chip">redscript</span> is the log the game's redscript compiler writes in the game folder, under <span class="chip nw">r6/logs</span>. <span class="chip nw">redscript_rCURRENT.log</span> is the latest run. Older runs keep a dated name.</li>
+<li><span class="chip">Crashes</span> lists the crash reports macOS saved for Cyberpunk 2077, from <span class="chip nw">~/Library/Logs/DiagnosticReports</span>. PatchWire shows the first 200 lines of a report, and above them the app version, the time and the exception when the report has them.</li>
+</ul>
+<p>If a tab has no files, it says why. The game creates its <span class="chip nw">r6/logs</span> folder the first time it runs with redscript, and macOS only writes a crash report after a crash.</p>
+<h3>Reading a log</h3>
+<ol>
+<li>Pick a tab. When it has several files, click one in the list above the log.</li>
+<li>The log shows its last 2,000 lines. If the file is longer, click <span class="chip">Load all</span>.</li>
+<li>Type in the filter box to show only lines that contain your text. <span class="chip">Errors only</span> and <span class="chip">Warnings only</span> show lines that start with <span class="chip nw">[ERROR</span> or <span class="chip nw">[WARN</span>. Turn on both to see both kinds.</li>
+</ol>
+<p>Lines that start with <span class="chip nw">[INFO</span>, <span class="chip nw">[WARN</span> or <span class="chip nw">[ERROR</span> are cyan, amber and red, as in Doctor. Other lines have no colour, so the two toggles find nothing in Activity or Crashes. The filter box works on every tab, and only searches the lines that are loaded.</p>
+<p>The screen reads the files when you open it and when you click <span class="chip">Refresh</span>. It doesn't update while you watch.</p>
+<h3>Sharing a log</h3>
+<p><span class="chip">Copy</span> copies the lines the log is showing, or only the matching lines if you filtered. <span class="chip">Show in Finder</span> shows the file itself.</p>
+<h3>Saving a support bundle</h3>
+<p>On Crashes, click <span class="chip">Save a support bundle</span>. PatchWire writes a folder to <span class="chip nw">reports</span> in the PatchWire folder, and shows it in Finder. It is the same bundle as <span class="chip">patchwire doctor crash</span>. Attach it when you ask for help.</p>
+<p>The bundle holds:</p>
+<ul>
+<li>a summary, with the game version and the top frames of each crash report;</li>
+<li>the crash reports since your last launch, or from the last 24 hours if PatchWire hasn't recorded a launch;</li>
+<li>the game's log lines from macOS for that period (up to 2,000);</li>
+<li>the game's <span class="chip nw">.log</span> files that changed in that period, including the redscript log;</li>
+<li>the last build log, the Doctor results, the list of mods with their checksums, and PatchWire's state file.</li>
+</ul>
+<p>It never includes your saves.</p>
+<div class="hp-call warn"><span class="hp-ctag">HEADS UP</span><div>Logs contain file paths, and those paths include your Mac username. Read the bundle's <span class="chip nw">summary.md</span> before you post it in public.</div></div>
+<div class="hp-call tip"><span class="hp-ctag">TIP</span><div>In Terminal, <span class="chip">patchwire logs</span> lists the files, and <span class="chip">patchwire logs builds --lines 100</span> prints the end of the newest build log. <span class="chip">--file</span> picks another file, and <span class="chip">--lines 0</span> prints all of it.</div></div>
+`
+  },
+  {
+    id: "reset-and-uninstall",
+    shard: "11",
     group: "KEEPING SAFE",
     title: "Reset and uninstall",
     body: `
