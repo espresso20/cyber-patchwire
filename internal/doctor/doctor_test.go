@@ -237,24 +237,6 @@ func TestMissingStockBackupFailsAndExitCodeIs1(t *testing.T) {
 	}
 }
 
-func TestForeignScriptIsListed(t *testing.T) {
-	g := newTestGame(t)
-	mustWrite(t, filepath.Join(g.p.ScriptsRoot, "other", "x.reds"), "x")
-	mustWrite(t, filepath.Join(g.p.ScriptsRoot, "a-b.reds"), "x")
-	mustWrite(t, filepath.Join(g.p.ScriptsRoot, "a", "b.reds"), "x")
-	mustWrite(t, filepath.Join(g.p.ScriptsRoot, "patchwire", "mine.reds"), "x")
-	mustWrite(t, filepath.Join(g.p.ScriptsRoot, ".hidden"), "x")
-	checks, err := Checks(g.p, &fakeRunner{}, filepath.Join(g.root, "userdata"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	c, _ := findCheck(checks, "foreign scripts")
-	want := []string{"a/b.reds", "a-b.reds", "other/x.reds"}
-	if c.Status != "WARN" || strings.Join(c.Extra, "|") != strings.Join(want, "|") {
-		t.Errorf("foreign scripts = %+v, want %v", c, want)
-	}
-}
-
 func TestCheckLineFormat(t *testing.T) {
 	c := Check{Status: "WARN", Label: "x", Detail: "y", Extra: []string{"item"}}
 	got := c.Lines()
@@ -609,7 +591,7 @@ func TestPythonTruthinessAndInts(t *testing.T) {
 	}
 }
 
-func TestLegacyScriptsFolderWarnsAndIsNotForeign(t *testing.T) {
+func TestLegacyScriptsFolderWarns(t *testing.T) {
 	g := newTestGame(t)
 	mustWrite(t, filepath.Join(g.p.LegacyOwnedScripts, "old", "old.reds"), "x")
 	checks, err := Checks(g.p, &fakeRunner{}, filepath.Join(g.root, "userdata"))
@@ -619,10 +601,6 @@ func TestLegacyScriptsFolderWarnsAndIsNotForeign(t *testing.T) {
 	c, _ := findCheck(checks, "old scripts folder")
 	if c.Status != "WARN" || !strings.Contains(c.Detail, "the next build removes it") {
 		t.Errorf("old scripts folder check = %+v", c)
-	}
-	f, _ := findCheck(checks, "foreign scripts")
-	if f.Status != "PASS" {
-		t.Errorf("legacy files listed as foreign: %+v", f)
 	}
 }
 

@@ -334,9 +334,8 @@ const HELP_PAGES = [
     title: "Files you put in yourself",
     body: `
 <p class="hp-lead">PatchWire doesn't change or delete files you copied into the game folder yourself.</p>
-<h3>Not managed by PatchWire</h3>
-<p>In <a href="#doctor" class="hp-go">Doctor</a>, <span class="chip">Not managed by PatchWire</span> names an <span class="chip">.archive</span> file in the game's <span class="chip">archive/Mac/mod</span> folder that PatchWire didn't put there. PatchWire deletes only archive files it placed, so your files stay through builds, Remove, Reset and Uninstall.</p>
-<p><span class="chip">foreign scripts</span> lists script files in the game's <span class="chip">r6/scripts</span> folder that sit outside the <span class="chip">patchwire</span> folder. PatchWire doesn't touch these either.</p>
+<h3>Files PatchWire did not place</h3>
+<p>In <a href="#doctor" class="hp-go">Doctor</a>, <span class="chip">Files PatchWire did not place</span> lists the files PatchWire didn't put in the game: <span class="chip">.reds</span> files and folders holding them directly in <span class="chip">r6/scripts</span>, and any file in <span class="chip">archive/Mac/mod</span>. Other files in <span class="chip">r6/scripts</span>, such as notes, aren't listed. PatchWire deletes only archive files it placed, so your files stay through builds, Remove, Reset and Uninstall.</p>
 <h3>Fixing name clashes</h3>
 <ol>
 <li>If a download contains an archive with the same name as one of your files, PatchWire won't install it and tells you which file it clashes with. Capital letters don't matter, so <span class="chip">Mod.archive</span> and <span class="chip">mod.archive</span> clash.</li>
@@ -344,7 +343,6 @@ const HELP_PAGES = [
 <li>To fix a clash, rename or move your own file in Finder, then install or build again.</li>
 </ol>
 <p>Two mods that would write the same file also clash. PatchWire refuses the second mod and names the first.</p>
-<div class="hp-call tip"><span class="hp-ctag">TIP</span><div>Not managed by PatchWire is information, not a warning.</div></div>
 <div class="hp-call warn"><span class="hp-ctag">HEADS UP</span><div>PatchWire doesn't check whether files you added yourself work with the game or with your other mods.</div></div>
 `
   },
@@ -508,8 +506,7 @@ const HELP_PAGES = [
 <li><strong>old scripts folder.</strong> A leftover from an older version of PatchWire. The next build removes it.</li>
 <li><strong>script conflicts.</strong> Two mods that are switched on change the same script code. The result lists them. See <a href="#help/when-mods-conflict">When mods conflict</a>.</li>
 <li><strong>archive overlaps.</strong> Two archive mods, or a mod and a file of yours, replace the same game files. This is information. See <a href="#help/when-mods-conflict">When mods conflict</a>.</li>
-<li><strong>foreign scripts, archive files.</strong> Files you added yourself. See <a href="#help/files-you-put-in-yourself">Files you put in yourself</a>.</li>
-<li><strong>Files PatchWire did not place.</strong> Warn. It lists the <span class="chip nw">.reds</span> files and the folders that hold them in <span class="chip nw">r6/scripts</span>, and the files in <span class="chip nw">archive/Mac/mod</span> that PatchWire didn't put there. They may be mods you installed by hand. Click <span class="chip">Show in Finder</span> beside one to see it. PatchWire leaves them alone.</li>
+<li><strong>Files PatchWire did not place.</strong> Warn. It lists the <span class="chip nw">.reds</span> files and the folders that hold them in <span class="chip nw">r6/scripts</span>, and the files in <span class="chip nw">archive/Mac/mod</span> that PatchWire didn't put there. They may be mods you installed by hand. Click <span class="chip">Show in Finder</span> beside one to see it. PatchWire leaves them alone. See <a href="#help/files-you-put-in-yourself">Files you put in yourself</a>.</li>
 <li><strong>mod folders.</strong> A mod has a problem and was skipped. The result names the mod and the problem.</li>
 <li><strong>game version.</strong> Fail means the game's version differs from the one recorded with the stock backup, usually after a game update. Builds are paused. See <a href="#help/after-a-game-update">After a game update</a>. Otherwise PatchWire has been tested with 2.5.0 only.</li>
 <li><strong>free disk space.</strong> The game's disk has less than 2 GB free.</li>

@@ -155,16 +155,6 @@ func Checks(p config.Paths, r Runner, steamUserdata string) ([]Check, error) {
 			"unknown: matches neither the stock backup nor the last build (foreign or manual build)")
 	}
 
-	foreign, err := foreignScripts(p)
-	if err != nil {
-		return nil, err
-	}
-	if len(foreign) > 0 {
-		add("WARN", "foreign scripts", fmt.Sprintf("%d file(s) in r6/scripts outside patchwire/", len(foreign)), foreign...)
-	} else {
-		add("PASS", "foreign scripts", "none in r6/scripts outside patchwire/")
-	}
-
 	unplaced, err := unplacedFiles(p)
 	if err != nil {
 		return nil, err
@@ -201,10 +191,6 @@ func Checks(p config.Paths, r Runner, steamUserdata string) ([]Check, error) {
 
 	conflicts := scriptConflictCheck(enabled)
 	add(conflicts.Status, conflicts.Label, conflicts.Detail, conflicts.Extra...)
-
-	for _, name := range modarchive.Unmanaged(p) {
-		add("INFO", "archive files", "Not managed by PatchWire: "+name)
-	}
 
 	if c, ok := archiveOverlapCheck(p, cat.Enabled()); ok {
 		add(c.Status, c.Label, c.Detail, c.Extra...)
@@ -343,38 +329,6 @@ func LaunchOptionsCheck(userdataDir string) (status, detail string) {
 	return "WARN", fmt.Sprintf("no launch options for app %s in localconfig.vdf. %s", steam.AppID, launchOptionsHowTo)
 }
 
-// foreignScripts lists files under r6/scripts that are outside patchwire/, in
-// the order Python's sorted(Path) gives: by path parts.
-func foreignScripts(p config.Paths) ([]string, error) {
-	if !isDir(p.ScriptsRoot) {
-		return nil, nil
-	}
-	var rels []string
-	err := filepath.WalkDir(p.ScriptsRoot, func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if d.IsDir() || strings.HasPrefix(d.Name(), ".") || !isFile(path) {
-			return nil
-		}
-		if strings.HasPrefix(path, p.OwnedScripts+string(filepath.Separator)) ||
-			strings.HasPrefix(path, p.LegacyOwnedScripts+string(filepath.Separator)) {
-			return nil
-		}
-		rel, err := filepath.Rel(p.ScriptsRoot, path)
-		if err != nil {
-			return err
-		}
-		rels = append(rels, filepath.ToSlash(rel))
-		return nil
-	})
-	if err != nil {
-		return nil, err
-	}
-	sort.Slice(rels, func(i, j int) bool { return partsLess(rels[i], rels[j]) })
-	return rels, nil
-}
-
 // unplaced is one file or folder PatchWire did not place: its label as the
 // check shows it, and its full path.
 type unplaced struct {
@@ -454,17 +408,6 @@ func unplacedDetail(n int) string {
 		what = "1 file or folder"
 	}
 	return what + " PatchWire did not place. They may be mods you installed by hand. PatchWire leaves them alone."
-}
-
-// partsLess compares two slash paths part by part, as pathlib does.
-func partsLess(a, b string) bool {
-	pa, pb := strings.Split(a, "/"), strings.Split(b, "/")
-	for i := 0; i < len(pa) && i < len(pb); i++ {
-		if pa[i] != pb[i] {
-			return pa[i] < pb[i]
-		}
-	}
-	return len(pa) < len(pb)
 }
 
 // syncProblems compares patchwire/ with the enabled mods: extra entries, and for
