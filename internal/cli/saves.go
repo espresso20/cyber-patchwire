@@ -45,6 +45,7 @@ func (a *App) savesCmd() *cobra.Command {
 	backup.Flags().StringVar(&label, "label", "", "a note for this backup, up to 60 characters")
 
 	var yesRestore, yesDelete bool
+	var oneSave string
 	restore := &cobra.Command{
 		Use:   "restore <id>",
 		Short: "replace the saves with a backup (a backup of the current saves is made first)",
@@ -54,6 +55,21 @@ func (a *App) savesCmd() *cobra.Command {
 			if !yesRestore && !a.confirm(fmt.Sprintf(
 				"Restore %s? A backup of your current saves is made first. %s [y/N] ", id, saves.SteamCloudNote)) {
 				a.say("Restore cancelled. Your saves were not changed.")
+				return nil
+			}
+			if oneSave != "" {
+				pre, err := a.savesStore().RestoreOne(id, oneSave)
+				if err != nil {
+					return err
+				}
+				if err := actionlog.Record(a.Paths.ToolLog, "saves restore-one "+id+" "+oneSave, "ok", nil); err != nil {
+					return err
+				}
+				if pre.ID == "" {
+					a.say(fmt.Sprintf("Restored %s from %s. There was no current copy to keep.", oneSave, id))
+				} else {
+					a.say(fmt.Sprintf("Restored %s from %s. The old copy is in backup %s.", oneSave, id, pre.ID))
+				}
 				return nil
 			}
 			if _, err := a.savesStore().Restore(id); err != nil {
@@ -67,6 +83,7 @@ func (a *App) savesCmd() *cobra.Command {
 		},
 	}
 	restore.Flags().BoolVar(&yesRestore, "yes", false, "answer yes to the question")
+	restore.Flags().StringVar(&oneSave, "save", "", "restore only this save folder, for example AutoSave-0")
 	del := &cobra.Command{
 		Use:   "delete <id>",
 		Short: "delete a backup",

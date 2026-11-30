@@ -9,7 +9,10 @@ import (
 	"testing"
 )
 
-var backupIDRE = regexp.MustCompile(`saves-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-manual`)
+var (
+	backupIDRE     = regexp.MustCompile(`saves-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-manual`)
+	preRestoreIDRE = regexp.MustCompile(`saves-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-pre-restore`)
+)
 
 func savesHarness(t *testing.T, input string) *harness {
 	t.Helper()
@@ -90,6 +93,41 @@ func TestSavesRestoreRefusedWhileGameRuns(t *testing.T) {
 	h.app.SavesRunning = func() (bool, error) { return true, nil }
 	code, _, errOut := h.run("saves", "restore", id, "--yes")
 	if code != 1 || !strings.Contains(errOut, "Quit Cyberpunk 2077 before restoring saves.") {
+		t.Fatalf("exit %d, err %s", code, errOut)
+	}
+}
+
+func TestSavesRestoreOneSave(t *testing.T) {
+	h := savesHarness(t, "")
+	_, out, _ := h.run("saves", "backup")
+	id := backupIDRE.FindString(out)
+	auto := filepath.Join(h.p.SavesDir, "AutoSave-0", "sav.dat")
+	manual := filepath.Join(h.p.SavesDir, "ManualSave-1", "sav.dat")
+	if err := os.WriteFile(auto, []byte("ruined"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(manual, []byte("changed"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	code, out, _ := h.run("saves", "restore", id, "--save", "AutoSave-0", "--yes")
+	pre := preRestoreIDRE.FindString(out)
+	if code != 0 || pre == "" || !strings.Contains(out, "Restored AutoSave-0 from "+id+". The old copy is in backup "+pre+".") {
+		t.Fatalf("exit %d, output %s", code, out)
+	}
+	if got, _ := os.ReadFile(auto); string(got) != "two" {
+		t.Fatalf("restored content = %q", got)
+	}
+	if got, _ := os.ReadFile(manual); string(got) != "changed" {
+		t.Fatalf("ManualSave-1 = %q, want it left as changed", got)
+	}
+}
+
+func TestSavesRestoreOneSaveUnknownName(t *testing.T) {
+	h := savesHarness(t, "")
+	_, out, _ := h.run("saves", "backup")
+	id := backupIDRE.FindString(out)
+	code, _, errOut := h.run("saves", "restore", id, "--save", "NoSuchSave", "--yes")
+	if code != 1 || !strings.Contains(errOut, "That backup has no save called NoSuchSave.") {
 		t.Fatalf("exit %d, err %s", code, errOut)
 	}
 }
