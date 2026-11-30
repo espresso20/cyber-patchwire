@@ -457,3 +457,18 @@ func TestNexusAutoCheckDefaultsOnAndRoundTrips(t *testing.T) {
 		t.Fatalf("after off: %v, %v", p.NexusAutoCheck, err)
 	}
 }
+
+func TestSelfUpdateCheckDefaultsOnAndRoundTrips(t *testing.T) {
+	repo := t.TempDir()
+	p, err := LoadMode(Dev, repo, noEnv)
+	if err != nil || !p.SelfUpdateCheck {
+		t.Fatalf("absent key must mean true: %v, %v", p.SelfUpdateCheck, err)
+	}
+	if err := SaveSelfUpdateCheck(p, false); err != nil {
+		t.Fatal(err)
+	}
+	p, err = LoadMode(Dev, repo, noEnv)
+	if err != nil || p.SelfUpdateCheck || !p.NexusAutoCheck {
+		t.Fatalf("after off: %v, %v, nexus %v", p.SelfUpdateCheck, err, p.NexusAutoCheck)
+	}
+}

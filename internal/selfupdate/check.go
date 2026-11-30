@@ -21,6 +21,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/espresso20/cyber-patchwire/internal/actionlog"
+	"github.com/espresso20/cyber-patchwire/internal/config"
 	"github.com/espresso20/cyber-patchwire/internal/version"
 )
 
@@ -361,7 +362,8 @@ func (s *Service) pick(rel apiRelease) *Release {
 		if a.Name != want || (a.State != "" && a.State != "uploaded") {
 			continue
 		}
-		if !strings.HasPrefix(a.BrowserDownloadURL, "https://") && !(s.Insecure && strings.HasPrefix(a.BrowserDownloadURL, "http://")) {
+		url := a.BrowserDownloadURL
+		if !strings.HasPrefix(url, "https://") && (!s.Insecure || !strings.HasPrefix(url, "http://")) {
 			continue
 		}
 		r.AssetName, r.AssetURL, r.AssetSize = a.Name, a.BrowserDownloadURL, a.Size
@@ -393,3 +395,9 @@ func cleanNotes(s string) string {
 
 // ErrNoUpdate is returned when an install is asked for and no newer release is cached.
 var ErrNoUpdate = errors.New("there is no update to install")
+
+// NewService is the Service for p's state folder and activity log, for the
+// running build whose version is current.
+func NewService(p config.Paths, current string) *Service {
+	return &Service{Path: filepath.Join(p.StateDir, "selfupdate.json"), Log: p.ToolLog, Current: current}
+}

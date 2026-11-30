@@ -71,6 +71,9 @@ type App struct {
 	Keys keychain.Store
 	// NexusBase replaces the Nexus API address. Only tests set it.
 	NexusBase string
+	// SelfUpdateBase replaces the GitHub API address for version --check. Only
+	// tests set it.
+	SelfUpdateBase string
 	// Stdin is where `nexus key set` reads the key. Nil means os.Stdin.
 	Stdin *os.File
 	// noColor is the --no-color flag.
@@ -127,7 +130,7 @@ func (a *App) root() *cobra.Command {
 		SilenceErrors: true,
 	}
 	root.PersistentFlags().BoolVar(&a.noColor, "no-color", false, "plain output: no colour, ASCII borders (also NO_COLOR)")
-	root.AddCommand(a.statusCmd(), a.modsCmd(), a.buildCmd(), a.launchCmd(), a.resetCmd(), a.doctorCmd(), a.setupCmd(), a.addCmd(), a.savesCmd(), a.logsCmd(), a.profileCmd(), a.nexusCmd(), a.storageCmd())
+	root.AddCommand(a.statusCmd(), a.modsCmd(), a.buildCmd(), a.launchCmd(), a.resetCmd(), a.doctorCmd(), a.setupCmd(), a.addCmd(), a.savesCmd(), a.logsCmd(), a.profileCmd(), a.nexusCmd(), a.storageCmd(), a.versionCmd())
 	return root
 }
 
