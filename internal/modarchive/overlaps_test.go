@@ -40,8 +40,10 @@ func modWith(t *testing.T, p config.Paths, slug, title, archiveName string, keys
 	if err != nil {
 		t.Fatal(err)
 	}
-	return mods.Mod{Name: slug, Title: title, Downloaded: true, Enabled: true,
-		Archives: []mods.Archive{{Name: archiveName, Path: path, SHA256: sum}}}
+	return mods.Mod{
+		Name: slug, Title: title, Downloaded: true, Enabled: true,
+		Archives: []mods.Archive{{Name: archiveName, Path: path, SHA256: sum}},
+	}
 }
 
 func TestOverlapPairAndWinner(t *testing.T) {
