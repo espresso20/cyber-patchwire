@@ -280,3 +280,15 @@ func Apply(t Target, plan Plan) (int, error) {
 	}
 	return done, nil
 }
+
+// Summary is the one-line result shown after applying or previewing.
+func (p Plan) Summary() string {
+	switch n := len(p.Changes); n {
+	case 0:
+		return "Nothing changed. Your mods already match."
+	case 1:
+		return "1 change. Build to apply."
+	default:
+		return fmt.Sprintf("%d changes. Build to apply.", n)
+	}
+}

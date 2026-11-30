@@ -11,6 +11,7 @@ import (
 	"github.com/espresso20/cyber-patchwire/internal/importer"
 	"github.com/espresso20/cyber-patchwire/internal/modarchive"
 	"github.com/espresso20/cyber-patchwire/internal/mods"
+	"github.com/espresso20/cyber-patchwire/internal/profiles"
 	"github.com/espresso20/cyber-patchwire/internal/setup"
 	"github.com/espresso20/cyber-patchwire/internal/state"
 	"github.com/espresso20/cyber-patchwire/internal/tui"
@@ -160,3 +161,8 @@ func (unavailable) CheckRedscript() setup.RedscriptCheck { return setup.Redscrip
 func (u unavailable) LaunchWithoutMods(tui.Session) (bool, error) {
 	return false, u.err
 }
+
+// Profiles implements Backend over the real paths.
+func (r *Real) Profiles() (*profiles.Manager, error) { return r.Real.Profiles(), nil }
+
+func (u unavailable) Profiles() (*profiles.Manager, error) { return nil, u.err }

@@ -200,3 +200,6 @@ func decode(data []byte) (Profile, error) {
 	}
 	return p, nil
 }
+
+// FileName is the suggested file name for exporting the named profile.
+func FileName(name string) string { return slug(name) + Extension }

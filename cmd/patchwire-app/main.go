@@ -63,6 +63,19 @@ func run() error {
 					CanCreateDirectories: true,
 				})
 			}
+			a.PickSaveProfile = func(name string) (string, error) {
+				return runtime.SaveFileDialog(ctx, runtime.SaveDialogOptions{
+					Title:           "Export profile",
+					DefaultFilename: name,
+					Filters:         []runtime.FileFilter{{DisplayName: "PatchWire profile (*.patchwire-profile)", Pattern: "*.patchwire-profile"}},
+				})
+			}
+			a.PickOpenProfile = func() (string, error) {
+				return runtime.OpenFileDialog(ctx, runtime.OpenDialogOptions{
+					Title:   "Import profile",
+					Filters: []runtime.FileFilter{{DisplayName: "PatchWire profile (*.patchwire-profile)", Pattern: "*.patchwire-profile"}},
+				})
+			}
 			if repoErr != nil {
 				_, _ = runtime.MessageDialog(ctx, runtime.MessageDialogOptions{
 					Type:    runtime.ErrorDialog,

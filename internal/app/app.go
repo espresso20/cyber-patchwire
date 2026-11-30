@@ -17,6 +17,7 @@ import (
 	"github.com/espresso20/cyber-patchwire/internal/logview"
 	"github.com/espresso20/cyber-patchwire/internal/modarchive"
 	"github.com/espresso20/cyber-patchwire/internal/mods"
+	"github.com/espresso20/cyber-patchwire/internal/profiles"
 	"github.com/espresso20/cyber-patchwire/internal/saves"
 	"github.com/espresso20/cyber-patchwire/internal/scriptscan"
 	"github.com/espresso20/cyber-patchwire/internal/setup"
@@ -93,6 +94,8 @@ type Backend interface {
 	RevealLog(source, file string) error
 	// SaveSupportBundle writes a support bundle, shows it in Finder and returns its path.
 	SaveSupportBundle() (string, error)
+	// Profiles is the profile manager over the current paths.
+	Profiles() (*profiles.Manager, error)
 }
 
 // App is what the window talks to.
@@ -116,6 +119,12 @@ type App struct {
 	// PickModsDir opens the system folder chooser at start and returns the
 	// folder chosen, or "" when the person cancels. main sets it. It may be nil.
 	PickModsDir func(start string) (string, error)
+	// PickSaveProfile opens the system save dialog with name suggested and
+	// returns the file chosen, or "" when the person cancels. main sets it.
+	PickSaveProfile func(name string) (string, error)
+	// PickOpenProfile opens the system open dialog for .patchwire-profile
+	// files and returns the file chosen, or "". main sets it.
+	PickOpenProfile func() (string, error)
 }
 
 // New returns an App over be.
