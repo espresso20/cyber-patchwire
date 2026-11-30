@@ -53,8 +53,11 @@ func (a *App) savesCmd() *cobra.Command {
 		Args:  cobra.ExactArgs(1),
 		RunE: func(_ *cobra.Command, args []string) error {
 			id := args[0]
-			if !yesRestore && !a.confirm(fmt.Sprintf(
-				"Restore %s? A backup of your current saves is made first. %s [y/N] ", id, saves.SteamCloudNote)) {
+			question := fmt.Sprintf("Restore %s? A backup of your current saves is made first. %s [y/N] ", id, saves.SteamCloudNote)
+			if oneSave != "" {
+				question = fmt.Sprintf("Replace %s with the copy from %s? Your current saves are backed up first. [y/N] ", oneSave, id)
+			}
+			if !yesRestore && !a.confirm(question) {
 				a.say("Restore cancelled. Your saves were not changed.")
 				return nil
 			}

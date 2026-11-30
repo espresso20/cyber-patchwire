@@ -110,7 +110,16 @@ func TestSavesRestoreOneSave(t *testing.T) {
 	if err := os.WriteFile(manual, []byte("changed"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	code, out, _ := h.run("saves", "restore", id, "--save", "AutoSave-0", "--yes")
+	h.app.In = newReader("n\n")
+	code, out, _ := h.run("saves", "restore", id, "--save", "AutoSave-0")
+	prompt := "Replace AutoSave-0 with the copy from " + id + "? Your current saves are backed up first. [y/N] "
+	if code != 0 || !strings.Contains(out, prompt) || !strings.Contains(out, "Restore cancelled.") {
+		t.Fatalf("declined prompt: exit %d, output %s", code, out)
+	}
+	if got, _ := os.ReadFile(auto); string(got) != "ruined" {
+		t.Fatal("a declined --save restore changed the save")
+	}
+	code, out, _ = h.run("saves", "restore", id, "--save", "AutoSave-0", "--yes")
 	pre := preRestoreIDRE.FindString(out)
 	if code != 0 || pre == "" || !strings.Contains(out, "Restored AutoSave-0 from "+id+". The old copy is in backup "+pre+".") {
 		t.Fatalf("exit %d, output %s", code, out)
