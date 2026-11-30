@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/espresso20/cyber-patchwire/internal/saves"
 )
 
 var (
@@ -112,7 +114,7 @@ func TestSavesRestoreOneSave(t *testing.T) {
 	}
 	h.app.In = newReader("n\n")
 	code, out, _ := h.run("saves", "restore", id, "--save", "AutoSave-0")
-	prompt := "Replace AutoSave-0 with the copy from " + id + "? Your current saves are backed up first. [y/N] "
+	prompt := "Replace AutoSave-0 with the copy from " + id + "? Your current saves are backed up first. " + saves.SteamCloudNote + " [y/N] "
 	if code != 0 || !strings.Contains(out, prompt) || !strings.Contains(out, "Restore cancelled.") {
 		t.Fatalf("declined prompt: exit %d, output %s", code, out)
 	}
@@ -129,6 +131,18 @@ func TestSavesRestoreOneSave(t *testing.T) {
 	}
 	if got, _ := os.ReadFile(manual); string(got) != "changed" {
 		t.Fatalf("ManualSave-1 = %q, want it left as changed", got)
+	}
+}
+
+func TestSavesRestoreOneSavePromptWithoutCurrentCopy(t *testing.T) {
+	h := savesHarness(t, "")
+	_, out, _ := h.run("saves", "backup")
+	id := backupIDRE.FindString(out)
+	h.app.In = newReader("n\n")
+	code, out, _ := h.run("saves", "restore", id, "--save", "NoSuchSave")
+	prompt := "Replace NoSuchSave with the copy from " + id + "? " + saves.SteamCloudNote + " [y/N] "
+	if code != 0 || !strings.Contains(out, prompt) || strings.Contains(out, "backed up first") {
+		t.Fatalf("prompt for a save with no current copy: exit %d, output %s", code, out)
 	}
 }
 

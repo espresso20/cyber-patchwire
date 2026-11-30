@@ -2,6 +2,8 @@ package cli
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"text/tabwriter"
 	"time"
@@ -16,6 +18,16 @@ func (a *App) savesStore() *saves.Store {
 	s := saves.ForPaths(a.Paths)
 	s.Running = a.SavesRunning
 	return s
+}
+
+// oneSaveNote is the part of the --save prompt about the current copy. The
+// backup line appears only when that save folder is there to back up.
+func oneSaveNote(savesDir, name string) string {
+	note := saves.SteamCloudNote + " "
+	if _, err := os.Lstat(filepath.Join(savesDir, name)); err == nil {
+		note = "Your current saves are backed up first. " + note
+	}
+	return note
 }
 
 func (a *App) savesCmd() *cobra.Command {
@@ -55,7 +67,7 @@ func (a *App) savesCmd() *cobra.Command {
 			id := args[0]
 			question := fmt.Sprintf("Restore %s? A backup of your current saves is made first. %s [y/N] ", id, saves.SteamCloudNote)
 			if oneSave != "" {
-				question = fmt.Sprintf("Replace %s with the copy from %s? Your current saves are backed up first. [y/N] ", oneSave, id)
+				question = fmt.Sprintf("Replace %s with the copy from %s? %s[y/N] ", oneSave, id, oneSaveNote(a.Paths.SavesDir, oneSave))
 			}
 			if !yesRestore && !a.confirm(question) {
 				a.say("Restore cancelled. Your saves were not changed.")
