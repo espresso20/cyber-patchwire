@@ -203,6 +203,29 @@ func (s *State) SetGameUpdate(g *GameUpdate) {
 	s.Data["game_update"] = g
 }
 
+// PlayerHashes maps each player-made mod to its content hash at the last
+// successful build. Nil when no build has recorded any.
+func (s *State) PlayerHashes() map[string]string {
+	raw, ok := s.Data["player_mod_hashes"]
+	if !ok || raw == nil {
+		return nil
+	}
+	var out map[string]string
+	if err := reencode(raw, &out); err != nil {
+		return nil
+	}
+	return out
+}
+
+// SetPlayerHashes stores the player-made mod hashes. Nil removes the key.
+func (s *State) SetPlayerHashes(h map[string]string) {
+	if h == nil {
+		delete(s.Data, "player_mod_hashes")
+		return
+	}
+	s.Data["player_mod_hashes"] = h
+}
+
 // ActiveProfile returns the name of the profile last applied or saved, or "".
 func (s *State) ActiveProfile() string {
 	v, _ := s.Data["active_profile"].(string)

@@ -194,6 +194,14 @@ func run(p config.Paths, opts Options) (Result, error) {
 			return Result{}, err
 		}
 		notify("Nothing changed since the last successful build. Skipped. Use --force to rebuild.")
+		// A disabled player-made mod can change without a deploy. Its new hash
+		// still counts as built, or it would show CHANGED after a skipped build.
+		if set.player != nil {
+			st.SetPlayerHashes(set.player)
+			if err := st.Save(p.StateFile); err != nil {
+				return Result{}, err
+			}
+		}
 		return Result{Status: "skipped", CacheSHA: currentCache, Enabled: names}, nil
 	}
 
@@ -243,7 +251,7 @@ func run(p config.Paths, opts Options) (Result, error) {
 			return Result{}, err
 		}
 		result.CacheSHA = sha
-		if err := record(p, st, &result, signature, ""); err != nil {
+		if err := record(p, st, &result, signature, set.player, ""); err != nil {
 			return Result{}, err
 		}
 		if err := logf("build", "ok (no enabled mods)", touched); err != nil {
@@ -297,7 +305,7 @@ func run(p config.Paths, opts Options) (Result, error) {
 		} else {
 			notify("Stock cache restored after the failed build.")
 		}
-		if err := record(p, st, &result, signature, logPath); err != nil {
+		if err := record(p, st, &result, signature, set.player, logPath); err != nil {
 			return Result{}, err
 		}
 		if err := logf("build", fmt.Sprintf("failed (scc exit %d)", out.ExitCode), touched); err != nil {
@@ -311,7 +319,7 @@ func run(p config.Paths, opts Options) (Result, error) {
 		return Result{}, err
 	}
 	result.CacheSHA = sha
-	if err := record(p, st, &result, signature, logPath); err != nil {
+	if err := record(p, st, &result, signature, set.player, logPath); err != nil {
 		return Result{}, err
 	}
 	if err := logf("build", "ok", touched); err != nil {
@@ -329,6 +337,8 @@ type modSet struct {
 	names     []string
 	warnings  []string
 	signature map[string]string
+	// player is the content hash of each player-made mod. Nil with ZeroMods.
+	player map[string]string
 }
 
 // discoverMods reads the mods folder, the downloaded mods and the settings,
@@ -344,6 +354,12 @@ func discoverMods(p config.Paths, zeroMods bool) (modSet, error) {
 		set.enabled = cat.Enabled()
 		set.scripted = cat.Scripted()
 		set.warnings = cat.Warnings()
+		set.player = map[string]string{}
+		for _, m := range cat.Mods {
+			if m.PlayerMade() {
+				set.player[m.Name] = m.SHA256
+			}
+		}
 	}
 	set.signature = map[string]string{}
 	set.names = make([]string, 0, len(set.enabled))
@@ -581,7 +597,7 @@ func printAttribution(found map[string][]string, notify func(string)) {
 	}
 }
 
-func record(p config.Paths, st *state.State, result *Result, signature map[string]string, logPath string) error {
+func record(p config.Paths, st *state.State, result *Result, signature, player map[string]string, logPath string) error {
 	status := result.Status
 	if status == "skipped" {
 		status = "ok"
@@ -605,6 +621,11 @@ func record(p config.Paths, st *state.State, result *Result, signature map[strin
 		b.LogPath = &lp
 	}
 	st.SetLastBuild(b)
+	// The player-made hashes move only on a build that worked. A failed build
+	// leaves them, so the mods still show CHANGED.
+	if status == "ok" && player != nil {
+		st.SetPlayerHashes(player)
+	}
 	return st.Save(p.StateFile)
 }
 

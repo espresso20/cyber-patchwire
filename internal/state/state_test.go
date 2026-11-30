@@ -138,3 +138,26 @@ func TestEmptyBuildContainersWriteAsEmptyJSON(t *testing.T) {
 		}
 	}
 }
+
+func TestPlayerHashesRoundTrip(t *testing.T) {
+	s := Empty()
+	if got := s.PlayerHashes(); got != nil {
+		t.Fatalf("empty state has hashes: %v", got)
+	}
+	s.SetPlayerHashes(map[string]string{"my_mod": "abc"})
+	path := filepath.Join(t.TempDir(), "state.json")
+	if err := s.Save(path); err != nil {
+		t.Fatal(err)
+	}
+	back, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := back.PlayerHashes(); got["my_mod"] != "abc" || len(got) != 1 {
+		t.Fatalf("after a round trip: %v", got)
+	}
+	s.SetPlayerHashes(nil)
+	if _, ok := s.Data["player_mod_hashes"]; ok {
+		t.Fatal("nil did not remove the key")
+	}
+}
