@@ -477,6 +477,12 @@ ol.todo li::marker { font-family: var(--font-mono); color: var(--amber); }
 .pill.changed { text-decoration: none; display: inline-flex; align-items: center; gap: 10px; background: var(--amber); color: #0B0B12; text-transform: none; letter-spacing: .02em; }
 .pill.changed[hidden] { display: none; }
 .pill.changed .btn { margin: -4px 0; }
+.cols-btns { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.nm-form { max-width: 560px; }
+.nm-field { margin-bottom: 16px; }
+.nm-field label { display: block; margin-bottom: 6px; }
+.nm-field input { width: 100%; box-sizing: border-box; }
+.folder-block { margin-top: 24px; }
 .su-live { margin-top: 12px; }
 .su-box { margin: 14px 0; padding: 14px 16px; border: 1px solid var(--amber); max-width: 64ch; }
 .su-box[hidden] { display: none; }
@@ -772,7 +778,7 @@ ol.todo li::marker { font-family: var(--font-mono); color: var(--amber); }
       <div class="pf-card cut" id="pf-card" role="status" hidden></div>
       <div class="mods-grid">
         <div>
-          <div class="col-title"><span>Your mods <span class="mono" id="mods-count"></span></span><button class="btn small ghost cut gl" id="btn-add" type="button"><span class="gt">Add mods</span></button></div>
+          <div class="col-title"><span>Your mods <span class="mono" id="mods-count"></span></span><span class="cols-btns"><button class="btn small ghost cut gl" id="btn-newmod" type="button"><span class="gt">New script mod</span></button><button class="btn small ghost cut gl" id="btn-add" type="button"><span class="gt">Add mods</span></button></span></div>
           <ul class="mod-list" id="mod-list"><li class="dim">Loading mods...</li></ul>
         </div>
         <div class="detail cut" id="detail" tabindex="-1" aria-live="off"></div>
@@ -1081,6 +1087,11 @@ const api = (function () {
   };
   return {
     listMods: function () { return go().ListMods(); },
+    createScriptMod: function (name, description) { return go().CreateScriptMod(name, description); }, // resolves to the new mod's ModInfo
+    revealMod: function (id) { return go().RevealMod(id); },
+    openScript: function (id, file, line) { return go().OpenScript(id, file, line); },
+    scriptEditor: function () { return go().ScriptEditor(); },
+    setScriptEditor: function (choice) { return go().SetScriptEditor(choice); }, // auto, vscode or default
     status: function () { return go().Status(); },
     setEnabled: function (id, on) { return go().SetEnabled(id, on); },
     setValue: function (id, key, v) { return go().SetValue(id, key, v); }, // v is a number, or true/false for a bool setting
@@ -1558,8 +1569,60 @@ if (!NO_DOM) {
     if (!m.settings.length) d.appendChild(h("p", { class: "empty", text: "This mod has no settings." }));
     m.settings.forEach(function (s) { d.appendChild(settingCard(m, s)); });
     d.appendChild(h("div", { class: "cf-block", id: "cf-block" }));
+    if (m.player_made) d.appendChild(folderBlock(m));
     fillConflicts(m.id);
   }
+
+  /* --- player-made mods: folder and script --- */
+  function folderBlock(m) {
+    const reveal = h("button", { class: "btn small ghost cut gl", type: "button" }, h("span", { class: "gt", text: "Show in Finder" }));
+    const edit = h("button", { class: "btn small ghost cut gl", type: "button" }, h("span", { class: "gt", text: "Open in editor" }));
+    reveal.addEventListener("click", async function () { try { await api.revealMod(m.id); } catch (e) { notice(msgOf(e), true); } });
+    edit.addEventListener("click", async function () { try { await api.openScript(m.id, m.id + ".reds", 0); } catch (e) { notice(msgOf(e), true); } });
+    return h("div", { class: "folder-block" },
+      h("h3", { class: "col-title set-head", text: "Your files" }),
+      h("p", { class: "add-note", text: "Your script is mods/" + m.id + "/" + m.id + ".reds. Save it, then build." }),
+      h("div", { class: "cp-btns" }, reveal, edit));
+  }
+
+  /* --- new script mod --- */
+  function openNewMod() {
+    ui.panel = "newmod"; ui.sel = null; clearTimeout(ui.rmTimer); markNone();
+    renderNewMod("", false, { name: "", desc: "" });
+    if (window.matchMedia("(max-width: 900px)").matches) $("detail").scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+  }
+  function renderNewMod(msg, bad, typed) {
+    const d = $("detail"); d.textContent = "";
+    d.appendChild(h("h2", { class: "gt", text: "New script mod" }));
+    d.appendChild(h("p", { class: "add-note", text: "This makes a folder in your mods folder, with a mod.json and a script to write in. Build after you save the script." }));
+    const name = h("input", { type: "text", id: "nm-name", autocomplete: "off", spellcheck: "false", required: true, "aria-describedby": "nm-name-help", value: typed.name });
+    const desc = h("input", { type: "text", id: "nm-desc", autocomplete: "off", value: typed.desc });
+    const create = h("button", { class: "btn small cut gl", type: "submit" }, h("span", { class: "gt", text: "Create mod" }));
+    const out = h("div", { class: bad ? "sv-msg bad" : "sv-msg", role: bad ? "alert" : "status", text: msg || "" });
+    const form = h("form", { class: "nm-form", id: "nm-form" },
+      h("div", { class: "nm-field" }, h("label", { for: "nm-name", text: "Name" }), name,
+        h("p", { class: "help", id: "nm-name-help", text: "Lowercase letters, digits, _ or -. It is also the folder name." })),
+      h("div", { class: "nm-field" }, h("label", { for: "nm-desc", text: "One-line description" }), desc),
+      h("div", { class: "card-row" }, create), out);
+    form.addEventListener("submit", async function (e) {
+      e.preventDefault();
+      create.disabled = true;
+      try {
+        const info = await api.createScriptMod(name.value, desc.value);
+        ui.mods = await api.listMods(); ui.rows = {};
+        buildList();
+        select(info.id, false);
+        loadConflicts(); refreshStatus();
+        notice("Made mods/" + info.id + ". Open its script to write it.");
+      } catch (err) {
+        create.disabled = false;
+        renderNewMod(msgOf(err), true, { name: name.value, desc: desc.value });
+      }
+    });
+    d.appendChild(form);
+    name.focus();
+  }
+  $("btn-newmod").addEventListener("click", openNewMod);
 
   /* --- downloaded mods: detail panel --- */
   function markNone() {
