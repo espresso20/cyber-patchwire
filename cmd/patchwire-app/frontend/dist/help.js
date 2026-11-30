@@ -183,7 +183,7 @@ const HELP_PAGES = [
 <ul>
 <li><span class="chip">WARN</span>: two or more mods replace the same method. The build still runs, but only one mod's change takes effect. PatchWire can't tell you which one. The row shows an amber <span class="chip">CONFLICT</span> tag.</li>
 <li><span class="chip">INFO</span>: one mod replaces a method and another mod wraps it. The result depends on the order the scripts load in. There is no tag; the note shows in the detail list and in Doctor.</li>
-<li><span class="chip">FAIL</span>: two mods define the same method, field, class, struct, enum or function. The compiler would refuse them, so PatchWire stops before compiling, leaves the game as it was, and names the mods. The row shows a red <span class="chip">CONFLICT</span> tag.</li>
+<li><span class="chip">FAIL</span>: two mods define the same method, field, class, struct, enum or function. The build will probably fail. PatchWire still runs the build and names the mods. The row shows a red <span class="chip">CONFLICT</span> tag.</li>
 </ul>
 <p>Two mods that wrap the same method don't conflict, because wrapped methods run one after another.</p>
 <h3>Fixing a conflict</h3>
