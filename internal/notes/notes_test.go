@@ -9,9 +9,9 @@ import (
 
 func TestCleanTag(t *testing.T) {
 	good := map[string]string{
-		"  Cars  ":      "cars",
-		"Hard-core 2":   "hard-core 2",
-		"ÜBER":          "über",
+		"  Cars  ":                  "cars",
+		"Hard-core 2":               "hard-core 2",
+		"ÜBER":                      "über",
 		strings.Repeat("a", MaxTag): strings.Repeat("a", MaxTag),
 	}
 	for in, want := range good {
