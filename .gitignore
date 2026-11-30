@@ -4,6 +4,7 @@
 /downloaded/
 /backups/
 /save-backups/
+/profiles/
 *.archive
 *.zip
 *.7z

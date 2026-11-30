@@ -18,6 +18,7 @@ import (
 	"github.com/espresso20/cyber-patchwire/internal/importer"
 	"github.com/espresso20/cyber-patchwire/internal/modarchive"
 	"github.com/espresso20/cyber-patchwire/internal/mods"
+	"github.com/espresso20/cyber-patchwire/internal/profiles"
 	"github.com/espresso20/cyber-patchwire/internal/scriptscan"
 	"github.com/espresso20/cyber-patchwire/internal/state"
 )
@@ -101,6 +102,13 @@ func Run(p config.Paths, opts Options) (Result, error) {
 	}
 	res, err := run(p, opts)
 	res.Duration = time.Since(start)
+	if err == nil && (res.Status == "ok" || res.Status == "skipped") {
+		// A skipped build means the setup equals the last successful build.
+		// A profile file that cannot be written must not fail a build that worked.
+		if werr := profiles.WriteLastWorking(p); werr != nil && opts.Notify != nil {
+			opts.Notify("Could not record the last working build: " + werr.Error())
+		}
+	}
 	if err == nil && resolving && res.Status == "ok" {
 		err = clearGameUpdate(p)
 	}
