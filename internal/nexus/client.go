@@ -1,0 +1,166 @@
+// Package nexus checks downloaded mods for new versions through the Nexus Mods
+// API. It sends nothing but the key check and one mod-info request per mod,
+// each with the personal API key in the apikey header. The key is read from a
+// keychain.Store for each run, never kept in a file, never put in an error.
+package nexus
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// DefaultBase is the Nexus Mods API.
+const DefaultBase = "https://api.nexusmods.com"
+
+// Game is the Nexus game domain for Cyberpunk 2077.
+const Game = "cyberpunk2077"
+
+// RequestTimeout bounds one request.
+const RequestTimeout = 10 * time.Second
+
+// MinDailyRemaining is the daily request count below which a run stops.
+const MinDailyRemaining = 100
+
+// Errors the page and the CLI show as plain sentences.
+var (
+	ErrBadKey      = errors.New("Nexus Mods did not accept that key. Copy it again from your API keys page and try again")
+	ErrRateLimited = errors.New("Nexus Mods says PatchWire has made too many requests. Try again later")
+	ErrNoKey       = errors.New("no Nexus key is stored")
+	ErrNotFound    = errors.New("Nexus Mods has no mod with that id")
+)
+
+// Client talks to the Nexus Mods API. Base and HTTP may be replaced in tests.
+type Client struct {
+	Base       string
+	HTTP       *http.Client
+	AppVersion string
+	// Timeout bounds one request. Zero means RequestTimeout.
+	Timeout time.Duration
+}
+
+// Account is what the key check reports. The key is not part of it.
+type Account struct {
+	Name    string `json:"name"`
+	Premium bool   `json:"premium"`
+}
+
+// ModInfo is the part of a mod's record that update checks use.
+type ModInfo struct {
+	Version string
+	// Updated is updated_timestamp, Unix seconds.
+	Updated int64
+	// DailyRemaining is X-RL-Daily-Remaining, -1 when the header is absent.
+	DailyRemaining int
+}
+
+func (c *Client) base() string {
+	if c.Base == "" {
+		return DefaultBase
+	}
+	return strings.TrimRight(c.Base, "/")
+}
+
+func (c *Client) http() *http.Client {
+	if c.HTTP != nil {
+		return c.HTTP
+	}
+	return &http.Client{
+		// A redirect would carry the apikey header to another host.
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
+}
+
+func (c *Client) get(ctx context.Context, path, key string) (*http.Response, []byte, error) {
+	timeout := c.Timeout
+	if timeout == 0 {
+		timeout = RequestTimeout
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.base()+path, nil)
+	if err != nil {
+		return nil, nil, errors.New("could not build the request to Nexus Mods")
+	}
+	req.Header.Set("apikey", key)
+	req.Header.Set("Application-Name", "PatchWire")
+	req.Header.Set("Application-Version", c.AppVersion)
+	req.Header.Set("Accept", "application/json")
+	resp, err := c.http().Do(req)
+	if err != nil {
+		// err can quote the URL but never the header; say it in our own words.
+		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			return nil, nil, errors.New("Nexus Mods did not answer within 10 seconds")
+		}
+		if errors.Is(err, context.Canceled) {
+			return nil, nil, context.Canceled
+		}
+		return nil, nil, errors.New("could not reach Nexus Mods. Check your connection")
+	}
+	defer func() { _ = resp.Body.Close() }()
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
+	if err != nil {
+		return nil, nil, errors.New("Nexus Mods sent an answer PatchWire could not read")
+	}
+	switch resp.StatusCode {
+	case http.StatusOK:
+		return resp, body, nil
+	case http.StatusUnauthorized, http.StatusForbidden:
+		return resp, nil, ErrBadKey
+	case http.StatusNotFound:
+		return resp, nil, ErrNotFound
+	case http.StatusTooManyRequests:
+		return resp, nil, ErrRateLimited
+	}
+	return resp, nil, fmt.Errorf("Nexus Mods answered with status %d", resp.StatusCode)
+}
+
+// Validate checks key and returns the account it belongs to.
+func (c *Client) Validate(ctx context.Context, key string) (Account, error) {
+	_, body, err := c.get(ctx, "/v1/users/validate.json", key)
+	if err != nil {
+		return Account{}, err
+	}
+	// The answer also holds the key and an email. Only these two fields are read.
+	var v struct {
+		Name      string `json:"name"`
+		IsPremium bool   `json:"is_premium"`
+	}
+	if err := json.Unmarshal(body, &v); err != nil || v.Name == "" {
+		return Account{}, errors.New("Nexus Mods sent an answer PatchWire did not understand")
+	}
+	return Account{Name: v.Name, Premium: v.IsPremium}, nil
+}
+
+// Mod reads one mod's current version.
+func (c *Client) Mod(ctx context.Context, key string, id int) (ModInfo, error) {
+	resp, body, err := c.get(ctx, "/v1/games/"+Game+"/mods/"+strconv.Itoa(id)+".json", key)
+	if err != nil {
+		return ModInfo{DailyRemaining: remaining(resp)}, err
+	}
+	var v struct {
+		Version string `json:"version"`
+		Updated int64  `json:"updated_timestamp"`
+	}
+	if err := json.Unmarshal(body, &v); err != nil {
+		return ModInfo{}, errors.New("Nexus Mods sent an answer PatchWire did not understand")
+	}
+	return ModInfo{Version: v.Version, Updated: v.Updated, DailyRemaining: remaining(resp)}, nil
+}
+
+func remaining(resp *http.Response) int {
+	if resp == nil {
+		return -1
+	}
+	n, err := strconv.Atoi(strings.TrimSpace(resp.Header.Get("X-RL-Daily-Remaining")))
+	if err != nil {
+		return -1
+	}
+	return n
+}
