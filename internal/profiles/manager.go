@@ -97,6 +97,9 @@ func (m *Manager) SaveActive() (Profile, error) {
 	return m.saveInto(name)
 }
 
+// SaveInto writes the current setup into the named profile and makes it active.
+func (m *Manager) SaveInto(name string) (Profile, error) { return m.saveInto(name) }
+
 func (m *Manager) saveInto(name string) (Profile, error) {
 	cat, err := m.T.Catalog()
 	if err != nil {
