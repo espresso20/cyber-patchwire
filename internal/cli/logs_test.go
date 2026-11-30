@@ -14,8 +14,10 @@ func TestLogsListsSourcesAndEmptyStates(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("exit %d: %s", code, out)
 	}
-	for _, want := range []string{"activity  ", "builds  ", "redscript  ", "crashes  ",
-		"No game log folder yet.", "This folder does not exist yet."} {
+	for _, want := range []string{
+		"activity  ", "builds  ", "redscript  ", "crashes  ",
+		"No game log folder yet.", "This folder does not exist yet.",
+	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("list lacks %q:\n%s", want, out)
 		}
