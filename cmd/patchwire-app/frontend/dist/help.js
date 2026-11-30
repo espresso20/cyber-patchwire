@@ -375,7 +375,7 @@ const HELP_PAGES = [
 <li>On <a href="#saves" class="hp-go">Saves</a>, find the backup and click <span class="chip">Restore one save&hellip;</span>.</li>
 <li>Click the save you want, then click <span class="chip">Confirm restore</span>.</li>
 </ol>
-<p>Only that save is replaced. PatchWire first backs up its current copy as a <span class="chip">Before restore</span> backup. To undo the change, open that backup, click <span class="chip">Restore one save&hellip;</span> and pick the same save.</p>
+<p>Only that save is replaced. If the save is in the folder now, PatchWire first backs up its current copy as a <span class="chip">Before restore</span> backup. To undo the change, open that backup, click <span class="chip">Restore one save&hellip;</span> and pick the same save.</p>
 <div class="hp-call warn"><span class="hp-ctag">HEADS UP</span><div>If Steam Cloud is on, Steam may ask which saves to keep the next time you launch. Choose the local ones.</div></div>
 <div class="hp-call tip"><span class="hp-ctag">TIP</span><div>Restore replaces the whole saves folder, not a single save. To undo a restore, restore the Before restore backup it created.</div></div>
 `
