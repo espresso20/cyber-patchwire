@@ -19,6 +19,7 @@ import (
 	"github.com/espresso20/cyber-patchwire/internal/modarchive"
 	"github.com/espresso20/cyber-patchwire/internal/mods"
 	"github.com/espresso20/cyber-patchwire/internal/saves"
+	"github.com/espresso20/cyber-patchwire/internal/scriptscan"
 	"github.com/espresso20/cyber-patchwire/internal/state"
 	"github.com/espresso20/cyber-patchwire/internal/steam"
 )
@@ -172,6 +173,9 @@ func Checks(p config.Paths, r Runner, steamUserdata string) ([]Check, error) {
 		add("PASS", "owned scripts", fmt.Sprintf("in sync with %d enabled mod(s)", len(enabled)))
 	}
 
+	conflicts := scriptConflictCheck(enabled)
+	add(conflicts.Status, conflicts.Label, conflicts.Detail, conflicts.Extra...)
+
 	for _, name := range modarchive.Unmanaged(p) {
 		add("INFO", "archive files", "Not managed by PatchWire: "+name)
 	}
@@ -215,6 +219,26 @@ func Checks(p config.Paths, r Runner, steamUserdata string) ([]Check, error) {
 	status, detail := LaunchOptionsCheck(steamUserdata)
 	add(status, "steam launch options", detail)
 	return out, nil
+}
+
+// scriptConflictCheck compares the scripts of the enabled mods. INFO notes
+// pass: they never stop or change a build on their own.
+func scriptConflictCheck(enabled []mods.Mod) Check {
+	rep := scriptscan.Scan(enabled)
+	var items []string
+	for _, c := range rep.Conflicts {
+		items = append(items, c.Message)
+	}
+	n := len(rep.Conflicts)
+	switch rep.Worst() {
+	case scriptscan.Fail:
+		return Check{Status: "FAIL", Label: "script conflicts", Detail: fmt.Sprintf("%d found; the build will stop before it compiles", n), Extra: items}
+	case scriptscan.Warn:
+		return Check{Status: "WARN", Label: "script conflicts", Detail: fmt.Sprintf("%d found; the build still runs, but some changes are lost", n), Extra: items}
+	case scriptscan.Info:
+		return Check{Status: "PASS", Label: "script conflicts", Detail: fmt.Sprintf("%d note(s), nothing that stops a build", n), Extra: items}
+	}
+	return Check{Status: "PASS", Label: "script conflicts", Detail: fmt.Sprintf("none among %d enabled script mod(s)", len(enabled))}
 }
 
 // saveBackupCheck says how many save backups there are. A WARN when saves

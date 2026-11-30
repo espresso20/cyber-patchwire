@@ -38,6 +38,12 @@ func Logs(p config.Paths, notify func(string)) (int, error) {
 	if err != nil {
 		return 0, err
 	}
+	if problems := build.ExplainLastBuild(p); len(problems) > 0 {
+		for _, pr := range problems {
+			notify(pr.Sentence)
+		}
+		notify("Details:")
+	}
 	lines := pyLines(string(data))
 	if len(lines) > LogTailLines {
 		lines = lines[len(lines)-LogTailLines:]
