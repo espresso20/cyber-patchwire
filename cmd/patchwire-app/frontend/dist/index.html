@@ -485,6 +485,10 @@ ol.todo li::marker { font-family: var(--font-mono); color: var(--amber); }
 .mod-notes textarea, .tag-form input { width: 100%; max-width: 560px; box-sizing: border-box; background: #07070D; border: 1px solid var(--line-2); padding: 8px 10px; font: 500 14px var(--font-mono); color: var(--text); }
 .mod-notes textarea:focus-visible, .tag-form input:focus-visible { outline: 2px solid var(--cyan); outline-offset: 1px; }
 .tag-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+.mod-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 0 0 12px; }
+.mod-filter input[type="search"], .mod-filter select { flex: 1 1 180px; min-width: 0; background: #07070D; border: 1px solid var(--line-2); padding: 8px 12px; font: 500 14px var(--font-mono); color: var(--text); }
+.mod-filter select { flex: 0 1 180px; }
+.mod-filter input[type="search"]:focus-visible, .mod-filter select:focus-visible { outline: 2px solid var(--cyan); outline-offset: 1px; }
 .tag-form label { flex-basis: 100%; font: 600 12px var(--font-display); letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }
 .tag-form input { flex: 1 1 200px; width: auto; max-width: 320px; }
 .tag-chips { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; padding: 0; }
@@ -799,6 +803,12 @@ ol.todo li::marker { font-family: var(--font-mono); color: var(--amber); }
       <div class="mods-grid">
         <div>
           <div class="col-title"><span>Your mods <span class="mono" id="mods-count"></span></span><span class="cols-btns"><button class="btn small ghost cut gl" id="btn-newmod" type="button"><span class="gt">New script mod</span></button><button class="btn small ghost cut gl" id="btn-add" type="button"><span class="gt">Add mods</span></button></span></div>
+          <div class="mod-filter" role="search">
+            <label class="sr" for="mod-q">Search mods by title, description, note or tag</label>
+            <input id="mod-q" type="search" placeholder="Search mods" autocomplete="off" autocapitalize="off" spellcheck="false">
+            <label class="sr" for="mod-tagf">Show only mods with this tag</label>
+            <select id="mod-tagf"><option value="">All tags</option></select>
+          </div>
           <ul class="mod-list" id="mod-list"><li class="dim">Loading mods...</li></ul>
         </div>
         <div class="detail cut" id="detail" tabindex="-1" aria-live="off"></div>
@@ -1250,7 +1260,7 @@ if (!NO_DOM) {
     el.addEventListener("animationend", function () { el.classList.remove("flick"); }, { once: true });
   }
 
-  const ui = { mods: [], conflicts: [], overlaps: [], sel: null, rows: {}, shown: null, panel: null, add: null, rmTimer: null, compat: { info: null, byId: {} } };
+  const ui = { mods: [], conflicts: [], overlaps: [], sel: null, rows: {}, shown: null, panel: null, add: null, rmTimer: null, compat: { info: null, byId: {} }, modQ: "", modTag: "" };
 
   /* --- messages: plain text in the strip under the buttons --- */
   function notice(text, bad) {
@@ -1463,10 +1473,36 @@ if (!NO_DOM) {
     return parts.length ? parts.join(" \u00b7 ") : "downloaded";
   }
   function firstId() { return (ui.mods.find(function (m) { return !m.downloaded; }) || ui.mods[0]).id; }
+  // A mod matches the search when its title, description, note or a tag
+  // contains the text, and the tag filter when it has that tag. Both must hold.
+  function modMatches(m) {
+    if (ui.modTag && (m.tags || []).indexOf(ui.modTag) < 0) return false;
+    const q = ui.modQ.trim().toLowerCase();
+    if (!q) return true;
+    const text = [m.title, (m.about || []).join("\n"), m.note || "", (m.tags || []).join("\n")].join("\n").toLowerCase();
+    return text.indexOf(q) >= 0;
+  }
+  // The tag select lists every tag in use. A tag that no mod has any more
+  // goes back to "All tags".
+  function renderTagFilter() {
+    const sel = $("mod-tagf");
+    const seen = {};
+    ui.mods.forEach(function (m) { (m.tags || []).forEach(function (t) { seen[t] = true; }); });
+    const tags = Object.keys(seen).sort();
+    if (ui.modTag && !seen[ui.modTag]) ui.modTag = "";
+    sel.textContent = "";
+    sel.appendChild(h("option", { value: "", text: "All tags" }));
+    tags.forEach(function (t) { sel.appendChild(h("option", { value: t, text: t })); });
+    sel.value = ui.modTag;
+    sel.disabled = !tags.length;
+  }
   function buildList() {
     const ul = $("mod-list"); ul.textContent = "";
+    ui.rows = {};
+    renderTagFilter();
     const builtIn = function (m) { return !m.downloaded && !m.player_made; };
-    const ordered = ui.mods.filter(builtIn).concat(ui.mods.filter(function (m) { return m.downloaded; }), ui.mods.filter(function (m) { return m.player_made; }));
+    const ordered = (ui.mods.filter(builtIn).concat(ui.mods.filter(function (m) { return m.downloaded; }), ui.mods.filter(function (m) { return m.player_made; }))).filter(modMatches);
+    if (ui.mods.length && !ordered.length) ul.appendChild(h("li", { class: "dim", text: "No mods match. Clear the search or the tag." }));
     let sub = false, top = false, mine = false;
     ordered.forEach(function (m) {
       if (builtIn(m) && !top) { top = true; ul.appendChild(h("li", { class: "col-title sub", "aria-hidden": "true", text: "Built in" })); }
@@ -1497,8 +1533,19 @@ if (!NO_DOM) {
       ul.appendChild(li);
       ui.rows[m.id] = { li: li, sw: sw, sum: sum, pick: pick, tag: tag };
       refreshRow(m); paintTag(m.id);
+      if (m.id === ui.sel) { li.classList.add("sel"); pick.setAttribute("aria-current", "true"); }
     });
   }
+  $("mod-q").addEventListener("input", function () { ui.modQ = this.value; buildList(); });
+  $("mod-tagf").addEventListener("change", function () { ui.modTag = this.value; buildList(); });
+  // / jumps to the search box on the Mods screen, unless the player is typing already.
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "/" || ui.shown !== "mods" || e.metaKey || e.ctrlKey || e.altKey) return;
+    const t = e.target;
+    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+    e.preventDefault();
+    $("mod-q").focus();
+  });
 
   /* --- detail panel --- */
   function select(id, userAction) {
@@ -1631,6 +1678,11 @@ if (!NO_DOM) {
   }
 
   /* --- note and tags: PatchWire keeps them, never the mod folder --- */
+  // Note and tag edits change what the search and the tag filter can match.
+  function afterNoteOrTag() {
+    renderTagFilter();
+    if (ui.modQ.trim() || ui.modTag) buildList();
+  }
   function notesBlock(m) {
     const box = h("textarea", { id: "mod-note", rows: "3", maxlength: "500", "aria-describedby": "mod-note-help" });
     box.value = m.note || "";
@@ -1642,6 +1694,7 @@ if (!NO_DOM) {
         m.note = await api.setModNote(m.id, text);
         box.value = m.note;
         noteStatus.textContent = m.note ? "Note saved." : "Note cleared.";
+        afterNoteOrTag();
       } catch (e) { box.value = m.note || ""; notice(msgOf(e), true); }
     });
 
@@ -1654,7 +1707,7 @@ if (!NO_DOM) {
         rm.addEventListener("click", async function () {
           try {
             m.tags = (await api.removeModTag(m.id, t)) || [];
-            paintChips(); tagInput.focus();
+            paintChips(); afterNoteOrTag(); tagInput.focus();
           } catch (e) { notice(msgOf(e), true); }
         });
         chips.appendChild(h("li", { class: "chip" }, h("span", { class: "chip-name", text: t }), rm));
@@ -1670,7 +1723,7 @@ if (!NO_DOM) {
       try {
         m.tags = (await api.addModTag(m.id, t)) || [];
         tagInput.value = "";
-        paintChips();
+        paintChips(); afterNoteOrTag();
       } catch (err) { notice(msgOf(err), true); }
     });
     paintChips();
@@ -2239,6 +2292,10 @@ if (!NO_DOM) {
     if (pv.renamed) nodes.push(h("p", { text: "The name in the file is taken or not allowed, so it is saved as " + pv.name + "." }));
     if (pv.note) nodes.push(h("p", { class: "dim", text: pv.note }));
     nodes.push(h("p", { class: "dim", text: "Saving it does not change your mods. You apply it afterward." }));
+    const added = [];
+    if (pv.notes_added) added.push(pv.notes_added + (pv.notes_added === 1 ? " note" : " notes"));
+    if (pv.tags_added) added.push(pv.tags_added + (pv.tags_added === 1 ? " tag" : " tags"));
+    if (added.length) nodes.push(h("p", { class: "dim", text: "It adds " + added.join(" and ") + " to your mod notes." }));
     nodes.push(h("div", { class: "pf-sub", text: "If you apply it now" }));
     planNodes(pv.plan).forEach(function (n) { nodes.push(n); });
     const err = h("div", { class: "pf-err", role: "alert" });
