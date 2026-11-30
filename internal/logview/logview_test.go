@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/espresso20/cyber-patchwire/internal/config"
+	"github.com/espresso20/cyber-patchwire/internal/state"
 )
 
 func write(t *testing.T, path, text string) {
@@ -202,5 +203,32 @@ func TestBrokenIPSStillReadsWithoutFacts(t *testing.T) {
 	r, err := Read(p, Crashes, "Cyberpunk2077-bad.ips", 10)
 	if err != nil || len(r.Facts) != 0 || len(r.Lines) != 2 {
 		t.Errorf("%+v %v", r, err)
+	}
+}
+
+func TestBuildLogOfLastBuildGivesWhatChanged(t *testing.T) {
+	p := fixtures(t)
+	logA := filepath.Join(p.LogsDir, "build-20261129-100000.log")
+	logB := filepath.Join(p.LogsDir, "build-20261129-110000.log")
+	write(t, logA, "old build\n")
+	write(t, logB, "new build\n")
+	st := state.Empty()
+	st.SetLastSummary(&state.BuildSummary{Time: "t", LogPath: logB, Compared: true, Enabled: 2, Lines: []string{"Added Gig payouts."}})
+	if err := st.Save(p.StateFile); err != nil {
+		t.Fatal(err)
+	}
+	r, err := Read(p, Builds, "build-20261129-110000.log", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Facts) != 1 || r.Facts[0].Label != "What changed" || r.Facts[0].Value != "Added Gig payouts." {
+		t.Fatalf("last build facts: %+v", r.Facts)
+	}
+	r, err = Read(p, Builds, "build-20261129-100000.log", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Facts) != 0 {
+		t.Fatalf("an older build log got facts: %+v", r.Facts)
 	}
 }
