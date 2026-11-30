@@ -13,6 +13,7 @@ require (
 	charm.land/lipgloss/v2 v2.1.1
 	github.com/bodgit/sevenzip v1.6.5
 	github.com/charmbracelet/x/ansi v0.12.0
+	github.com/fsnotify/fsnotify v1.9.0
 	github.com/nwaples/rardecode/v2 v2.4.6
 	github.com/spf13/cobra v1.10.2
 	github.com/wailsapp/wails/v2 v2.17.1
@@ -88,7 +89,6 @@ require (
 	github.com/fatih/color v1.19.0 // indirect
 	github.com/fatih/structtag v1.2.0 // indirect
 	github.com/firefart/nonamedreturns v1.0.8 // indirect
-	github.com/fsnotify/fsnotify v1.9.0 // indirect
 	github.com/fzipp/gocyclo v0.6.0 // indirect
 	github.com/gabriel-vasile/mimetype v1.4.16 // indirect
 	github.com/ghostiam/protogetter v1.0.1 // indirect
