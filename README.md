@@ -29,6 +29,11 @@ in. `patchwire version --check` prints the latest version and never installs it.
 Builds made from a checkout never offer updates. Settings has a switch for the
 once-a-day check, which sends one request to api.github.com.
 
+The app shows results that players reported for Nexus mods on the Mac game, as
+badges on cards and rows, from `compat/mods.json` (see `compat/README.md`).
+Settings has a switch for downloading a newer copy of that list, which sends one
+request to raw.githubusercontent.com. `patchwire compat` prints the list.
+
 ## Develop
 
 Clone the repo and build from it. When PatchWire finds the checkout (through
