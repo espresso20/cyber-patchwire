@@ -138,7 +138,7 @@ const HELP_PAGES = [
 </ol>
 <h3>Sharing a profile</h3>
 <p><span class="chip">Export</span> writes a <span class="chip nw">.patchwire-profile</span> file. It holds mod names, versions, Nexus ids and settings. It holds no mod files and no folder paths.</p>
-<p><span class="chip">Import&hellip;</span> in the panel shows what the file would do before it saves anything: the mods it would switch on and off, the settings it would change, and the mods it uses that you haven't installed, with an <span class="chip">Open on Nexus</span> link when the file has a Nexus id. Mods and settings PatchWire doesn't know are skipped and listed. Click <span class="chip">Save as profile</span> to keep it. Nothing changes in your mods until you apply it.</p>
+<p><span class="chip">Import&hellip;</span> in the panel shows what the file would do before it saves anything: the mods it would switch on and off, the settings it would change, and the mods it uses that you haven't installed, with an <span class="chip">Open on Nexus</span> link when the file has a Nexus id. Mods and settings PatchWire doesn't know are skipped and listed. Click <span class="chip">Save as profile</span> to keep it. The preview also says how many notes and tags the file would add. Nothing changes in your mods until you apply it.</p>
 <p>If a profile uses a downloaded mod you haven't installed, applying it skips that mod and lists it. Install the mod (see <a href="#help/adding-mods-from-nexus">Adding mods from Nexus</a>), then apply the profile again.</p>
 <div class="hp-call tip"><span class="hp-ctag">TIP</span><div>Profiles are files in the <span class="chip">profiles</span> folder in PatchWire's data folder. In the installed app that is <span class="chip">~/Library/Application Support/PatchWire</span>. The terminal command is <span class="chip nw">patchwire profile</span>.</div></div>
 `
@@ -251,7 +251,8 @@ const HELP_PAGES = [
 <p>With a Nexus key, PatchWire can tell you when a mod has a newer version. See <a href="#help/settings-and-nexus-updates">Settings and Nexus updates</a>.</p>
 <h3>Notes and tags</h3>
 <p>Select any mod on <a href="#mods" class="hp-go">Mods</a> to write a note on it and add tags. The note box saves when you leave it. A note holds up to 500 characters. A mod can have up to 8 tags, each up to 24 letters, digits, spaces or hyphens. PatchWire keeps tags in lower case.</p>
-<p>PatchWire keeps notes and tags in its own state folder, not in the mod folder, so a build leaves them alone. Removing a mod does not delete its note or tags. A profile file holds each mod's note and tags, and importing the file does not bring them back.</p>
+<p>PatchWire keeps notes and tags in its own state folder, not in the mod folder, so a build leaves them alone. Removing a mod does not delete its note or tags. A profile file holds each mod's note and tags. Importing the file adds them to your notes. A mod that already has a note keeps it, and a mod with 8 tags takes no more. A saved profile keeps no notes.</p>
+<p>On <a href="#mods" class="hp-go">Mods</a>, the search box above the list matches a mod's title, description, note and tags. The tag menu next to it shows only the mods with that tag. The two filters work together.</p>
 <p>In the terminal, <span class="chip">patchwire mods note &lt;mod&gt; [text]</span> shows or sets a note, and <span class="chip">patchwire mods tag &lt;mod&gt; add|remove &lt;tag&gt;</span> adds or removes a tag.</p>
 <div class="hp-call tip"><span class="hp-ctag">TIP</span><div>To stop using a mod for a while, switch it off instead of removing it.</div></div>
 <div class="hp-call warn"><span class="hp-ctag">HEADS UP</span><div>Mods that come with PatchWire can be switched off but not removed.</div></div>
