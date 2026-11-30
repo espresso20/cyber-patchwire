@@ -81,6 +81,14 @@ type Backend interface {
 	DeleteBackup(id string) error
 	SetBackupBeforeBuild(on bool) error
 	RevealBackup(id string) error
+	// ListSaves lists the saves in the save folder, newest first.
+	ListSaves() ([]saves.SaveInfo, error)
+	// SaveThumbnail returns save name's screenshot as a PNG data URL.
+	SaveThumbnail(name string) (string, error)
+	// ListBackupSaves lists the saves inside backup backupID.
+	ListBackupSaves(backupID string) ([]saves.SaveInfo, error)
+	// RestoreOneSave replaces one save folder with its copy in backup backupID.
+	RestoreOneSave(backupID, saveName string) (saves.Backup, error)
 	// PendingGameUpdate is a game update that has not been dealt with, or nil.
 	// It only reads.
 	PendingGameUpdate() *state.GameUpdate

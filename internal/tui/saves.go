@@ -88,3 +88,28 @@ func (r *Real) RevealBackup(id string) error {
 	}
 	return exec.Command("open", "-R", zip).Run() //nolint:gosec // fixed command, path from the store
 }
+
+// ListSaves lists the saves in the save folder, newest first.
+func (r *Real) ListSaves() ([]saves.SaveInfo, error) {
+	return saves.ListSaves(r.savesStore().SavesDir)
+}
+
+// SaveThumbnail returns save name's screenshot as a PNG data URL.
+func (r *Real) SaveThumbnail(name string) (string, error) {
+	return saves.SaveThumbnail(r.savesStore().SavesDir, name)
+}
+
+// ListBackupSaves lists the saves inside backup backupID, newest first.
+func (r *Real) ListBackupSaves(backupID string) ([]saves.SaveInfo, error) {
+	return r.savesStore().ListBackupSaves(backupID)
+}
+
+// RestoreOneSave replaces one save folder with its copy in backup backupID and
+// records it. The other saves are not touched.
+func (r *Real) RestoreOneSave(backupID, saveName string) (saves.Backup, error) {
+	b, err := r.savesStore().RestoreOne(backupID, saveName)
+	if err != nil {
+		return saves.Backup{}, err
+	}
+	return b, actionlog.Record(r.P.ToolLog, "saves restore-one "+backupID+" "+saveName, "ok", nil)
+}

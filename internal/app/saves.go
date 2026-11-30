@@ -1,6 +1,7 @@
 package app
 
 import (
+	"fmt"
 	"time"
 
 	"github.com/espresso20/cyber-patchwire/internal/saves"
@@ -113,10 +114,50 @@ func (a *App) SetBackupBeforeBuild(on bool) error {
 // RevealBackup shows the backup's zip in Finder.
 func (a *App) RevealBackup(id string) error { return a.be.RevealBackup(id) }
 
-func (u unavailable) SavesInfo() (tui.SavesInfo, error)      { return tui.SavesInfo{}, u.err }
-func (u unavailable) ListBackups() ([]saves.Backup, error)   { return nil, u.err }
-func (u unavailable) BackupNow(string) (saves.Backup, error) { return saves.Backup{}, u.err }
-func (u unavailable) RestoreBackup(string) error             { return u.err }
-func (u unavailable) DeleteBackup(string) error              { return u.err }
-func (u unavailable) SetBackupBeforeBuild(bool) error        { return u.err }
-func (u unavailable) RevealBackup(string) error              { return u.err }
+// ListSaves lists the saves in the save folder, newest first.
+func (a *App) ListSaves() ([]saves.SaveInfo, error) { return a.be.ListSaves() }
+
+// SaveThumbnail returns save name's screenshot as a PNG data URL. The name must
+// be a save in the save folder.
+func (a *App) SaveThumbnail(name string) (string, error) {
+	list, err := a.be.ListSaves()
+	if err != nil {
+		return "", err
+	}
+	for _, s := range list {
+		if s.Name == name {
+			return a.be.SaveThumbnail(name)
+		}
+	}
+	return "", userError(fmt.Sprintf("No save called %s.", name))
+}
+
+// ListBackupSaves lists the saves inside backup backupID, newest first.
+func (a *App) ListBackupSaves(backupID string) ([]saves.SaveInfo, error) {
+	return a.be.ListBackupSaves(backupID)
+}
+
+// RestoreOneSave replaces one save folder with its copy in backup backupID. A
+// backup of the current copy is made first. It is refused while the game runs
+// or a build is running.
+func (a *App) RestoreOneSave(backupID, saveName string) (saves.Backup, error) {
+	if _, err := a.begin(); err != nil {
+		return saves.Backup{}, err
+	}
+	defer a.end()
+	return a.be.RestoreOneSave(backupID, saveName)
+}
+
+func (u unavailable) SavesInfo() (tui.SavesInfo, error)                { return tui.SavesInfo{}, u.err }
+func (u unavailable) ListBackups() ([]saves.Backup, error)             { return nil, u.err }
+func (u unavailable) BackupNow(string) (saves.Backup, error)           { return saves.Backup{}, u.err }
+func (u unavailable) RestoreBackup(string) error                       { return u.err }
+func (u unavailable) DeleteBackup(string) error                        { return u.err }
+func (u unavailable) SetBackupBeforeBuild(bool) error                  { return u.err }
+func (u unavailable) RevealBackup(string) error                        { return u.err }
+func (u unavailable) ListSaves() ([]saves.SaveInfo, error)             { return nil, u.err }
+func (u unavailable) SaveThumbnail(string) (string, error)             { return "", u.err }
+func (u unavailable) ListBackupSaves(string) ([]saves.SaveInfo, error) { return nil, u.err }
+func (u unavailable) RestoreOneSave(string, string) (saves.Backup, error) {
+	return saves.Backup{}, u.err
+}

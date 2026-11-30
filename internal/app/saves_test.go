@@ -111,3 +111,68 @@ func TestUnavailableSaves(t *testing.T) {
 		t.Fatal("want the reason")
 	}
 }
+
+func TestAppSaveCardsAndThumbnail(t *testing.T) {
+	a, r, f := newApp(t)
+	f.SavesRunning = func() (bool, error) { return false, nil }
+	dir := filepath.Join(r.p.SavesDir, "AutoSave-0")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "sav.dat"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "screenshot.png"), []byte("png"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	list, err := a.ListSaves()
+	if err != nil || len(list) != 1 || list[0].Name != "AutoSave-0" {
+		t.Fatalf("list: %+v, %v", list, err)
+	}
+	thumb, err := a.SaveThumbnail("AutoSave-0")
+	if err != nil || !strings.HasPrefix(thumb, "data:image/png;base64,") {
+		t.Fatalf("thumbnail: %.40q, %v", thumb, err)
+	}
+	if _, err := a.SaveThumbnail("NoSuch"); err == nil || err.Error() != "No save called NoSuch." {
+		t.Fatalf("save not in the list: %v", err)
+	}
+}
+
+func TestAppRestoreOneSavePassthrough(t *testing.T) {
+	a, r, f := newApp(t)
+	f.SavesRunning = func() (bool, error) { return false, nil }
+	auto := filepath.Join(r.p.SavesDir, "AutoSave-0", "sav.dat")
+	manual := filepath.Join(r.p.SavesDir, "ManualSave-1", "sav.dat")
+	for p, body := range map[string]string{auto: "good", manual: "keep"} {
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	b, err := a.BackupNow("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(auto, []byte("bad!"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(manual, []byte("changed"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	pre, err := a.RestoreOneSave(b.ID, "AutoSave-0")
+	if err != nil || pre.ID == "" {
+		t.Fatalf("restore one: %+v, %v", pre, err)
+	}
+	if got, _ := os.ReadFile(auto); string(got) != "good" {
+		t.Fatalf("AutoSave-0 = %q", got)
+	}
+	if got, _ := os.ReadFile(manual); string(got) != "changed" {
+		t.Fatalf("ManualSave-1 was touched: %q", got)
+	}
+	in, err := a.ListBackupSaves(b.ID)
+	if err != nil || len(in) != 2 {
+		t.Fatalf("backup saves: %+v, %v", in, err)
+	}
+}
