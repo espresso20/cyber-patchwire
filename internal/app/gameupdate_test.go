@@ -62,7 +62,7 @@ func updatedApp(t *testing.T, cache string) (*App, repo, *fake, *recordingOpener
 	}
 	f := &fake{Real: NewReal(r.p)}
 	op := &recordingOpener{}
-	f.Real.Opener = op
+	f.Opener = op
 	return New(f), r, f, op
 }
 
@@ -163,7 +163,7 @@ func TestLaunchWithoutModsOnAnUpdatedGame(t *testing.T) {
 
 func TestCheckRedscriptShape(t *testing.T) {
 	a, _, f, _ := updatedApp(t, "x")
-	f.Real.LatestRedscript = func() (string, error) { return "9.9.9", nil }
+	f.LatestRedscript = func() (string, error) { return "9.9.9", nil }
 	got := a.CheckRedscript()
 	// No build log yet, so the installed version is not known.
 	if got.Latest != "9.9.9" || got.Level != "info" || got.Release == "" || got.CanInstall {
