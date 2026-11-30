@@ -308,8 +308,35 @@ const HELP_PAGES = [
 `
   },
   {
-    id: "when-mods-conflict",
+    id: "writing-your-own-script-mod",
     shard: "12",
+    group: "MODS",
+    title: "Writing your own script mod",
+    body: `
+<p class="hp-lead">A script mod is a folder of redscript files that PatchWire builds into the game with your other mods.</p>
+<h3>Making the mod</h3>
+<ol>
+<li>Open <a href="#mods" class="hp-go">Mods</a> and click <span class="chip">New script mod</span>.</li>
+<li>Type a name. Use lowercase letters, digits, _ or -. The name is also the folder name, so a name that is already in use is refused.</li>
+<li>Type a one-line description, then click <span class="chip">Create mod</span>.</li>
+</ol>
+<p>PatchWire makes a folder with a <span class="chip">mod.json</span> file, which holds the description and whether the mod is on, and a script named after the mod. The script starts with a commented example. The new mod is on, and it is listed under <span class="chip">Made by you</span> with a <span class="chip">YOUR MOD</span> tag.</p>
+<h3>Finding the files</h3>
+<p>Select the mod and click <span class="chip">Show in Finder</span>. PatchWire reads every <span class="chip">.reds</span> file in the mod's folder, including files in subfolders, so you can split a mod across several files.</p>
+<h3>Editing the script</h3>
+<p>Click <span class="chip">Open in editor</span>. PatchWire opens the script in Visual Studio Code when its <span class="chip">code</span> command is on your PATH, and in your default text editor when it is not. To choose one, open <a href="#settings" class="hp-go">Settings</a> and change <span class="chip">Editor for your scripts</span>.</p>
+<p>Save the file. Once a build has seen the mod, PatchWire marks it <span class="chip">CHANGED</span> after you edit it, and the strip shows <span class="chip">Your scripts changed. Build to try them.</span> PatchWire watches your mod folders while it runs. It never builds on its own, so click <span class="chip">Build</span> when you want the game to use the change.</p>
+<h3>Reading build errors</h3>
+<p>When the compiler finds an error in one of your scripts, the build report lists it in one sentence. Click <span class="chip">Details</span> to see the compiler's own lines. Click <span class="chip">Open at line</span> to open the script at that line. The same list is under <span class="chip">Last build errors</span> in <a href="#doctor" class="hp-go">Doctor</a>.</p>
+<p>The default text editor cannot go to a line, so it opens the file without one. The line number is shown beside the button.</p>
+<h3>Learning the language</h3>
+<p>PatchWire doesn't teach redscript. Learn the language from the <a href="https://wiki.redmodding.org/redscript" class="hp-go">redscript documentation</a> on the RED modding wiki.</p>
+<div class="hp-call warn"><span class="hp-ctag">HEADS UP</span><div>A compile error in any enabled mod fails the whole build. Until a build works, the game runs without the mod scripts.</div></div>
+`
+  },
+  {
+    id: "when-mods-conflict",
+    shard: "13",
     group: "MODS",
     title: "When mods conflict",
     body: `
@@ -346,7 +373,7 @@ const HELP_PAGES = [
   },
   {
     id: "save-backups",
-    shard: "13",
+    shard: "14",
     group: "KEEPING SAFE",
     title: "Save backups",
     body: `
@@ -382,7 +409,7 @@ const HELP_PAGES = [
   },
   {
     id: "after-a-game-update",
-    shard: "14",
+    shard: "15",
     group: "KEEPING SAFE",
     title: "After a game update",
     body: `
@@ -418,7 +445,7 @@ const HELP_PAGES = [
   },
   {
     id: "doctor-and-fixing-problems",
-    shard: "15",
+    shard: "16",
     group: "KEEPING SAFE",
     title: "Doctor and fixing problems",
     body: `
@@ -456,7 +483,7 @@ const HELP_PAGES = [
   },
   {
     id: "finding-a-broken-mod",
-    shard: "16",
+    shard: "17",
     group: "KEEPING SAFE",
     title: "Finding a broken mod",
     body: `
@@ -495,7 +522,7 @@ const HELP_PAGES = [
   },
   {
     id: "reading-logs",
-    shard: "17",
+    shard: "18",
     group: "KEEPING SAFE",
     title: "Reading logs",
     body: `
@@ -535,7 +562,7 @@ const HELP_PAGES = [
   },
   {
     id: "reset-and-uninstall",
-    shard: "18",
+    shard: "19",
     group: "KEEPING SAFE",
     title: "Reset and uninstall",
     body: `

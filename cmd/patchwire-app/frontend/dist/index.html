@@ -3339,6 +3339,10 @@ if (!NO_DOM) {
       title, h("i", { class: "hp-rule" })));
     const body = h("div", { class: "hp-body" });
     body.innerHTML = p.body; // our own text from help.js, never user input
+    // A link to a web page opens in the browser, not in this window.
+    body.querySelectorAll('a[href^="https://"]').forEach(function (a) {
+      a.addEventListener("click", function (e) { e.preventDefault(); api.openURL(a.href); });
+    });
     box.appendChild(body);
     const prev = HELP_PAGES[i - 1], next = HELP_PAGES[i + 1];
     if (prev || next) box.appendChild(h("nav", { class: "hp-pager", "aria-label": "Neighbouring shards" },
