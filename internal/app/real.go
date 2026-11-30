@@ -8,6 +8,7 @@ import (
 	"github.com/espresso20/cyber-patchwire/internal/build"
 	"github.com/espresso20/cyber-patchwire/internal/config"
 	"github.com/espresso20/cyber-patchwire/internal/doctor"
+	"github.com/espresso20/cyber-patchwire/internal/editor"
 	"github.com/espresso20/cyber-patchwire/internal/game"
 	"github.com/espresso20/cyber-patchwire/internal/importer"
 	"github.com/espresso20/cyber-patchwire/internal/keychain"
@@ -42,13 +43,17 @@ type Real struct {
 	CompatURL      string
 	CompatInsecure bool
 
+	// Editor opens player-made scripts. NewReal sets the real one. Tests
+	// replace the PATH lookup and the runner.
+	Editor editor.Opener
+
 	nxMu sync.Mutex
 	nx   *nexus.Service
 }
 
 // NewReal returns the real backend for paths.
 func NewReal(p config.Paths) *Real {
-	return &Real{Real: &tui.Real{P: p, Opener: game.OpenCommand{}}}
+	return &Real{Real: &tui.Real{P: p, Opener: game.OpenCommand{}}, Editor: editor.Default()}
 }
 
 // GameVersion implements Backend.

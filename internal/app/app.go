@@ -144,6 +144,16 @@ type Backend interface {
 	// ChangedPlayerMods names the player-made mods that differ from the last
 	// successful build. It only reads.
 	ChangedPlayerMods() ([]string, error)
+	// NewMod makes a player-made mod folder: mod.json and a script.
+	NewMod(name, description string) error
+	// ScriptEditor is the editor choice for player-made scripts, one of the
+	// config.Editor constants. SetScriptEditor saves it.
+	ScriptEditor() string
+	SetScriptEditor(choice string) error
+	// OpenInEditor opens path at line in the chosen editor. Line 0 means no line.
+	OpenInEditor(path string, line int) error
+	// RevealPath shows a file or folder in Finder.
+	RevealPath(path string) error
 	// WatchMods calls onChange after the player's mod folders change. It
 	// returns a stop function. Nil and no error means no watch.
 	WatchMods(onChange func()) (func(), error)
