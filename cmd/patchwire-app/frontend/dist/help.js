@@ -166,8 +166,40 @@ const HELP_PAGES = [
 `
   },
   {
-    id: "save-backups",
+    id: "when-mods-conflict",
     shard: "08",
+    group: "MODS",
+    title: "When mods conflict",
+    body: `
+<p class="hp-lead">Two mods conflict when they change the same part of the game's scripts.</p>
+<p>Before every build, PatchWire reads the scripts of the mods that are switched on. It reports conflicts in four places:</p>
+<ul>
+<li>In the build output, before the compiler runs.</li>
+<li>In <a href="#doctor" class="hp-go">Doctor</a>, on the <span class="chip">script conflicts</span> line.</li>
+<li>On <a href="#mods" class="hp-go">Mods</a>, as a <span class="chip">CONFLICT</span> tag on the mod's row. Select the mod to see a <span class="chip">Conflicts</span> list with the other mod and the method.</li>
+<li>In the terminal, with <span class="chip">patchwire mods conflicts</span>.</li>
+</ul>
+<h3>What each level means</h3>
+<ul>
+<li><span class="chip">WARN</span>: two or more mods replace the same method. The build still runs, but only one mod's change takes effect. PatchWire can't tell you which one. The row shows an amber <span class="chip">CONFLICT</span> tag.</li>
+<li><span class="chip">INFO</span>: one mod replaces a method and another mod wraps it. The result depends on the order the scripts load in. There is no tag; the note shows in the detail list and in Doctor.</li>
+<li><span class="chip">FAIL</span>: two mods define the same method, field, class, struct, enum or function. The compiler would refuse them, so PatchWire stops before compiling, leaves the game as it was, and names the mods. The row shows a red <span class="chip">CONFLICT</span> tag.</li>
+</ul>
+<p>Two mods that wrap the same method don't conflict, because wrapped methods run one after another.</p>
+<h3>Fixing a conflict</h3>
+<ol>
+<li>Read the mod names in the message.</li>
+<li>On <a href="#mods" class="hp-go">Mods</a>, switch one of them off.</li>
+<li>Click <span class="chip">Build</span>.</li>
+</ol>
+<p>Before you give one up, check both mod pages on Nexus for a compatibility note or a patch that makes the two work together.</p>
+<div class="hp-call tip"><span class="hp-ctag">TIP</span><div>A failed build shows each compiler error as a sentence that names the mod and the file. Open <span class="chip">Details</span> under a sentence to see the compiler's own line.</div></div>
+<div class="hp-call warn"><span class="hp-ctag">HEADS UP</span><div>The check reads script text and knows only the clashes above. It skips mods that are switched off, archive files and code that a mod guards with an <span class="chip">@if</span> condition. Two mods can still break each other in ways it can't see.</div></div>
+`
+  },
+  {
+    id: "save-backups",
+    shard: "09",
     group: "KEEPING SAFE",
     title: "Save backups",
     body: `
@@ -194,7 +226,7 @@ const HELP_PAGES = [
   },
   {
     id: "doctor-and-fixing-problems",
-    shard: "09",
+    shard: "10",
     group: "KEEPING SAFE",
     title: "Doctor and fixing problems",
     body: `
@@ -214,6 +246,7 @@ const HELP_PAGES = [
 <li><strong>stock backup.</strong> If the backup is missing, open Setup and click <span class="chip">Build now</span>. If Doctor says the backup doesn't match, don't delete it: PatchWire restores the game's scripts from that copy.</li>
 <li><strong>script cache, owned scripts.</strong> The game doesn't match your mods. Click <span class="chip">Build</span>.</li>
 <li><strong>old scripts folder.</strong> A leftover from an older version of PatchWire. The next build removes it.</li>
+<li><strong>script conflicts.</strong> Two mods that are switched on change the same script code. The result lists them. See <a href="#help/when-mods-conflict">When mods conflict</a>.</li>
 <li><strong>foreign scripts, archive files.</strong> Files you added yourself. See <a href="#help/files-you-put-in-yourself">Files you put in yourself</a>.</li>
 <li><strong>mod folders.</strong> A mod has a problem and was skipped. The result names the mod and the problem.</li>
 <li><strong>game version.</strong> The game's version differs from the one recorded with the stock backup, usually after a game update. PatchWire has been tested with 2.5.0 only.</li>
@@ -223,14 +256,14 @@ const HELP_PAGES = [
 <li><strong>Save backups.</strong> Warn means you have saves but no backups. Click <span class="chip">Back up now</span> on <a href="#saves" class="hp-go">Saves</a>.</li>
 </ul>
 <h3>Reading the build log</h3>
-<p>Below the checks is the end of the newest build log. Cyan lines are notes, amber lines are warnings and red lines are errors. After a failed build, read the red lines first. <a href="#help/reading-logs">Reading logs</a> covers older build logs, the redscript log and crash reports.</p>
+<p>Below the checks is the end of the newest build log. Cyan lines are notes, amber lines are warnings and red lines are errors. After a failed build, a <span class="chip">Last build errors</span> list appears above the log. It gives each error as a sentence that names the mod and the file, and <span class="chip">Details</span> under a sentence shows the compiler's own line. Read that list first, then the red lines. <a href="#help/reading-logs">Reading logs</a> covers older build logs, the redscript log and crash reports.</p>
 <div class="hp-call tip"><span class="hp-ctag">TIP</span><div>The terminal version of PatchWire has more Doctor tools: <span class="chip">patchwire doctor</span> with <span class="chip">crash</span>, <span class="chip">safe</span> (builds with every mod off) and <span class="chip">bisect</span> (finds which mod causes a problem).</div></div>
 <div class="hp-call warn"><span class="hp-ctag">HEADS UP</span><div>Reset and Uninstall are in the Danger zone at the bottom of Doctor. Read <a href="#help/reset-and-uninstall">Reset and uninstall</a> before you use either.</div></div>
 `
   },
   {
     id: "reading-logs",
-    shard: "10",
+    shard: "11",
     group: "KEEPING SAFE",
     title: "Reading logs",
     body: `
@@ -270,7 +303,7 @@ const HELP_PAGES = [
   },
   {
     id: "reset-and-uninstall",
-    shard: "11",
+    shard: "12",
     group: "KEEPING SAFE",
     title: "Reset and uninstall",
     body: `

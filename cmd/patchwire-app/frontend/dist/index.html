@@ -534,6 +534,27 @@ ol.todo li::marker { font-family: var(--font-mono); color: var(--amber); }
   #splash { display: none; }
   #drop { animation: none !important; }
 }
+
+/* script conflicts and build errors */
+.tag[hidden], .cf-block[hidden] { display: none; }
+.tag.conflict { margin-left: 8px; padding: 1px 7px; font-size: 10px; color: var(--amber); }
+.tag.conflict.fail { color: var(--red); }
+.report { --c: 14px; --fill: var(--panel); --edge: rgba(255,0,60,.6); padding: 14px 18px 16px; margin-top: 12px; max-width: 880px; }
+.report.warn { --edge: rgba(255,159,28,.6); }
+.report-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.report-head h2 { font: 700 14px var(--font-display); letter-spacing: .22em; text-transform: uppercase; color: var(--red); }
+.report.warn .report-head h2 { color: var(--amber); }
+.report[hidden] { display: none; }
+.pb-list { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 10px; }
+.pb-list li { font-size: 14px; }
+.pb-list .sentence { color: var(--text); overflow-wrap: anywhere; }
+.pb-list .lvl { font: 700 11px var(--font-display); letter-spacing: .16em; margin-right: 8px; color: var(--amber); }
+.pb-list .lvl.fail { color: var(--red); }
+.pb-list .lvl.info { color: var(--cyan); }
+.pb-raw { margin: 6px 0 0; padding: 8px 10px; background: #08080F; font: 400 12px/1.6 var(--font-mono); color: var(--dim); white-space: pre-wrap; overflow-wrap: anywhere; }
+.cf-block { margin-top: 24px; }
+.cf-block .pb-list .other { display: block; margin-top: 2px; font: 400 12.5px var(--font-mono); color: var(--dim); }
+.cf-block .cf-help { margin-top: 10px; font-size: 13.5px; }
 </style>
 </head>
 <body>
@@ -569,6 +590,7 @@ ol.todo li::marker { font-family: var(--font-mono); color: var(--amber); }
       </header>
       <div class="job" id="job" role="status" aria-live="polite" hidden><span class="bar"><i id="job-bar"></i></span><span id="job-text"></span></div>
     </div>
+    <section class="report cut" id="build-report" aria-labelledby="br-h" hidden></section>
 
     <section class="screen" id="screen-mods" aria-labelledby="h-mods">
       <div class="screen-head"><h1 id="h-mods">Mods</h1><p>Flip a mod on or off, then tune it. Changes apply on the next build.</p></div>
@@ -592,6 +614,8 @@ ol.todo li::marker { font-family: var(--font-mono); color: var(--amber); }
       <div class="screen-head"><h1 id="h-doctor">Doctor</h1><p>Quick health checks, recent logs, and the big red buttons. <a class="hp-why" href="#help/doctor-and-fixing-problems">Why?</a></p></div>
       <div class="panel-h" style="margin-top:6px"><h2>Checks</h2></div>
       <div class="stack" id="doctor-list"></div>
+      <div class="panel-h" id="dp-head" hidden><h2>Last build errors</h2></div>
+      <div class="stack" id="dp-list"></div>
       <div class="panel-h"><h2>Last build log</h2></div>
       <div class="stack"><div class="log cut" id="log" tabindex="0" role="region" aria-label="Last build log output"></div></div>
       <div class="panel-h"><h2 style="color:var(--red)">Danger zone</h2></div>
@@ -791,6 +815,8 @@ const api = (function () {
     setupSteps: function () { return go().SetupSteps(); },
     doctorChecks: function () { return go().DoctorChecks(); },
     logLines: function () { return go().LogLines(); },
+    scriptConflicts: function () { return go().ScriptConflicts(); },
+    lastBuildProblems: function () { return go().LastBuildProblems(); },
     findGames: function () { return go().FindGames(); },
     setGameDir: function (dir) { return go().SetGameDir(dir); },
     pickGameDir: function () { return go().PickGameDir(); },
@@ -853,7 +879,7 @@ if (!NO_DOM) {
     el.addEventListener("animationend", function () { el.classList.remove("flick"); }, { once: true });
   }
 
-  const ui = { mods: [], sel: null, rows: {}, shown: null, panel: null, add: null, rmTimer: null };
+  const ui = { mods: [], conflicts: [], sel: null, rows: {}, shown: null, panel: null, add: null, rmTimer: null };
 
   /* --- messages: plain text in the strip under the buttons --- */
   function notice(text, bad) {
@@ -895,6 +921,71 @@ if (!NO_DOM) {
     } catch (e) { /* the screens show their own errors */ }
   }
 
+  /* --- script conflicts and build errors --- */
+  const LEVEL_TEXT = { fail: "FAIL", warn: "WARN", info: "INFO" };
+  function problemItems(problems) {
+    return h("ul", { class: "pb-list" }, ...problems.map(function (p) {
+      return h("li", {},
+        h("div", { class: "sentence", text: p.sentence }),
+        h("details", { class: "more" }, h("summary", { text: "Details" }), h("pre", { class: "pb-raw", text: p.raw })));
+    }));
+  }
+  function conflictItems(list) {
+    return h("ul", { class: "pb-list" }, ...list.map(function (c) {
+      return h("li", {}, h("span", { class: "lvl " + c.level, text: LEVEL_TEXT[c.level] || "INFO" }), h("span", { class: "sentence", text: c.message }));
+    }));
+  }
+  function helpLink(text) {
+    return h("a", { class: "hp-go", href: "#help/when-mods-conflict", text: text });
+  }
+  function hideReport() { const box = $("build-report"); box.hidden = true; box.textContent = ""; }
+  function showReport(r) {
+    const box = $("build-report"); box.textContent = "";
+    const problems = r.problems || [], conflicts = r.conflicts || [];
+    const failed = !r.ok;
+    const loud = conflicts.some(function (c) { return c.level !== "info"; });
+    if (!problems.length && (!conflicts.length || (r.ok && !loud))) { box.hidden = true; return; }
+    box.classList.toggle("warn", !failed);
+    const title = problems.length ? "What went wrong" : "Script conflicts";
+    const close = h("button", { class: "btn small ghost cut gl", type: "button", onclick: hideReport }, h("span", { class: "gt", text: "Dismiss" }));
+    box.appendChild(h("div", { class: "report-head" }, h("h2", { id: "br-h", text: title }), close));
+    if (problems.length) box.appendChild(problemItems(problems));
+    if (conflicts.length) {
+      if (problems.length) box.appendChild(h("h3", { class: "col-title set-head", text: "Script conflicts" }));
+      box.appendChild(conflictItems(conflicts));
+      box.appendChild(h("p", { class: "cf-help" }, "What to do: ", helpLink("When mods conflict")));
+    }
+    box.hidden = false;
+  }
+  function conflictsOf(id) { return ui.conflicts.filter(function (c) { return c.mods.indexOf(id) >= 0; }); }
+  function paintTag(id) {
+    const r = ui.rows[id]; if (!r || !r.tag) return;
+    const real = conflictsOf(id).filter(function (c) { return c.level !== "info"; });
+    r.tag.hidden = real.length === 0;
+    r.tag.classList.toggle("fail", real.some(function (c) { return c.level === "fail"; }));
+    r.tag.title = real.length ? real.map(function (c) { return c.message; }).join(" ") : "";
+  }
+  const KIND_LABEL = { replace: "Method", "replace-wrap": "Method", add: "Method", field: "Field", def: "Definition" };
+  function fillConflicts(id) {
+    const box = $("cf-block"); if (!box) return;
+    box.textContent = "";
+    const list = conflictsOf(id);
+    if (!list.length) return;
+    box.appendChild(h("h3", { class: "col-title set-head", text: "Conflicts" }));
+    box.appendChild(h("ul", { class: "pb-list" }, ...list.map(function (c) {
+      const others = c.mods.map(function (mid, i) { return mid === id ? null : c.titles[i]; }).filter(Boolean);
+      return h("li", {},
+        h("span", { class: "lvl " + c.level, text: LEVEL_TEXT[c.level] || "INFO" }), h("span", { class: "sentence", text: c.message }),
+        h("span", { class: "other", text: "Other mod: " + others.join(", ") + " \u00b7 " + (KIND_LABEL[c.kind] || "Method") + ": " + c.target }));
+    })));
+    box.appendChild(h("p", { class: "cf-help" }, "What to do: ", helpLink("When mods conflict")));
+  }
+  async function loadConflicts() {
+    try { ui.conflicts = await api.scriptConflicts(); } catch (e) { ui.conflicts = []; }
+    Object.keys(ui.rows).forEach(paintTag);
+    if (ui.sel && !ui.panel) fillConflicts(ui.sel);
+  }
+
   /* --- build / launch --- */
   let busy = false;
   let building = false;
@@ -904,6 +995,7 @@ if (!NO_DOM) {
     busy = true; building = true;
     const job = $("job"), bar = $("job-bar"), text = $("job-text");
     $("btn-build").disabled = true; $("btn-launch").disabled = true;
+    hideReport();
     job.hidden = false; job.classList.remove("done", "fail");
     text.textContent = kind === "launch" ? "Checking your chrome\u2026" : "Compiling your chrome\u2026"; bar.style.width = "0%";
     let pct = 0;
@@ -912,6 +1004,7 @@ if (!NO_DOM) {
       const r = kind === "launch" ? await api.launch() : await api.build();
       building = false;
       notice(r.ok ? r.line : r.error, !r.ok);
+      showReport(r);
     } catch (e) {
       building = false;
       notice(msgOf(e), true);
@@ -919,6 +1012,7 @@ if (!NO_DOM) {
       clearInterval(timer); busy = false; building = false;
       $("btn-build").disabled = false; $("btn-launch").disabled = false;
     }
+    loadConflicts();
     await refreshStatus();
     refreshBadges();
     if (ui.shown === "setup") renderSetup();
@@ -952,8 +1046,9 @@ if (!NO_DOM) {
       if (!m.downloaded && !top) { top = true; ul.appendChild(h("li", { class: "col-title sub", "aria-hidden": "true", text: "Built in" })); }
       if (m.downloaded && !sub) { sub = true; ul.appendChild(h("li", { class: "col-title sub", "aria-hidden": "true", text: "Downloaded" })); }
       const sum = h("span", { class: "mod-sum" });
+      const tag = h("span", { class: "tag conflict", hidden: true, text: "CONFLICT" });
       const pick = h("button", { class: "mod-pick gl", type: "button", "data-mod": m.id },
-        h("span", { class: "mod-name gt", text: m.title }), sum);
+        h("span", { class: "mod-name gt" }, m.title, tag), sum);
       const sw = h("button", { class: "switch", type: "button", role: "switch", "aria-checked": String(m.enabled), "aria-label": "Enable " + m.title });
       const li = h("li", { class: "mod-row cut" }, pick, h("div", { class: "mod-sw" }, sw));
       pick.addEventListener("click", function () { select(m.id, true); });
@@ -963,12 +1058,12 @@ if (!NO_DOM) {
           await api.setEnabled(m.id, want);
           m.enabled = want;
         } catch (e) { notice(msgOf(e), true); }
-        refreshRow(m); refreshStatus();
+        refreshRow(m); refreshStatus(); loadConflicts();
         if (ui.sel === m.id) $("off-note") && ($("off-note").hidden = m.enabled);
       });
       ul.appendChild(li);
-      ui.rows[m.id] = { li: li, sw: sw, sum: sum, pick: pick };
-      refreshRow(m);
+      ui.rows[m.id] = { li: li, sw: sw, sum: sum, pick: pick, tag: tag };
+      refreshRow(m); paintTag(m.id);
     });
   }
 
@@ -1096,6 +1191,8 @@ if (!NO_DOM) {
     d.appendChild(h("h3", { class: "col-title set-head", text: "Settings" }));
     if (!m.settings.length) d.appendChild(h("p", { class: "empty", text: "This mod has no settings." }));
     m.settings.forEach(function (s) { d.appendChild(settingCard(m, s)); });
+    d.appendChild(h("div", { class: "cf-block", id: "cf-block" }));
+    fillConflicts(m.id);
   }
 
   /* --- downloaded mods: detail panel --- */
@@ -1137,6 +1234,8 @@ if (!NO_DOM) {
     d.appendChild(h("dl", { class: "dl-meta" }, ...rows));
     d.appendChild(h("div", { class: "off-note", id: "off-note", hidden: m.enabled, text: "This mod is off. It stays in PatchWire and goes into the game when you switch it on." }));
     d.appendChild(h("details", { class: "more" }, h("summary", { text: "What's inside" }), fileList(dl.files)));
+    d.appendChild(h("div", { class: "cf-block", id: "cf-block" }));
+    fillConflicts(m.id);
     const actions = h("div", { class: "dl-actions" });
     if (dl.nexus_id) actions.appendChild(h("button", { class: "link-btn", type: "button", onclick: function () { api.openURL(nexusURL(dl.nexus_id)); } }, "Open on Nexus"));
     const rm = h("button", { class: "btn small danger cut gl", type: "button" }, h("span", { class: "gt", text: "Remove" }));
@@ -1480,6 +1579,12 @@ if (!NO_DOM) {
           h("span", { class: "step-detail", text: [c.detail].concat(c.extra || []).join("\n") })));
       });
     } catch (e) { list.appendChild(h("p", { class: "empty", text: msgOf(e) })); }
+    const dp = $("dp-list"); dp.textContent = "";
+    try {
+      const problems = await api.lastBuildProblems();
+      $("dp-head").hidden = !problems.length;
+      if (problems.length) dp.appendChild(h("div", { class: "report cut" }, problemItems(problems)));
+    } catch (e) { $("dp-head").hidden = true; }
     const log = $("log"); log.textContent = "";
     try {
       const lines = await api.logLines();
@@ -1497,6 +1602,7 @@ if (!NO_DOM) {
       if (ui.panel) markNone();
       else if (ui.mods.length) select(ui.mods.some(function (m) { return m.id === ui.sel; }) ? ui.sel : firstId(), false);
     } catch (e) { notice(msgOf(e), true); }
+    loadConflicts();
     await refreshStatus(); refreshBadges();
     if (ui.shown === "doctor") renderDoctor();
   }
@@ -1925,6 +2031,7 @@ if (!NO_DOM) {
     buildList();
     if (ui.mods.length) select(firstId(), false);
     else { $("mod-list").appendChild(h("li", { class: "dim", text: "No mods found in the mods folder." })); $("detail").textContent = ""; }
+    loadConflicts();
     await refreshStatus();
     refreshBadges();
     route();
