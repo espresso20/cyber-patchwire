@@ -21,6 +21,7 @@ import (
 	"github.com/espresso20/cyber-patchwire/internal/doctor"
 	"github.com/espresso20/cyber-patchwire/internal/game"
 	"github.com/espresso20/cyber-patchwire/internal/importer"
+	"github.com/espresso20/cyber-patchwire/internal/modarchive"
 	"github.com/espresso20/cyber-patchwire/internal/mods"
 	"github.com/espresso20/cyber-patchwire/internal/saves"
 	"github.com/espresso20/cyber-patchwire/internal/scriptscan"
@@ -341,6 +342,7 @@ func (a *App) modsCmd() *cobra.Command {
 		a.editCmd(),
 		a.removeCmd(),
 		a.conflictsCmd(),
+		a.overlapsCmd(),
 	)
 	return c
 }
@@ -369,6 +371,37 @@ func (a *App) conflictsCmd() *cobra.Command {
 				}
 			}
 			a.say("The Help page \"When mods conflict\" in the app says what to do.")
+			return nil
+		},
+	}
+}
+
+func (a *App) overlapsCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "overlaps",
+		Short: "list archive mods that change the same game files",
+		Args:  cobra.NoArgs,
+		RunE: func(*cobra.Command, []string) error {
+			cat, err := importer.Discover(a.Paths)
+			if err != nil {
+				return err
+			}
+			rep, err := modarchive.Overlaps(a.Paths, cat.Enabled())
+			if err != nil {
+				return err
+			}
+			for _, n := range rep.Notes {
+				a.say(n)
+			}
+			if len(rep.Overlaps) == 0 {
+				a.say(fmt.Sprintf("No archive overlaps among %d archive file(s).", rep.Checked))
+				return nil
+			}
+			th := a.theme()
+			for _, o := range rep.Overlaps {
+				a.say(th.Badge(ui.LevelOf("info")) + "  " + o.Message)
+			}
+			a.say("The Help page \"When mods conflict\" in the app says what this means.")
 			return nil
 		},
 	}

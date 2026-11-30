@@ -180,6 +180,10 @@ func Checks(p config.Paths, r Runner, steamUserdata string) ([]Check, error) {
 		add("INFO", "archive files", "Not managed by PatchWire: "+name)
 	}
 
+	if c, ok := archiveOverlapCheck(p, cat.Enabled()); ok {
+		add(c.Status, c.Label, c.Detail, c.Extra...)
+	}
+
 	if len(cat.Invalid) > 0 {
 		var items []string
 		for _, inv := range cat.Invalid {
@@ -239,6 +243,30 @@ func scriptConflictCheck(enabled []mods.Mod) Check {
 		return Check{Status: "PASS", Label: "script conflicts", Detail: fmt.Sprintf("%d note(s), nothing that stops a build", n), Extra: items}
 	}
 	return Check{Status: "PASS", Label: "script conflicts", Detail: fmt.Sprintf("none among %d enabled script mod(s)", len(enabled))}
+}
+
+// archiveOverlapCheck lists archives that change the same game files. It is
+// INFO at worst: overlaps are often meant, for example a patch built on another
+// mod. ok is false when there is nothing to say.
+func archiveOverlapCheck(p config.Paths, enabled []mods.Mod) (Check, bool) {
+	rep, err := modarchive.Overlaps(p, enabled)
+	if err != nil {
+		return Check{Status: "WARN", Label: "archive overlaps", Detail: "could not check: " + err.Error()}, true
+	}
+	var items []string
+	for _, o := range rep.Overlaps {
+		items = append(items, o.Message)
+	}
+	items = append(items, rep.Notes...)
+	switch {
+	case len(rep.Overlaps) > 0:
+		return Check{Status: "INFO", Label: "archive overlaps", Detail: fmt.Sprintf("%d pair(s) change the same game files", len(rep.Overlaps)), Extra: items}, true
+	case len(rep.Notes) > 0:
+		return Check{Status: "INFO", Label: "archive overlaps", Detail: fmt.Sprintf("%d file(s) could not be read", len(rep.Notes)), Extra: items}, true
+	case rep.Checked > 0:
+		return Check{Status: "PASS", Label: "archive overlaps", Detail: fmt.Sprintf("none among %d archive file(s)", rep.Checked)}, true
+	}
+	return Check{}, false
 }
 
 // saveBackupCheck says how many save backups there are. A WARN when saves
