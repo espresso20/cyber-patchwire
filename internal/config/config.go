@@ -76,6 +76,8 @@ type Paths struct {
 	SavesDir string
 	// SaveBackupsDir holds the save backups, <data root>/save-backups.
 	SaveBackupsDir string
+	// ProfilesDir holds the saved profiles, <data root>/profiles.
+	ProfilesDir string
 	// BackupSavesBeforeBuild is save_backup_before_build in config.local.json.
 	// It defaults to true.
 	BackupSavesBeforeBuild bool
@@ -172,6 +174,7 @@ func build(mode Mode, repo, gameDir, scc, userData, crashReports string) Paths {
 		DownloadedDir:          filepath.Join(repo, "downloaded"),
 		SavesDir:               filepath.Join(userData, "saves"),
 		SaveBackupsDir:         filepath.Join(repo, "save-backups"),
+		ProfilesDir:            filepath.Join(repo, "profiles"),
 		BackupSavesBeforeBuild: true,
 		ConfigDir:              configDir,
 		SettingsFile:           settings,

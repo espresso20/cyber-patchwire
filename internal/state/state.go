@@ -203,6 +203,21 @@ func (s *State) SetGameUpdate(g *GameUpdate) {
 	s.Data["game_update"] = g
 }
 
+// ActiveProfile returns the name of the profile last applied or saved, or "".
+func (s *State) ActiveProfile() string {
+	v, _ := s.Data["active_profile"].(string)
+	return v
+}
+
+// SetActiveProfile records the active profile name. An empty name removes the key.
+func (s *State) SetActiveProfile(name string) {
+	if name == "" {
+		delete(s.Data, "active_profile")
+		return
+	}
+	s.Data["active_profile"] = name
+}
+
 func nullable(v string) any {
 	if v == "" {
 		return nil
