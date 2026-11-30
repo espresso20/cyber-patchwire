@@ -167,9 +167,6 @@ func run(p config.Paths, opts Options) (Result, error) {
 	for _, c := range report.Conflicts {
 		notify(c.Line())
 	}
-	if report.Has(scriptscan.Fail) {
-		return stopForConflicts(p, st, report, signature, start, notify, logf, touched)
-	}
 
 	if err := RestoreStock(p, st); err != nil {
 		return Result{}, err
@@ -505,42 +502,6 @@ func attribute(output, ownedPath string, enabled []string) map[string][]string {
 		}
 	}
 	return found
-}
-
-// stopForConflicts ends a build that scc would fail anyway, with the plain
-// reason and no change to the game. The run is recorded as failed, with a
-// build log that holds the conflict lines.
-func stopForConflicts(p config.Paths, st *state.State, report scriptscan.Report, signature map[string]string,
-	start time.Time, notify func(string), logf func(action, result string, paths []string) error, touched []string,
-) (Result, error) {
-	notify("The build stopped before compiling. Switch off one of the mods named above and build again.")
-	logPath, err := newLogPath(p, start)
-	if err != nil {
-		return Result{}, err
-	}
-	var text strings.Builder
-	for _, c := range report.Conflicts {
-		text.WriteString(c.Line() + "\n")
-	}
-	text.WriteString("The build stopped before compiling.\n")
-	if err := os.WriteFile(logPath, []byte(text.String()), 0o644); err != nil {
-		return Result{}, err
-	}
-	names := make([]string, 0, len(signature))
-	for name := range signature {
-		if !strings.HasPrefix(name, "archive:") {
-			names = append(names, name)
-		}
-	}
-	sort.Strings(names)
-	result := Result{Status: "failed", LogPath: logPath, Conflicts: report.Conflicts, Enabled: names}
-	if err := record(p, st, &result, signature, logPath); err != nil {
-		return Result{}, err
-	}
-	if err := logf("build", "failed (script conflict)", touched); err != nil {
-		return Result{}, err
-	}
-	return result, nil
 }
 
 // printProblems prints the compiler errors as sentences, then the label for

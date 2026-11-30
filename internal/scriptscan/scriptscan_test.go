@@ -103,7 +103,7 @@ func TestAddMethodAndAddFieldDuplicatesFail(t *testing.T) {
 	b := mod(t, "b", "Beta", map[string]string{"b.reds": "@addMethod(PlayerPuppet) func Ping() {}\n@addField(PlayerPuppet) let counter: Float;"})
 	rep := Scan([]mods.Mod{a, b})
 	m := one(t, rep, Fail, "add")
-	if m.Message != "These mods both define PlayerPuppet.Ping, so the build will fail: Alpha, Beta." {
+	if m.Message != "These mods both define PlayerPuppet.Ping. The build will probably fail: Alpha, Beta." {
 		t.Fatalf("%q", m.Message)
 	}
 	f := one(t, rep, Fail, "field")

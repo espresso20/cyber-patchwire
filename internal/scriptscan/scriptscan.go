@@ -18,7 +18,7 @@ import (
 type Level string
 
 // The three levels. Info does not stop anything, Warn means one mod's change
-// is lost, Fail means the compiler will refuse the build.
+// is lost, Fail means the compiler will probably refuse the build.
 const (
 	Info Level = "INFO"
 	Warn Level = "WARN"
@@ -174,7 +174,7 @@ func Scan(list []mods.Mod) Report {
 				continue
 			}
 			mk(Fail, spec.name, target, sites, func(names string) string {
-				return fmt.Sprintf("These mods both define %s, so the build will fail: %s.", target, names)
+				return fmt.Sprintf("These mods both define %s. The build will probably fail: %s.", target, names)
 			})
 		}
 	}
