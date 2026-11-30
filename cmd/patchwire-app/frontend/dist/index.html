@@ -440,6 +440,25 @@ ol.todo li::marker { font-family: var(--font-mono); color: var(--amber); }
 .tag.update { color: var(--amber); margin-left: 8px; }
 .up-note { margin: 4px 0 14px; padding: 10px 12px; border: 1px solid var(--amber); color: var(--text); font-size: 13.5px; max-width: 64ch; }
 .up-note .link-btn { margin-right: 10px; }
+.pill.update { text-decoration: none; background: linear-gradient(100deg, var(--cyan), var(--magenta)); }
+.su-live { margin-top: 12px; }
+.su-box { margin: 14px 0; padding: 14px 16px; border: 1px solid var(--amber); max-width: 64ch; }
+.su-box[hidden] { display: none; }
+.su-box h3 { font: 700 14px var(--font-display); letter-spacing: .14em; text-transform: uppercase; color: var(--amber); margin: 0 0 4px; overflow-wrap: anywhere; }
+.su-meta { font: 500 13px var(--font-mono); color: var(--dim); }
+.su-notes-h { margin: 12px 0 4px; font: 600 11px var(--font-display); letter-spacing: .2em; color: var(--dim); text-transform: uppercase; }
+.su-notes { margin: 0; padding: 10px 12px; max-height: 220px; overflow: auto; background: #08080F; font: 400 12.5px/1.6 var(--font-mono); color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
+.su-notes:focus-visible { outline: 2px solid var(--cyan); outline-offset: 1px; }
+.su-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 12px; }
+.su-ask { margin-top: 12px; font-size: 13.5px; max-width: 60ch; }
+.su-ask:empty { display: none; }
+.su-ask .su-acts { margin-top: 8px; }
+.su-prog { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 12px; font: 500 13px var(--font-mono); color: var(--cyan); }
+.su-prog[hidden] { display: none; }
+.su-prog .bar { flex: 0 0 160px; height: 4px; background: var(--line); position: relative; overflow: hidden; }
+.su-prog .bar i { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--cyan); box-shadow: 0 0 8px var(--cyan); transition: width .12s linear; }
+.su-prog .txt { min-width: 0; overflow-wrap: anywhere; }
+.st-card .su-warn { color: var(--amber); font: 500 13px var(--font-mono); }
 @media (max-width: 520px) { .st-store li { grid-template-columns: minmax(0, 1fr); } .st-store .sz, .st-store .btn { grid-row: auto; grid-column: 1; } }
 
 /* ---------- logs ---------- */
@@ -688,6 +707,7 @@ ol.todo li::marker { font-family: var(--font-mono); color: var(--amber); }
           <div class="kv ok" id="st-build"><span>Build</span><b id="st-build-v">OK</b></div>
           <span class="pill" id="st-pending" hidden>Build pending</span>
           <a class="pill updated" id="st-updated" href="#setup" hidden>Game updated</a>
+          <a class="pill update" id="st-update" href="#settings/about" hidden>Update available</a>
           <div class="kv"><span>Time</span><b id="st-time">--:--</b></div>
         </div>
         <div class="actions">
@@ -856,9 +876,29 @@ ol.todo li::marker { font-family: var(--font-mono); color: var(--amber); }
           <div class="rm-note" id="st-oldbox" role="status"></div>
           <div class="sv-msg" id="st-smsg" role="status"></div>
         </section>
-        <section class="card cut st-card" aria-labelledby="st-h-about">
+        <section class="card cut st-card" id="st-about" aria-labelledby="st-h-about">
           <h2 id="st-h-about">About</h2>
           <p>PatchWire <span class="mono" id="st-version"></span>. Free software under the GNU General Public License, version 3.</p>
+          <p class="su-warn" id="su-dev" hidden>Development build: updates are off.</p>
+          <div class="su-live" id="su-live">
+            <div class="su-box" id="su-box" hidden></div>
+            <div class="su-ask rm-note" id="su-ask" role="status"></div>
+            <div class="su-prog" id="su-prog" hidden>
+              <span class="bar"><i id="su-bar"></i></span><span class="txt" id="su-ptxt"></span>
+              <button class="btn small ghost cut gl" id="su-cancel" type="button"><span class="gt">Cancel</span></button>
+            </div>
+            <div class="sv-msg" id="su-msg" role="status"></div>
+            <div class="st-row">
+              <label for="su-auto" id="su-auto-l">Check for PatchWire updates</label>
+              <button class="switch" id="su-auto" type="button" role="switch" aria-checked="true" aria-labelledby="su-auto-l"></button>
+            </div>
+            <p>Once a day, PatchWire sends one request to GitHub to ask for the latest release. It sends nothing else.</p>
+            <div class="st-row">
+              <span class="mono" id="su-last"></span>
+              <button class="btn small cut gl" id="su-check" type="button"><span class="gt">Check now</span></button>
+            </div>
+            <div class="sv-msg" id="su-cmsg" role="status"></div>
+          </div>
           <p><button class="link-btn" id="st-repo" type="button">github.com/espresso20/cyber-patchwire</button></p>
           <p>Fan-made tool. Not affiliated with or endorsed by CD PROJEKT RED. Cyberpunk 2077 is a trademark of CD PROJEKT S.A.</p>
         </section>
@@ -1032,6 +1072,11 @@ const api = (function () {
     setNexusAutoCheck: function (on) { return go().SetNexusAutoCheck(on); },
     checkModUpdates: function () { return go().CheckModUpdates(); },
     storageInfo: function () { return go().StorageInfo(); },
+    selfUpdateInfo: function () { return go().SelfUpdateInfo(); },
+    setSelfUpdateCheck: function (on) { return go().SetSelfUpdateCheck(on); },
+    checkSelfUpdate: function () { return go().CheckSelfUpdate(); },
+    installUpdate: function () { return go().InstallUpdate(); }, // resolves to { restarting, revealed, message }
+    cancelUpdate: function () { return go().CancelUpdate(); },
     deleteOldBuildLogs: function () { return go().DeleteOldBuildLogs(); },
     revealStorage: function (id) { return go().RevealStorage(id); },
     profilesState: function () { return go().ProfilesState(); },
@@ -1057,6 +1102,8 @@ const api = (function () {
     // Wails reports real paths for files dropped on the window; HTML5 dataTransfer does not in WKWebView.
     onFileDrop: function (fn) { if (window.runtime && window.runtime.OnFileDrop) window.runtime.OnFileDrop(fn, false); },
     onNexusChecked: function (fn) { if (window.runtime && window.runtime.EventsOn) window.runtime.EventsOn("nexus:checked", fn); },
+    onSelfUpdateChecked: function (fn) { if (window.runtime && window.runtime.EventsOn) window.runtime.EventsOn("selfupdate:checked", fn); },
+    onSelfUpdateProgress: function (fn) { if (window.runtime && window.runtime.EventsOn) window.runtime.EventsOn("selfupdate:progress", fn); },
     onBuildLine: function (fn) { if (window.runtime && window.runtime.EventsOn) window.runtime.EventsOn("build:line", fn); }
   };
 })();
@@ -1115,6 +1162,8 @@ if (!NO_DOM) {
       $("st-build").className = "kv " + (state === "failed" ? "bad" : state === "never" ? "none" : "ok");
       $("st-build-v").textContent = state === "failed" ? "FAILED" : state === "never" ? "NONE" : "OK";
       $("mods-count").textContent = s.modsOn + " of " + s.modsTotal + " on";
+      $("st-update").hidden = !s.updateVersion;
+      $("st-update").title = s.updateVersion ? "PatchWire " + s.updateVersion + " is available" : "";
       setBadge("badge-mods", s.modUpdates || 0);
       $("badge-mods").title = s.modUpdates ? s.modUpdates + (s.modUpdates === 1 ? " mod has an update on Nexus" : " mods have updates on Nexus") : "";
     } catch (e) { notice(msgOf(e), true); }
@@ -2654,7 +2703,7 @@ if (!NO_DOM) {
     $("st-oldtext").textContent = info.oldLogCount ? info.oldLogCount + (info.oldLogCount === 1 ? " build log is" : " build logs are") + " older than " + info.oldLogDays + " days (" + bytesText(info.oldLogBytes) + ")." : "No build logs are older than " + info.oldLogDays + " days.";
   }
   async function renderSettings(keepMsg) {
-    if (!keepMsg) { stSay("st-nmsg", "", ""); stSay("st-umsg", "", ""); stSay("st-smsg", "", ""); }
+    if (!keepMsg) { stSay("st-nmsg", "", ""); stSay("st-umsg", "", ""); stSay("st-smsg", "", ""); suSay("", "", "su-msg"); suSay("", "", "su-cmsg"); }
     try {
       const info = await api.settingsInfo();
       st.info = info;
@@ -2662,6 +2711,7 @@ if (!NO_DOM) {
       $("st-bk").setAttribute("aria-checked", String(info.backupBeforeBuild));
       $("st-version").textContent = info.version;
       drawNexus(info);
+      try { drawSelfUpdate(await api.selfUpdateInfo()); } catch (e) { suSay(msgOf(e), "bad", "su-cmsg"); }
     } catch (e) { stSay("st-nmsg", msgOf(e), "bad"); }
     try { drawStorage(await api.storageInfo()); } catch (e) { stSay("st-smsg", msgOf(e), "bad"); }
   }
@@ -2740,6 +2790,113 @@ if (!NO_DOM) {
   });
   api.onNexusChecked(function () { refreshAll(); if (ui.shown === "settings") renderSettings(true); });
 
+  /* --- PatchWire's own updates: Settings, About --- */
+  const su = { info: null, busy: false };
+  function suSay(text, kind, id) { const m = $(id || "su-msg"); m.textContent = text; m.className = "sv-msg" + (kind ? " " + kind : ""); }
+  function suProgress(p) {
+    const bar = $("su-bar"), txt = $("su-ptxt");
+    if (p.phase === "download") {
+      const known = p.total > 0;
+      bar.style.width = known ? Math.min(100, Math.round(p.done * 100 / p.total)) + "%" : "30%";
+      txt.textContent = "Downloading " + bytesText(p.done) + (known ? " of " + bytesText(p.total) : "");
+    } else if (p.phase === "unzip") { bar.style.width = "100%"; txt.textContent = "Unpacking the download"; }
+    else if (p.phase === "verify") { bar.style.width = "100%"; txt.textContent = "Checking the signature and notarisation"; }
+    else if (p.phase === "ready") { bar.style.width = "100%"; txt.textContent = "Checked"; }
+  }
+  function suBusy(on) {
+    su.busy = on;
+    $("su-prog").hidden = !on;
+    $("su-check").disabled = on; $("su-auto").disabled = on;
+    document.querySelectorAll("#su-box button").forEach(function (b) { b.disabled = on || b.dataset.off === "1"; });
+    if (on) { $("su-bar").style.width = "0"; $("su-ptxt").textContent = "Starting"; $("su-cancel").disabled = false; }
+  }
+  async function suInstall() {
+    $("su-ask").textContent = ""; suSay("", "");
+    suBusy(true);
+    try {
+      const r = await api.installUpdate();
+      if (r.restarting) {
+        $("su-cancel").disabled = true; $("su-bar").style.width = "100%";
+        $("su-ptxt").textContent = r.message;
+        return;
+      }
+      suBusy(false); suSay(r.message, "ok");
+    } catch (e) {
+      suBusy(false);
+      const m = msgOf(e);
+      suSay(m.charAt(0).toUpperCase() + m.slice(1) + (/[.!?]$/.test(m) ? "" : "."), /cancelled/.test(m) ? "" : "bad");
+    }
+    refreshStatus();
+  }
+  function suAsk(info) {
+    const ask = $("su-ask");
+    ask.textContent = "";
+    const size = info.assetSize ? bytesText(info.assetSize) : "the update";
+    const text = info.canInstall
+      ? "PatchWire downloads " + size + " from GitHub and checks that it was signed and notarised by the same developer as this copy. Then it closes and opens again as " + info.version + ". The old copy goes to the Trash. If any check fails, nothing is installed."
+      : "PatchWire downloads " + size + " from GitHub and shows the zip in Finder. This copy cannot check the download, so you install it yourself: open the zip, then drag PatchWire into Applications, replacing the old one.";
+    ask.appendChild(h("div", { text: text }));
+    const go = h("button", { class: "btn small cut gl", type: "button" }, h("span", { class: "gt", text: info.canInstall ? "Download and install" : "Download" }));
+    const no = h("button", { class: "btn small ghost cut gl", type: "button" }, h("span", { class: "gt", text: "Not now" }));
+    go.addEventListener("click", suInstall);
+    no.addEventListener("click", function () { ask.textContent = ""; });
+    ask.appendChild(h("div", { class: "su-acts" }, go, no));
+    go.focus();
+  }
+  function drawUpdateBox(info) {
+    const box = $("su-box");
+    box.textContent = "";
+    box.hidden = !info.available;
+    if (!info.available) return;
+    box.appendChild(h("h3", { text: "PatchWire " + info.version + " is available" }));
+    const bits = [];
+    if (info.published) bits.push("Released " + niceDate(info.published));
+    if (info.assetFound && info.assetSize) bits.push(bytesText(info.assetSize));
+    if (bits.length) box.appendChild(h("div", { class: "su-meta", text: bits.join(" \u00b7 ") }));
+    if (info.notes) {
+      box.appendChild(h("div", { class: "su-notes-h", id: "su-notes-h", text: "Release notes" }));
+      box.appendChild(h("pre", { class: "su-notes", tabindex: "0", "aria-labelledby": "su-notes-h", text: info.notes }));
+    }
+    const go = h("button", { class: "btn small cut gl", id: "su-go", type: "button", disabled: !info.assetFound, "data-off": info.assetFound ? false : "1" }, h("span", { class: "gt", text: info.canInstall ? "Update now" : "Download" }));
+    go.addEventListener("click", function () { suAsk(su.info); });
+    const gh = h("button", { class: "link-btn", id: "su-gh", type: "button" }, "View on GitHub");
+    gh.addEventListener("click", function () { api.openURL(info.releaseUrl); });
+    box.appendChild(h("div", { class: "su-acts" }, go, gh));
+    if (!info.assetFound) box.appendChild(h("p", { class: "su-meta", style: "margin-top:8px", text: "This release has no download for your Mac. Open it on GitHub." }));
+  }
+  function drawSelfUpdate(info) {
+    su.info = info;
+    $("su-dev").hidden = !info.dev;
+    $("su-live").hidden = !!info.dev;
+    if (info.dev) return;
+    $("su-auto").setAttribute("aria-checked", String(!!info.enabled));
+    $("su-last").textContent = info.checked
+      ? "Last checked " + agoText(info.checked) + (info.available ? "" : info.noInfo ? " \u00b7 GitHub has no release information yet" : " \u00b7 You have the latest version")
+      : "Not checked yet";
+    drawUpdateBox(info);
+    if (su.busy) suBusy(true);
+  }
+  $("su-auto").addEventListener("click", async function () {
+    const sw = $("su-auto"), want = sw.getAttribute("aria-checked") !== "true";
+    sw.setAttribute("aria-checked", String(want));
+    try { await api.setSelfUpdateCheck(want); suSay(want ? "PatchWire checks when it starts, at most once a day." : "PatchWire checks only when you click Check now.", "ok", "su-cmsg"); }
+    catch (e) { sw.setAttribute("aria-checked", String(!want)); suSay(msgOf(e), "bad", "su-cmsg"); }
+  });
+  $("su-check").addEventListener("click", async function () {
+    const btn = $("su-check");
+    btn.disabled = true; suSay("Asking GitHub\u2026", "", "su-cmsg");
+    try {
+      const info = await api.checkSelfUpdate();
+      drawSelfUpdate(info);
+      suSay(info.available ? "PatchWire " + info.version + " is available." : info.noInfo ? "GitHub has no release information for PatchWire yet." : "You have the latest version.", "ok", "su-cmsg");
+      refreshStatus();
+    } catch (e) { suSay(msgOf(e), "bad", "su-cmsg"); }
+    btn.disabled = su.busy;
+  });
+  $("su-cancel").addEventListener("click", function () { $("su-cancel").disabled = true; api.cancelUpdate(); });
+  api.onSelfUpdateProgress(suProgress);
+  api.onSelfUpdateChecked(function () { refreshStatus(); if (ui.shown === "settings") renderSettings(true); });
+
   function helpHits() {
     const terms = helpQuery.toLowerCase().split(/\s+/).filter(Boolean);
     return HELP_PAGES.filter(function (p, i) { return terms.every(function (t) { return helpPlain[i].indexOf(t) >= 0; }); });
@@ -2815,7 +2972,12 @@ if (!NO_DOM) {
     if (screen === "doctor") renderDoctor();
     if (screen === "saves") renderSaves();
     if (screen === "logs") renderLogs();
-    if (screen === "settings") renderSettings();
+    if (screen === "settings") {
+      const toAbout = function () { if (parts[1] === "about") $("st-about").scrollIntoView(); };
+      renderSettings().then(toAbout);
+      toAbout();
+      if (parts[1] === "about") return;
+    }
     if (screen === "help") renderHelp(parts[1]);
     window.scrollTo(0, 0);
   }

@@ -204,18 +204,15 @@ func TestPillShowsAfterACheckAndStaysWhenNothingIsInstalled(t *testing.T) {
 	if atomic.LoadInt32(&w.apiHits) != hits {
 		t.Error("reading the status made a request")
 	}
-	// The switch hides it, and turning it back on shows it again.
+	// The switch stops new requests. It does not hide what an earlier check found.
 	if err := w.a.SetSelfUpdateCheck(false); err != nil {
 		t.Fatal(err)
 	}
-	if st, _ := w.a.Status(); st.UpdateVersion != "" {
+	if st, _ := w.a.Status(); st.UpdateVersion != "1.3.0" {
 		t.Errorf("pill with the check off = %q", st.UpdateVersion)
 	}
-	if err := w.a.SetSelfUpdateCheck(true); err != nil {
-		t.Fatal(err)
-	}
-	if st, _ := w.a.Status(); st.UpdateVersion != "1.3.0" {
-		t.Errorf("pill back on = %q", st.UpdateVersion)
+	if info := w.a.SelfUpdateInfo(); info.Enabled || !info.Available {
+		t.Errorf("%+v", info)
 	}
 }
 

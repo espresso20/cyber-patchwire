@@ -42,10 +42,11 @@ type InstallResult struct {
 
 // selfUpdateVersion is the version the strip's pill names, "" for none. The
 // pill stays for as long as that version is newer, whether or not the player
-// installs it. Turning the check off hides it.
+// installs it. The check switch only stops PatchWire asking GitHub; it does not
+// hide what an earlier check found.
 func (a *App) selfUpdateVersion() string {
 	svc := a.be.SelfUpdate()
-	if svc == nil || !a.be.SelfUpdateCheck() {
+	if svc == nil {
 		return ""
 	}
 	if st := svc.Status(); st.Available {
