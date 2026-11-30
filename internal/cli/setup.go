@@ -32,7 +32,7 @@ func (a *App) setupCmd() *cobra.Command {
 		},
 	}
 	c.Flags().BoolVar(&check, "check", false, "print the checklist; exit 0 when all done, 1 otherwise")
-	c.AddCommand(a.setupFindGameCmd(), a.setupSetGameCmd(), a.setupInstallRedscriptCmd())
+	c.AddCommand(a.setupFindGameCmd(), a.setupSetGameCmd(), a.setupInstallRedscriptCmd(), a.setupGameUpdateCmd())
 	return c
 }
 

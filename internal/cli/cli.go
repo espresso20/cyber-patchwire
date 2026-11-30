@@ -56,6 +56,9 @@ type App struct {
 	Applications string
 	// Downloader fetches the redscript release. Nil means the real GitHub download.
 	Downloader setup.Downloader
+	// Latest reads the newest redscript release for setup game-update. Nil
+	// means GitHub.
+	Latest setup.LatestFetcher
 	// Release is the redscript release to install. Zero means the pinned
 	// setup.DefaultRelease.
 	Release setup.Release
@@ -100,6 +103,10 @@ func (a *App) Run(args []string) int {
 		return 2
 	}
 	_, _ = fmt.Fprintln(a.Err, "Error: "+err.Error())
+	var ge *build.GameUpdatedError
+	if errors.As(err, &ge) {
+		_, _ = fmt.Fprintln(a.Err, "Run: patchwire setup game-update")
+	}
 	return 1
 }
 
