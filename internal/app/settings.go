@@ -172,10 +172,11 @@ func (a *App) CheckModUpdates() (CheckSummary, error) {
 }
 
 // StartBackgroundChecks runs the daily update checks without making the window
-// wait: PatchWire's own, then Nexus. It sends "selfupdate:checked" and
-// "nexus:checked" when they ran. main calls it once at startup.
+// wait: PatchWire's own, the works-on-Mac list, then Nexus. It sends
+// "selfupdate:checked", "compat:refreshed" and "nexus:checked" when they ran. main calls it once at startup.
 func (a *App) StartBackgroundChecks() {
 	a.checkSelfUpdateInBackground()
+	a.refreshCompatInBackground()
 	svc := a.be.Nexus()
 	if svc == nil || !svc.Due(a.be.NexusAutoCheck()) {
 		return

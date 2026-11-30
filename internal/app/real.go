@@ -34,6 +34,14 @@ type Real struct {
 	// tests set it.
 	Update *UpdateHooks
 
+	// CompatOnline lets the works-on-Mac list be downloaded from GitHub. main
+	// sets it. Left false, as in every test, the list is read but never fetched.
+	CompatOnline bool
+	// CompatURL replaces the address of the list, and counts as online. Only
+	// tests set it. CompatInsecure allows plain HTTP to it.
+	CompatURL      string
+	CompatInsecure bool
+
 	nxMu sync.Mutex
 	nx   *nexus.Service
 }

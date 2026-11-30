@@ -8,6 +8,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/espresso20/cyber-patchwire/internal/mods"
 	"github.com/espresso20/cyber-patchwire/internal/selfupdate"
 )
 
@@ -100,3 +101,22 @@ func ReportURL(r Report) (string, error) {
 	q.Set(FieldModKind, clean(r.Kind, 20))
 	return NewIssueURL + "?" + q.Encode(), nil
 }
+
+// ForMod is the Report for a downloaded mod. It takes the mod's name and
+// manifest facts, and nothing from the computer. A mod with no Nexus id cannot
+// be reported, because the list is matched by Nexus id.
+func ForMod(m mods.Mod, status, gameVersion, patchwireVersion string) (Report, error) {
+	if !m.Downloaded || m.Download == nil {
+		return Report{}, errors.New("only a downloaded mod can be reported")
+	}
+	if m.Download.NexusID <= 0 {
+		return Report{}, errors.New("this mod has no Nexus id, so it can't be listed")
+	}
+	return Report{
+		Name: m.Title, NexusID: m.Download.NexusID, ModVersion: m.Download.Version, Status: status,
+		GameVersion: gameVersion, PatchwireVersion: patchwireVersion, Kind: m.Download.Kind,
+	}, nil
+}
+
+// OpenedNote is what the app and the command line say after they open a report.
+const OpenedNote = "Your browser opened a prefilled report on GitHub. Nothing was sent until you submit it there."

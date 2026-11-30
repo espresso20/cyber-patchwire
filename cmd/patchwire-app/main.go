@@ -38,6 +38,7 @@ func run() error {
 	if repoErr == nil {
 		be := app.NewReal(paths)
 		be.Keys = keychain.New()
+		be.CompatOnline = true
 		a = app.New(be)
 	}
 	return wails.Run(&options.App{

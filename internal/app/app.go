@@ -12,6 +12,7 @@ import (
 	"sync"
 
 	"github.com/espresso20/cyber-patchwire/internal/build"
+	"github.com/espresso20/cyber-patchwire/internal/compat"
 	"github.com/espresso20/cyber-patchwire/internal/doctor"
 	"github.com/espresso20/cyber-patchwire/internal/game"
 	"github.com/espresso20/cyber-patchwire/internal/importer"
@@ -127,6 +128,11 @@ type Backend interface {
 	// SelfUpdateCheck is the switch for the once-a-day PatchWire update check.
 	SelfUpdateCheck() bool
 	SetSelfUpdateCheck(on bool) error
+	// Compat is the works-on-Mac list service, nil when none is set up.
+	Compat() *compat.Service
+	// CompatRefresh is the switch for downloading the list.
+	CompatRefresh() bool
+	SetCompatRefresh(on bool) error
 }
 
 // App is what the window talks to.

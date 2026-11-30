@@ -95,6 +95,9 @@ type Service struct {
 	Now      func() time.Time
 	// Embedded replaces the list built into the program. Only tests set it.
 	Embedded *List
+	// Offline makes the service read only: Due is always false and Refresh
+	// makes no request. A program that never set up the network is offline.
+	Offline bool
 
 	mu  sync.Mutex // the cache file
 	chk sync.Mutex // one refresh at a time
@@ -147,7 +150,7 @@ func (s *Service) Checked() time.Time { return s.load().CheckedAt }
 // Due says whether a start-up refresh should run: the switch is on and the
 // last answer from GitHub is a day old or missing.
 func (s *Service) Due(enabled bool) bool {
-	if !enabled {
+	if !enabled || s.Offline {
 		return false
 	}
 	c := s.load()
@@ -183,6 +186,9 @@ func (s *Service) redirects(req *http.Request, via []*http.Request) error {
 // Any other failure returns a sentence and leaves the cache as it was. It does
 // not look at the 24-hour limit; Due does.
 func (s *Service) Refresh(ctx context.Context) (List, error) {
+	if s.Offline {
+		return s.List(), userError("downloading the list is not available here")
+	}
 	s.chk.Lock()
 	defer s.chk.Unlock()
 	cache := s.load()
