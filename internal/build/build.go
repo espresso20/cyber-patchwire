@@ -92,9 +92,33 @@ func Preflight(p config.Paths) error {
 // Run builds, timing the whole run into Result.Duration.
 func Run(p config.Paths, opts Options) (Result, error) {
 	start := time.Now()
+	resolving, err := checkGameUpdate(p, opts)
+	if err != nil {
+		return Result{}, err
+	}
+	if resolving {
+		opts.Force = true // compile again against the new game, even when nothing else changed
+	}
 	res, err := run(p, opts)
 	res.Duration = time.Since(start)
+	if err == nil && resolving && res.Status == "ok" {
+		err = clearGameUpdate(p)
+	}
 	return res, err
+}
+
+// checkGameUpdate is the first thing every build does. The bool is true when
+// the build finishes off a game update whose stock backup is settled.
+func checkGameUpdate(p config.Paths, opts Options) (bool, error) {
+	st, err := state.Load(p.StateFile)
+	if err != nil {
+		return false, err
+	}
+	notify := opts.Notify
+	if notify == nil {
+		notify = func(string) {}
+	}
+	return guardGameUpdate(p, st, notify)
 }
 
 func run(p config.Paths, opts Options) (Result, error) {

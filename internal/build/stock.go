@@ -227,9 +227,8 @@ func unknownIfEmpty(v string) string {
 // EnsureStock creates or checks the stock backup and updates st (the caller
 // saves it). The rules follow the Python cache module:
 //  1. No stock in state but a backup exists: record the backup.
-//  2. Game version differs from the recorded one: a game update. Move the old
-//     backup aside and take the live cache as the new stock. Refused when the
-//     live cache looks like a redscript build.
+//  2. Game version differs from the recorded one: a game update. This is a
+//     GameUpdatedError. RefreshStock settles it.
 //  3. Same version, and the live cache matches neither the stock nor the last
 //     build: a foreign build. Print a notice and leave the backup alone.
 func EnsureStock(p config.Paths, st *state.State, notify func(string)) error {
@@ -275,30 +274,9 @@ func EnsureStock(p config.Paths, st *state.State, notify func(string)) error {
 		}
 	}
 
-	stockVersion := st.StockGameVersion()
-	if version != stockVersion {
-		suspected, err := redscriptBuildSuspected(p, current, builtHash)
-		if err != nil {
-			return err
-		}
-		if suspected {
-			return stockErrorf(
-				"the game version changed (%s to %s), but the live cache looks like a redscript build, not the game's own file. Verify game files in Steam, then run build again.",
-				unknownIfEmpty(stockVersion), unknownIfEmpty(version),
-			)
-		}
-		oldCopy, err := moveAside(p, st)
-		if err != nil {
-			return err
-		}
-		if err := writeStock(p, st, current, version); err != nil {
-			return err
-		}
-		notify(fmt.Sprintf(
-			"Game update detected (%s to %s). Old stock backup kept as %s; new stock backup taken from the live cache.",
-			unknownIfEmpty(stockVersion), unknownIfEmpty(version), filepath.Base(oldCopy),
-		))
-		return nil
+	if stockVersion := st.StockGameVersion(); stockVersion != "" && version != "" && version != stockVersion {
+		// A game update is settled by RefreshStock, never silently here.
+		return &GameUpdatedError{Old: stockVersion, New: version}
 	}
 
 	if current == st.StockSHA256() || (builtHash != "" && current == builtHash) {
@@ -353,6 +331,10 @@ func AdoptLiveAsStock(p config.Paths, st *state.State, notify func(string)) erro
 func RestoreStock(p config.Paths, st *state.State) error {
 	if !isFile(p.StockBackup) {
 		return stockErrorf("stock backup is missing: %s", p.StockBackup)
+	}
+	// Never put a stock backup from another game version over the game's files.
+	if cur, rec := GameVersion(p), st.StockGameVersion(); cur != "" && rec != "" && cur != rec {
+		return stockErrorf("The stock backup is from game %s and the game is now %s. Restoring it would break the game. Open Setup and update PatchWire for the new version first.", rec, cur)
 	}
 	expected, err := stockHash(p, st)
 	if err != nil {

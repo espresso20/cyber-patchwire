@@ -29,6 +29,9 @@ const (
 	ReasonManual     = "manual"
 	ReasonPreBuild   = "pre-build"
 	ReasonPreRestore = "pre-restore"
+	// ReasonGameUpdate marks the backup made when a game update is detected.
+	// It is never pruned.
+	ReasonGameUpdate = "game-update"
 )
 
 const (
@@ -46,7 +49,7 @@ var ErrNoSaves = userErrorf("There are no saves to back up.")
 // ErrGameRunning is what Restore returns while the game is running.
 var ErrGameRunning = userErrorf("Quit Cyberpunk 2077 before restoring saves.")
 
-var idRE = regexp.MustCompile(`^saves-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-(manual|pre-build|pre-restore)$`)
+var idRE = regexp.MustCompile(`^saves-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-(manual|pre-build|pre-restore|game-update)$`)
 
 // Backup describes one backup, as the sidecar records it. ID is the file name
 // without .zip, and is not stored in the sidecar.

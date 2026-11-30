@@ -10,7 +10,6 @@ import (
 	"sort"
 	"strings"
 	"testing"
-	"time"
 )
 
 const goodReds = "public class Good {}\n"
@@ -48,35 +47,6 @@ func TestStockSHA256FileIsShasumFormat(t *testing.T) {
 	}
 }
 
-func TestUpdateDetectionMovesOldBackupAside(t *testing.T) {
-	f := newFakeGame(t)
-	f.addMod("good", map[string]string{"good.reds": goodReds})
-	f.build(Options{})
-	f.setVersion("2.5.1")
-	mustWrite(t, f.p.ScriptCache, string(updatedBytes))
-	res, lines := f.build(Options{})
-	if res.Status != "ok" {
-		t.Fatalf("status = %s", res.Status)
-	}
-	old := filepath.Join(f.p.BackupsDir, "final.redscripts.stock.2.5.0")
-	if got, _ := os.ReadFile(old); string(got) != string(stockBytes) {
-		t.Fatal("old backup was not kept as stock.2.5.0")
-	}
-	if _, err := os.Stat(old + ".sha256"); err != nil {
-		t.Error("old .sha256 was not kept")
-	}
-	if got, _ := os.ReadFile(f.p.StockBackup); string(got) != string(updatedBytes) {
-		t.Fatal("new stock is not the live cache")
-	}
-	st := f.loadState()
-	if st.StockGameVersion() != "2.5.1" || st.StockSHA256() != f.sha(f.p.StockBackup) {
-		t.Fatalf("stock record after update: %q %q", st.StockGameVersion(), st.StockSHA256())
-	}
-	if !contains(lines, "Game update detected") {
-		t.Errorf("missing update notice in %v", lines)
-	}
-}
-
 func TestCacheChangeWithoutVersionChangeIsNotAnUpdate(t *testing.T) {
 	f := newFakeGame(t)
 	f.addMod("good", map[string]string{"good.reds": goodReds})
@@ -94,41 +64,6 @@ func TestCacheChangeWithoutVersionChangeIsNotAnUpdate(t *testing.T) {
 	}
 	if !contains(lines, "foreign or manual build") {
 		t.Errorf("missing foreign build notice in %v", lines)
-	}
-}
-
-func TestVersionChangeRefusedWhenLiveCacheIsOurBuild(t *testing.T) {
-	f := newFakeGame(t)
-	f.addMod("good", map[string]string{"good.reds": goodReds})
-	f.build(Options{})
-	f.setVersion("2.5.1")
-	err := f.buildErr(Options{})
-	var se *StockError
-	if !errors.As(err, &se) || !strings.Contains(err.Error(), "Verify game files in Steam") {
-		t.Fatalf("expected a stock error, got %v", err)
-	}
-	if got, _ := os.ReadFile(f.p.StockBackup); string(got) != string(stockBytes) {
-		t.Fatal("stock backup was changed")
-	}
-}
-
-func TestVersionChangeRefusedWhenBKIsNewerThanCache(t *testing.T) {
-	f := newFakeGame(t)
-	f.addMod("good", map[string]string{"good.reds": goodReds})
-	f.build(Options{})
-	f.setVersion("2.5.1")
-	mustWrite(t, f.p.ScriptCache, string(updatedBytes))
-	mustWrite(t, f.p.ScriptCacheBK, "scc copy")
-	future := time.Now().Add(time.Minute)
-	if err := os.Chtimes(f.p.ScriptCacheBK, future, future); err != nil {
-		t.Fatal(err)
-	}
-	err := f.buildErr(Options{})
-	if err == nil || !strings.Contains(err.Error(), "Verify game files in Steam") {
-		t.Fatalf("expected refusal, got %v", err)
-	}
-	if got, _ := os.ReadFile(f.p.StockBackup); string(got) != string(stockBytes) {
-		t.Fatal("stock backup was changed")
 	}
 }
 

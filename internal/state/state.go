@@ -33,6 +33,18 @@ type Launch struct {
 	BuildSHA256 *string `json:"build_sha256"`
 }
 
+// GameUpdate is the game_update record: a game version change PatchWire has
+// seen and not yet rebuilt for. It lives until a build succeeds on the new
+// version. Stock is "" until the stock backup is settled, then "new" (taken
+// from the updated game files) or "kept" (the old backup is still right).
+type GameUpdate struct {
+	Old         string `json:"old"`
+	New         string `json:"new"`
+	Detected    string `json:"detected"`
+	SavesBackup string `json:"saves_backup"`
+	Stock       string `json:"stock"`
+}
+
 // State is the whole state file. Data holds every key, including ones this
 // package does not know about.
 type State struct {
@@ -167,6 +179,28 @@ func (s *State) LastLaunch() (*Launch, error) {
 // SetLastLaunch stores the last_launch record.
 func (s *State) SetLastLaunch(l *Launch) {
 	s.Data["last_launch"] = l
+}
+
+// GameUpdate returns the game_update record, or nil when none is recorded.
+func (s *State) GameUpdate() *GameUpdate {
+	raw, ok := s.Data["game_update"]
+	if !ok || raw == nil {
+		return nil
+	}
+	var g GameUpdate
+	if err := reencode(raw, &g); err != nil {
+		return nil
+	}
+	return &g
+}
+
+// SetGameUpdate stores the game_update record. Nil removes the key.
+func (s *State) SetGameUpdate(g *GameUpdate) {
+	if g == nil {
+		delete(s.Data, "game_update")
+		return
+	}
+	s.Data["game_update"] = g
 }
 
 func nullable(v string) any {
