@@ -23,6 +23,7 @@ import (
 	"github.com/espresso20/cyber-patchwire/internal/importer"
 	"github.com/espresso20/cyber-patchwire/internal/mods"
 	"github.com/espresso20/cyber-patchwire/internal/saves"
+	"github.com/espresso20/cyber-patchwire/internal/scriptscan"
 	"github.com/espresso20/cyber-patchwire/internal/setup"
 	"github.com/espresso20/cyber-patchwire/internal/ui"
 )
@@ -339,8 +340,41 @@ func (a *App) modsCmd() *cobra.Command {
 		a.setCmd(),
 		a.editCmd(),
 		a.removeCmd(),
+		a.conflictsCmd(),
 	)
 	return c
+}
+
+func (a *App) conflictsCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "conflicts",
+		Short: "list enabled mods that change the same script code",
+		Args:  cobra.NoArgs,
+		RunE: func(*cobra.Command, []string) error {
+			cat, err := importer.Discover(a.Paths)
+			if err != nil {
+				return err
+			}
+			enabled := cat.Scripted()
+			rep := scriptscan.Scan(enabled)
+			if len(rep.Conflicts) == 0 {
+				a.say(fmt.Sprintf("No script conflicts among %d enabled script mod(s).", len(enabled)))
+				return nil
+			}
+			th := a.theme()
+			for _, c := range rep.Conflicts {
+				a.say(th.Badge(ui.LevelOf(string(c.Level))) + "  " + c.Message)
+				for _, pl := range c.Places {
+					a.say(fmt.Sprintf("        %s: %s, line %d", pl.Mod, pl.File, pl.Line))
+				}
+			}
+			a.say("The Help page \"When mods conflict\" in the app says what to do.")
+			if rep.Has(scriptscan.Fail) {
+				return &exitError{code: 1}
+			}
+			return nil
+		},
+	}
 }
 
 func (a *App) toggleCmd(verb, short string, enabled bool) *cobra.Command {
