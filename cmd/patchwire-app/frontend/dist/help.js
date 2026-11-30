@@ -198,6 +198,7 @@ const HELP_PAGES = [
     title: "The works-on-Mac list",
     body: `
 <p class="hp-lead">Most Nexus mods don't work on the Mac game. The list shows results that players reported for the mods people have tried. A listed result is what players reported. It isn't a guarantee.</p>
+<p>To browse the list, click <span class="chip">Mods</span>, then <span class="chip">Add mods</span>, then the <span class="chip">Works on Mac</span> tab. Each row shows a mod's name, its badge, the game version it was tested on and the date, and any notes players wrote. Search by name or Nexus id, or filter by result. <span class="chip">Open on Nexus</span> takes you to the mod's page.</p>
 <h3>Reading the badges</h3>
 <p>PatchWire matches the list to your mods by Nexus id. A mod with a listed result shows a badge on its card in <span class="chip">Add mods</span>, on its row under <span class="chip">Downloaded</span>, and at the top of its panel. A mod with no result shows nothing.</p>
 <ul>
