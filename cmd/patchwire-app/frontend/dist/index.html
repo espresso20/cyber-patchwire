@@ -474,6 +474,9 @@ ol.todo li::marker { font-family: var(--font-mono); color: var(--amber); }
 .up-note { margin: 4px 0 14px; padding: 10px 12px; border: 1px solid var(--amber); color: var(--text); font-size: 13.5px; max-width: 64ch; }
 .up-note .link-btn { margin-right: 10px; }
 .pill.update { text-decoration: none; background: linear-gradient(100deg, var(--cyan), var(--magenta)); }
+.pill.changed { text-decoration: none; display: inline-flex; align-items: center; gap: 10px; background: var(--amber); color: #0B0B12; text-transform: none; letter-spacing: .02em; }
+.pill.changed[hidden] { display: none; }
+.pill.changed .btn { margin: -4px 0; }
 .su-live { margin-top: 12px; }
 .su-box { margin: 14px 0; padding: 14px 16px; border: 1px solid var(--amber); max-width: 64ch; }
 .su-box[hidden] { display: none; }
@@ -741,6 +744,7 @@ ol.todo li::marker { font-family: var(--font-mono); color: var(--amber); }
           <div class="kv"><span>Mods</span><b id="st-mods">9/9</b></div>
           <div class="kv ok" id="st-build"><span>Build</span><b id="st-build-v">OK</b></div>
           <span class="pill" id="st-pending" hidden>Build pending</span>
+          <span class="pill changed" id="st-changed" role="status" hidden><span>Your scripts changed. Build to try them.</span> <button class="btn small ghost cut gl" id="btn-changed-build" type="button"><span class="gt">Build</span></button></span>
           <a class="pill updated" id="st-updated" href="#setup" hidden>Game updated</a>
           <a class="pill update" id="st-update" href="#settings/about" hidden>Update available</a>
           <div class="kv"><span>Time</span><b id="st-time">--:--</b></div>
@@ -1161,6 +1165,7 @@ const api = (function () {
     openURL: function (url) { if (window.runtime && window.runtime.BrowserOpenURL) window.runtime.BrowserOpenURL(url); },
     // Wails reports real paths for files dropped on the window; HTML5 dataTransfer does not in WKWebView.
     onFileDrop: function (fn) { if (window.runtime && window.runtime.OnFileDrop) window.runtime.OnFileDrop(fn, false); },
+    onModsChanged: function (fn) { if (window.runtime && window.runtime.EventsOn) window.runtime.EventsOn("mods:changed", fn); },
     onNexusChecked: function (fn) { if (window.runtime && window.runtime.EventsOn) window.runtime.EventsOn("nexus:checked", fn); },
     onCompatRefreshed: function (fn) { if (window.runtime && window.runtime.EventsOn) window.runtime.EventsOn("compat:refreshed", fn); },
     onSelfUpdateChecked: function (fn) { if (window.runtime && window.runtime.EventsOn) window.runtime.EventsOn("selfupdate:checked", fn); },
@@ -1223,6 +1228,7 @@ if (!NO_DOM) {
       $("st-build").className = "kv " + (state === "failed" ? "bad" : state === "never" ? "none" : "ok");
       $("st-build-v").textContent = state === "failed" ? "FAILED" : state === "never" ? "NONE" : "OK";
       $("mods-count").textContent = s.modsOn + " of " + s.modsTotal + " on";
+      $("st-changed").hidden = !s.modsChanged;
       $("st-update").hidden = !s.updateVersion;
       $("st-update").title = s.updateVersion ? "PatchWire " + s.updateVersion + " is available" : "";
       setBadge("badge-mods", s.modUpdates || 0);
@@ -1328,6 +1334,7 @@ if (!NO_DOM) {
   let busy = false;
   let building = false;
   api.onBuildLine(function (line) { if (building) $("job-text").textContent = line; });
+  api.onModsChanged(function () { refreshAll(); });
   async function runJob(kind) {
     if (busy) return;
     busy = true; building = true;
@@ -1358,6 +1365,7 @@ if (!NO_DOM) {
     if (ui.shown === "saves") renderSaves(true);
   }
   $("btn-build").addEventListener("click", function () { runJob("build"); });
+  $("btn-changed-build").addEventListener("click", function () { runJob("build"); });
   $("btn-launch").addEventListener("click", function () { runJob("launch"); });
 
   /* --- works-on-Mac list: results players reported, matched by Nexus id --- */
@@ -1402,10 +1410,11 @@ if (!NO_DOM) {
       const sum = h("span", { class: "mod-sum" });
       const tag = h("span", { class: "tag conflict", hidden: true, text: "CONFLICT" });
       const mineTag = m.player_made ? h("span", { class: "tag kind", text: "YOUR MOD" }) : null;
+      const chgTag = m.changed ? h("span", { class: "tag update", text: "CHANGED", title: "Edited since the last build" }) : null;
       const upTag = m.update ? h("span", { class: "tag update", text: "UPDATE " + m.update.version, title: "Version " + m.update.version + " is on Nexus" }) : null;
       const cpTag = m.downloaded && m.download ? compatTag(compatEntry(m.download.nexus_id)) : null;
       const pick = h("button", { class: "mod-pick gl", type: "button", "data-mod": m.id },
-        h("span", { class: "mod-name gt" }, m.title, tag, mineTag, upTag, cpTag), sum);
+        h("span", { class: "mod-name gt" }, m.title, tag, mineTag, chgTag, upTag, cpTag), sum);
       const sw = h("button", { class: "switch", type: "button", role: "switch", "aria-checked": String(m.enabled), "aria-label": "Enable " + m.title });
       const li = h("li", { class: "mod-row cut" }, pick, h("div", { class: "mod-sw" }, sw));
       pick.addEventListener("click", function () { select(m.id, true); });
