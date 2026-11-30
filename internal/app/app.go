@@ -75,6 +75,18 @@ type Backend interface {
 	DeleteBackup(id string) error
 	SetBackupBeforeBuild(on bool) error
 	RevealBackup(id string) error
+	// PendingGameUpdate is a game update that has not been dealt with, or nil.
+	// It only reads.
+	PendingGameUpdate() *state.GameUpdate
+	// DetectGameUpdate is PendingGameUpdate, and it backs up the saves and
+	// records the update the first time a new version is seen.
+	DetectGameUpdate() (*state.GameUpdate, error)
+	// RefreshStock settles the stock backup after a game update.
+	RefreshStock(s tui.Session) (build.RefreshResult, error)
+	// CheckRedscript compares the installed redscript with the known pairs.
+	CheckRedscript() setup.RedscriptCheck
+	// LaunchWithoutMods resets to stock and starts the game with no build.
+	LaunchWithoutMods(s tui.Session) (bool, error)
 	// LogSources lists the four log sources and their files.
 	LogSources() []logview.Source
 	ReadLog(source, file string, maxLines int) (logview.Reading, error)
@@ -456,6 +468,9 @@ type StatusInfo struct {
 	BuildState string `json:"buildState"` // ok, pending, failed or never
 	BuildOK    bool   `json:"buildOk"`    // true only when BuildState is ok
 	LastBuild  string `json:"lastBuild"`  // RFC 3339, "" when never built
+	// GameUpdated is true while a game update waits for a rebuild. The strip
+	// shows the GAME UPDATED pill.
+	GameUpdated bool `json:"gameUpdated"`
 }
 
 // Status reads the strip. Pending comes from build.WouldRebuild, the same
@@ -490,6 +505,7 @@ func (a *App) Status() (StatusInfo, error) {
 		st.LastBuild = last.Time
 	}
 	st.BuildOK = st.BuildState == BuildOK
+	st.GameUpdated = a.be.PendingGameUpdate() != nil
 	return st, nil
 }
 
@@ -574,6 +590,9 @@ func (a *App) Build() (BuildResult, error) {
 	}
 	defer a.end()
 	res, err := a.be.Build(sess)
+	if refused, ok := gameUpdateRefusal(err, sess); ok {
+		return refused, nil
+	}
 	if err != nil {
 		return BuildResult{}, err
 	}
@@ -588,6 +607,9 @@ func (a *App) Launch() (BuildResult, error) {
 	}
 	defer a.end()
 	lr, err := a.be.Launch(sess)
+	if refused, ok := gameUpdateRefusal(err, sess); ok {
+		return refused, nil
+	}
 	if err != nil {
 		return BuildResult{}, err
 	}
@@ -601,6 +623,16 @@ func (a *App) Launch() (BuildResult, error) {
 		out.Line += " Starting the game through Steam."
 	}
 	return out, nil
+}
+
+// gameUpdateRefusal turns the refusal a game update causes into a result the
+// page shows as an error line, with the output so far.
+func gameUpdateRefusal(err error, sess *session) (BuildResult, bool) {
+	var ge *build.GameUpdatedError
+	if !errors.As(err, &ge) {
+		return BuildResult{}, false
+	}
+	return BuildResult{Error: ge.Error(), Output: sess.lines(), Problems: []ProblemInfo{}, Conflicts: []ConflictInfo{}}, true
 }
 
 func (a *App) describe(res build.Result, sess *session) BuildResult {

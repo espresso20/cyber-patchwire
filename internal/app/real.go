@@ -147,3 +147,16 @@ func (unavailable) LastProblems() []build.Problem          { return nil }
 func (u unavailable) ArchiveOverlaps() (modarchive.OverlapReport, error) {
 	return modarchive.OverlapReport{}, u.err
 }
+
+func (unavailable) PendingGameUpdate() *state.GameUpdate { return nil }
+func (u unavailable) DetectGameUpdate() (*state.GameUpdate, error) {
+	return nil, u.err
+}
+
+func (u unavailable) RefreshStock(tui.Session) (build.RefreshResult, error) {
+	return build.RefreshResult{}, u.err
+}
+func (unavailable) CheckRedscript() setup.RedscriptCheck { return setup.RedscriptCheck{} }
+func (u unavailable) LaunchWithoutMods(tui.Session) (bool, error) {
+	return false, u.err
+}

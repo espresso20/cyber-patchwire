@@ -76,6 +76,8 @@ type Real struct {
 	SavesRunning func() (bool, error)
 	// Reveal shows a file in Finder. Nil means open -R.
 	Reveal func(path string) error
+	// LatestRedscript reads the newest redscript release. Nil means GitHub.
+	LatestRedscript setup.LatestFetcher
 }
 
 // Status implements Backend.
@@ -354,4 +356,61 @@ func (r *Real) CopyText(text string) error {
 	cmd := exec.Command("pbcopy") //nolint:gosec // fixed command, text goes on stdin
 	cmd.Stdin = strings.NewReader(text)
 	return cmd.Run()
+}
+
+// PendingGameUpdate reports a game update that has not been dealt with, or
+// nil. It only reads.
+func (r *Real) PendingGameUpdate() *state.GameUpdate {
+	st, err := state.Load(r.P.StateFile)
+	if err != nil {
+		return nil
+	}
+	return build.PendingGameUpdate(r.P, st)
+}
+
+// DetectGameUpdate is PendingGameUpdate, and on a new update it backs up the
+// saves once and records the update.
+func (r *Real) DetectGameUpdate() (*state.GameUpdate, error) {
+	st, err := state.Load(r.P.StateFile)
+	if err != nil {
+		return nil, err
+	}
+	if build.PendingGameUpdate(r.P, st) == nil {
+		return nil, nil
+	}
+	if err := build.RecordGameUpdate(r.P, st, func(string) {}); err != nil {
+		return build.PendingGameUpdate(r.P, st), err
+	}
+	return build.PendingGameUpdate(r.P, st), nil
+}
+
+// RefreshStock settles the stock backup after a game update.
+func (r *Real) RefreshStock(s Session) (build.RefreshResult, error) {
+	st, err := state.Load(r.P.StateFile)
+	if err != nil {
+		return build.RefreshResult{}, err
+	}
+	if err := build.RecordGameUpdate(r.P, st, s.Say); err != nil {
+		s.Say("Carrying on without a save backup: " + err.Error())
+	}
+	return build.RefreshStock(r.P, st, s.Say)
+}
+
+// CheckRedscript compares the installed redscript with the known pairs and,
+// when online, with the newest release.
+func (r *Real) CheckRedscript() setup.RedscriptCheck {
+	latest := r.LatestRedscript
+	if latest == nil {
+		latest = setup.GitHubLatest(setup.LatestReleaseURL)
+	}
+	return setup.CheckRedscript(build.GameVersion(r.P), game.InstalledRedscript(r.P), latest)
+}
+
+// LaunchWithoutMods resets to stock and starts the game, with no build.
+func (r *Real) LaunchWithoutMods(s Session) (bool, error) {
+	opener := r.Opener
+	if opener == nil {
+		opener = game.OpenCommand{}
+	}
+	return game.LaunchWithoutMods(r.P, game.ResetOptions{Confirm: s.Confirm, Notify: s.Say}, opener)
 }
