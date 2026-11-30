@@ -211,6 +211,9 @@ func copyFile(src, dst string) error {
 type logRoot struct {
 	label string
 	root  string
+	// skip is a folder under root that is never copied. The user-data root
+	// holds the saves, and a bundle must never carry a player's saves.
+	skip string
 }
 
 func copyLogsSince(roots []logRoot, since time.Time, dest string) (int, error) {
@@ -223,7 +226,13 @@ func copyLogsSince(roots []logRoot, since time.Time, dest string) (int, error) {
 			if err != nil {
 				return err
 			}
-			if d.IsDir() || !strings.HasSuffix(d.Name(), ".log") {
+			if d.IsDir() {
+				if r.skip != "" && filepath.Clean(path) == filepath.Clean(r.skip) {
+					return filepath.SkipDir
+				}
+				return nil
+			}
+			if !strings.HasSuffix(d.Name(), ".log") {
 				return nil
 			}
 			info, ok := statOK(path)
@@ -399,33 +408,43 @@ func newBundleDir(reports string, now time.Time) (string, error) {
 
 // Crash writes a diagnostic bundle under reports/ and prints where it is.
 func Crash(p config.Paths, r Runner, steamUserdata string, notify func(string), now time.Time) (int, error) {
+	_, err := writeBundle(p, r, steamUserdata, notify, now)
+	return 0, err
+}
+
+// SupportBundle writes the same bundle as Crash and returns its folder.
+func SupportBundle(p config.Paths, r Runner, steamUserdata string, now time.Time) (string, error) {
+	return writeBundle(p, r, steamUserdata, func(string) {}, now)
+}
+
+func writeBundle(p config.Paths, r Runner, steamUserdata string, notify func(string), now time.Time) (string, error) {
 	st, err := state.Load(p.StateFile)
 	if err != nil {
-		return 0, err
+		return "", err
 	}
 	since, win, err := window(st, now)
 	if err != nil {
-		return 0, err
+		return "", err
 	}
 	bundle, err := newBundleDir(p.ReportsDir, now)
 	if err != nil {
-		return 0, err
+		return "", err
 	}
 
 	crashFiles, err := findCrashFiles(p.CrashReports, since)
 	if err != nil {
-		return 0, err
+		return "", err
 	}
 	crashCopy := filepath.Join(bundle, "crash-reports")
 	if err := os.Mkdir(crashCopy, 0o755); err != nil {
-		return 0, err
+		return "", err
 	}
 	var infos []CrashInfo
 	var unparsed, errs []string
 	for _, path := range crashFiles {
 		name := filepath.Base(path)
 		if err := copyFile(path, filepath.Join(crashCopy, name)); err != nil {
-			return 0, err
+			return "", err
 		}
 		if filepath.Ext(path) == ".ips" {
 			info, err := ParseIPS(path)
@@ -441,39 +460,39 @@ func Crash(p config.Paths, r Runner, steamUserdata string, notify func(string), 
 
 	note, err := unifiedLog(since, bundle, r)
 	if err != nil {
-		return 0, err
+		return "", err
 	}
 
 	log, err := LastBuildLog(p, st)
 	if err != nil {
-		return 0, err
+		return "", err
 	}
 	if log != "" {
 		if err := copyFile(log, filepath.Join(bundle, "last-build.log")); err != nil {
-			return 0, err
+			return "", err
 		}
 	}
 	if isFile(p.StateFile) {
 		if err := copyFile(p.StateFile, filepath.Join(bundle, "state.json")); err != nil {
-			return 0, err
+			return "", err
 		}
 	}
 
 	checks, err := Checks(p, r, steamUserdata)
 	if err != nil {
-		return 0, err
+		return "", err
 	}
 	var checkLines []string
 	for _, c := range checks {
 		checkLines = append(checkLines, c.Lines()...)
 	}
 	if err := os.WriteFile(filepath.Join(bundle, "doctor-check.txt"), []byte(strings.Join(checkLines, "\n")+"\n"), 0o644); err != nil {
-		return 0, err
+		return "", err
 	}
 
 	cat, err := importer.Discover(p)
 	if err != nil {
-		return 0, err
+		return "", err
 	}
 	var modLines []string
 	for _, m := range cat.Mods {
@@ -484,21 +503,21 @@ func Crash(p config.Paths, r Runner, steamUserdata string, notify func(string), 
 		modLines = append(modLines, fmt.Sprintf("%s  %s  %s", flag, m.Name, m.SHA256))
 	}
 	if err := os.WriteFile(filepath.Join(bundle, "mods.txt"), []byte(strings.Join(modLines, "\n")+"\n"), 0o644); err != nil {
-		return 0, err
+		return "", err
 	}
 
 	copiedLogs, err := copyLogsSince([]logRoot{
 		{label: "r6-logs", root: filepath.Join(p.GameDir, "r6", "logs")},
-		{label: "user-data", root: p.UserData},
+		{label: "user-data", root: p.UserData, skip: p.SavesDir},
 	}, since, filepath.Join(bundle, "game-logs"))
 	if err != nil {
-		return 0, err
+		return "", err
 	}
 
 	version := build.GameVersion(p)
 	_, stockVersion, _, err := game.EffectiveStock(p, st)
 	if err != nil {
-		return 0, err
+		return "", err
 	}
 	para := paragraph(infos, unparsed, win, bundle)
 	summary := summaryMD(summaryInput{
@@ -507,13 +526,13 @@ func Crash(p config.Paths, r Runner, steamUserdata string, notify func(string), 
 		ModLines: modLines, Paragraph: para,
 	})
 	if err := os.WriteFile(filepath.Join(bundle, "summary.md"), []byte(summary), 0o644); err != nil {
-		return 0, err
+		return "", err
 	}
 	if err := actionlog.Record(p.ToolLog, "doctor crash", "ok", []string{bundle}); err != nil {
-		return 0, err
+		return "", err
 	}
 	notify("Crash report bundle: " + bundle)
 	notify(fmt.Sprintf("Copied %d game log file(s). Unified log: %s.", copiedLogs, note))
 	notify(para)
-	return 0, nil
+	return bundle, nil
 }

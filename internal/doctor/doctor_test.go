@@ -652,3 +652,45 @@ func TestGeneratedSettingsFileIsExpectedOnlyWithSettings(t *testing.T) {
 		})
 	}
 }
+
+func TestSupportBundleNeverCarriesSaves(t *testing.T) {
+	g := newTestGame(t)
+	saveDir := filepath.Join(g.p.SavesDir, "ManualSave-1")
+	mustWrite(t, filepath.Join(saveDir, "sav.dat"), "SAVE-BYTES")
+	mustWrite(t, filepath.Join(saveDir, "metadata.9.json"), "SAVE-META")
+	// Even a stray .log inside the saves folder stays out of the bundle.
+	mustWrite(t, filepath.Join(saveDir, "stray.log"), "SAVE-LOG")
+	mustWrite(t, filepath.Join(g.p.UserData, "r6", "cache", "game.log"), "GAME-LOG")
+	mustWrite(t, filepath.Join(g.p.GameDir, "r6", "logs", "redscript_rCURRENT.log"), "RED-LOG")
+
+	bundle, err := SupportBundle(g.p, &fakeRunner{}, filepath.Join(g.root, "userdata"), time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if filepath.Dir(bundle) != g.p.ReportsDir {
+		t.Errorf("bundle %q is not under reports/", bundle)
+	}
+	var files []string
+	_ = filepath.WalkDir(bundle, func(path string, d os.DirEntry, _ error) error {
+		if !d.IsDir() {
+			data, _ := os.ReadFile(path)
+			for _, bad := range []string{"SAVE-BYTES", "SAVE-META", "SAVE-LOG"} {
+				if strings.Contains(string(data), bad) {
+					t.Errorf("%s carries save content %q", path, bad)
+				}
+			}
+			files = append(files, path)
+		}
+		return nil
+	})
+	for _, f := range files {
+		if strings.Contains(f, "sav.dat") || strings.Contains(f, "ManualSave") || strings.HasSuffix(f, ".dat") {
+			t.Errorf("bundle holds a save file: %s", f)
+		}
+	}
+	for _, want := range []string{"summary.md", "doctor-check.txt", "mods.txt", filepath.Join("game-logs", "r6-logs", "redscript_rCURRENT.log")} {
+		if _, err := os.Stat(filepath.Join(bundle, want)); err != nil {
+			t.Errorf("bundle lacks %s", want)
+		}
+	}
+}
