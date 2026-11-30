@@ -21,7 +21,7 @@ func TestModsConflictsWarnsAndFailsOnDuplicates(t *testing.T) {
 	write(t, filepath.Join(h.p.ModsDir, "hello", "hello.reds"), "@replaceMethod(RPGManager) public final static func GiveReward() {}\n")
 	code, out, _ := h.run("mods", "conflicts")
 	if code != 0 {
-		t.Fatalf("a warning does not fail the command: exit %d, output %s", code, out)
+		t.Fatalf("a conflict does not fail the command: exit %d, output %s", code, out)
 	}
 	for _, want := range []string{
 		"Only one of these mods' changes to RPGManager.GiveReward takes effect: Gig Money, hello.",
@@ -37,19 +37,21 @@ func TestModsConflictsWarnsAndFailsOnDuplicates(t *testing.T) {
 	write(t, filepath.Join(h.p.ModsDir, "gig_money", "gig_money.reds"), "@addMethod(RPGManager) func Own() {}\n")
 	write(t, filepath.Join(h.p.ModsDir, "hello", "hello.reds"), "@addMethod(RPGManager) func Own() {}\n")
 	code, out, _ = h.run("mods", "conflicts")
-	if code != 1 || !strings.Contains(out, "so the build will fail") {
+	if code != 0 || !strings.Contains(out, "The build will probably fail: Gig Money, hello.") {
 		t.Fatalf("exit %d, output %s", code, out)
 	}
 }
 
-func TestBuildStopsOnADuplicateAndSaysWhy(t *testing.T) {
+func TestBuildRunsAfterADuplicateAndSaysItWillProbablyFail(t *testing.T) {
 	h := newHarness(t, "")
 	write(t, filepath.Join(h.p.ModsDir, "hello", "mod.json"), `{"description": "Smoke test", "enabled": true}`)
 	write(t, filepath.Join(h.p.ModsDir, "gig_money", "gig_money.reds"), "@addMethod(RPGManager) func Own() {}\n")
 	write(t, filepath.Join(h.p.ModsDir, "hello", "hello.reds"), "@addMethod(RPGManager) func Own() {}\n")
-	code, out, _ := h.run("build")
-	if code != 1 || !strings.Contains(out, "These mods both define RPGManager.Own, so the build will fail: Gig Money, hello.") ||
-		!strings.Contains(out, "Stopped before compiling") {
-		t.Fatalf("exit %d, output %s", code, out)
+	_, out, _ := h.run("build")
+	if !strings.Contains(out, "These mods both define RPGManager.Own. The build will probably fail: Gig Money, hello.") {
+		t.Fatalf("output %s", out)
+	}
+	if strings.Contains(out, "Stopped before compiling") || strings.Contains(out, "stopped before compiling") {
+		t.Fatalf("the build should not stop early: %s", out)
 	}
 }

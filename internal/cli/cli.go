@@ -369,9 +369,6 @@ func (a *App) conflictsCmd() *cobra.Command {
 				}
 			}
 			a.say("The Help page \"When mods conflict\" in the app says what to do.")
-			if rep.Has(scriptscan.Fail) {
-				return &exitError{code: 1}
-			}
 			return nil
 		},
 	}
