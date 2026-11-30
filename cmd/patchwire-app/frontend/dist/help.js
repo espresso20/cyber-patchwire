@@ -49,6 +49,7 @@ const HELP_PAGES = [
 <p>After a game update, Build and Launch stop until you finish the <span class="chip">Game update</span> step in Setup. See <a href="#help/after-a-game-update">After a game update</a>.</p>
 <p>The <span class="chip">Build</span> box in the strip shows <span class="chip">OK</span> after a successful build, <span class="chip">FAILED</span> after a failed one, and <span class="chip">NONE</span> until you've built once.</p>
 <div class="hp-call warn"><span class="hp-ctag">HEADS UP</span><div>When a build fails, open <a href="#doctor" class="hp-go">Doctor</a> and read the red lines in the last build log. <a href="#help/doctor-and-fixing-problems">Doctor and fixing problems</a> has more on reading Doctor.</div></div>
+<div class="hp-call tip"><span class="hp-ctag">TIP</span><div>If a change breaks a build or the game, click <span class="chip">Undo to last working build</span> on Mods. See <a href="#help/profiles-and-undo">Profiles and undo</a>.</div></div>
 <div class="hp-call tip"><span class="hp-ctag">TIP</span><div>PatchWire backs up your saves before each build. See <a href="#help/save-backups">Save backups</a>.</div></div>
 `
   },
@@ -71,8 +72,40 @@ const HELP_PAGES = [
 `
   },
   {
-    id: "adding-mods-from-nexus",
+    id: "profiles-and-undo",
     shard: "04",
+    group: "MODS",
+    title: "Profiles and undo",
+    body: `
+<p class="hp-lead">A profile is a named list of which mods are on and what every setting is set to.</p>
+<p>Keep one profile for each way you play. Switching takes a click, and you build once afterward.</p>
+<h3>Saving and switching</h3>
+<ol>
+<li>Set your mods and settings on <a href="#mods" class="hp-go">Mods</a>.</li>
+<li>Click <span class="chip">Save as&hellip;</span>, type a name of up to 40 characters, and click <span class="chip">Save</span>. The profile becomes the active one, and its name shows above the mod list.</li>
+<li>To switch, open the profile menu above the mod list and pick another profile. PatchWire lists what would change. Click <span class="chip">Apply</span>.</li>
+<li>Click <span class="chip">Build</span>.</li>
+</ol>
+<p>Applying a profile turns on the mods it lists as on, turns off every other mod, and sets each setting to the profile's value. A value outside a setting's range is moved to the nearest allowed value. Applying never builds.</p>
+<p>When you change a mod or a setting after applying or saving, a dot and the word <span class="chip">edited</span> appear next to the name. The profile file stays as it was until you click <span class="chip">Save</span>, which writes the current setup into the active profile.</p>
+<p>Profile names are unique without regard to capital letters. <span class="chip">Manage profiles</span> in the menu opens a panel where you can apply, rename, duplicate, export and delete profiles. Delete asks for a second click, and the button goes away after 5 seconds.</p>
+<h3>Undoing a bad change</h3>
+<p>After every successful build, PatchWire keeps the mods and settings that built as the last working build. A failed build doesn't replace it.</p>
+<ol>
+<li>Click <span class="chip">Undo to last working build</span> above the mod list. The button is greyed out until a build has succeeded.</li>
+<li>Read what would change and click <span class="chip">Apply</span>.</li>
+<li>Click <span class="chip">Build</span>.</li>
+</ol>
+<h3>Sharing a profile</h3>
+<p><span class="chip">Export</span> writes a <span class="chip nw">.patchwire-profile</span> file. It holds mod names, versions, Nexus ids and settings. It holds no mod files and no folder paths.</p>
+<p><span class="chip">Import&hellip;</span> in the panel shows what the file would do before it saves anything: the mods it would switch on and off, the settings it would change, and the mods it uses that you haven't installed, with an <span class="chip">Open on Nexus</span> link when the file has a Nexus id. Mods and settings PatchWire doesn't know are skipped and listed. Click <span class="chip">Save as profile</span> to keep it. Nothing changes in your mods until you apply it.</p>
+<p>If a profile uses a downloaded mod you haven't installed, applying it skips that mod and lists it. Install the mod (see <a href="#help/adding-mods-from-nexus">Adding mods from Nexus</a>), then apply the profile again.</p>
+<div class="hp-call tip"><span class="hp-ctag">TIP</span><div>Profiles are files in the <span class="chip">profiles</span> folder in PatchWire's data folder. In the installed app that is <span class="chip">~/Library/Application Support/PatchWire</span>. The terminal command is <span class="chip nw">patchwire profile</span>.</div></div>
+`
+  },
+  {
+    id: "adding-mods-from-nexus",
+    shard: "05",
     group: "MODS",
     title: "Adding mods from Nexus",
     body: `
@@ -92,7 +125,7 @@ const HELP_PAGES = [
   },
   {
     id: "what-works-on-mac",
-    shard: "05",
+    shard: "06",
     group: "MODS",
     title: "What works on Mac",
     body: `
@@ -121,7 +154,7 @@ const HELP_PAGES = [
   },
   {
     id: "updating-and-removing-mods",
-    shard: "06",
+    shard: "07",
     group: "MODS",
     title: "Updating and removing mods",
     body: `
@@ -147,7 +180,7 @@ const HELP_PAGES = [
   },
   {
     id: "files-you-put-in-yourself",
-    shard: "07",
+    shard: "08",
     group: "MODS",
     title: "Files you put in yourself",
     body: `
@@ -168,7 +201,7 @@ const HELP_PAGES = [
   },
   {
     id: "when-mods-conflict",
-    shard: "08",
+    shard: "09",
     group: "MODS",
     title: "When mods conflict",
     body: `
@@ -205,7 +238,7 @@ const HELP_PAGES = [
   },
   {
     id: "save-backups",
-    shard: "09",
+    shard: "10",
     group: "KEEPING SAFE",
     title: "Save backups",
     body: `
@@ -232,7 +265,7 @@ const HELP_PAGES = [
   },
   {
     id: "after-a-game-update",
-    shard: "10",
+    shard: "11",
     group: "KEEPING SAFE",
     title: "After a game update",
     body: `
@@ -268,7 +301,7 @@ const HELP_PAGES = [
   },
   {
     id: "doctor-and-fixing-problems",
-    shard: "11",
+    shard: "12",
     group: "KEEPING SAFE",
     title: "Doctor and fixing problems",
     body: `
@@ -306,7 +339,7 @@ const HELP_PAGES = [
   },
   {
     id: "reading-logs",
-    shard: "12",
+    shard: "13",
     group: "KEEPING SAFE",
     title: "Reading logs",
     body: `
@@ -346,7 +379,7 @@ const HELP_PAGES = [
   },
   {
     id: "reset-and-uninstall",
-    shard: "13",
+    shard: "14",
     group: "KEEPING SAFE",
     title: "Reset and uninstall",
     body: `

@@ -502,6 +502,55 @@ ol.todo li::marker { font-family: var(--font-mono); color: var(--amber); }
 .hp-pager a:hover { color: #7DFAFF; }
 .hp-pager .nx { margin-left: auto; text-align: right; }
 
+/* profiles */
+.pf-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; margin: 0 0 16px; }
+.pf-pickwrap { position: relative; }
+.pf-pick { --c: 10px; --edge: var(--line-2); --fill: var(--panel); display: flex; align-items: center; gap: 10px; border: 0; padding: 9px 14px; min-width: 220px; text-align: left; }
+.pf-pick:hover { --edge: var(--cyan); }
+.pf-pick[aria-expanded="true"] { --edge: var(--cyan); --fill: var(--panel-2); }
+.pf-lab { font: 600 11px var(--font-display); letter-spacing: .2em; text-transform: uppercase; color: var(--dim); }
+.pf-name { font: 700 15px var(--font-display); letter-spacing: .08em; text-transform: uppercase; overflow-wrap: anywhere; flex: 1 1 auto; }
+.pf-name.none { color: var(--dim); font-weight: 600; }
+.pf-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--amber); flex: none; }
+.pf-edited { font: 500 12px var(--font-mono); color: var(--amber); }
+.pf-menu { position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; min-width: 100%; width: max-content; max-width: min(360px, 86vw); margin: 0; padding: 6px; list-style: none; --c: 10px; --edge: var(--cyan); --fill: var(--panel-2); }
+.pf-menu[hidden] { display: none; }
+.pf-menu button { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 9px 12px; color: var(--text); font: 500 14px var(--font-body); overflow-wrap: anywhere; }
+.pf-menu button:hover, .pf-menu button:focus-visible { background: #0F2B36; outline: none; }
+.pf-menu .act { color: var(--cyan); font: 600 12px var(--font-display); letter-spacing: .16em; text-transform: uppercase; }
+.pf-menu .cur::after { content: " (active)"; color: var(--dim); font-size: 12px; }
+.pf-menu .none { padding: 9px 12px; color: var(--dim); font-size: 13.5px; }
+.pf-menu hr { border: 0; border-top: 1px solid var(--line-2); margin: 6px 0; }
+.pf-card { margin: 0 0 18px; padding: 14px 18px 16px; --c: 12px; --edge: var(--cyan); --fill: var(--panel-2); }
+.pf-card[hidden] { display: none; }
+.pf-card h3 { font: 700 14px var(--font-display); letter-spacing: .14em; text-transform: uppercase; color: var(--cyan); margin: 0 0 6px; overflow-wrap: anywhere; }
+.pf-card p { margin: 6px 0 0; max-width: 70ch; font-size: 14px; overflow-wrap: anywhere; }
+.pf-card .pf-sum { font: 500 13.5px var(--font-mono); color: var(--text); }
+.pf-card .pf-warn { color: var(--amber); }
+.pf-card.ok { --edge: var(--ok); }
+.pf-card.bad { --edge: var(--red); }
+.pf-list { margin: 8px 0 0 18px; padding: 0; font-size: 13.5px; max-width: 76ch; }
+.pf-list li { margin: 3px 0; overflow-wrap: anywhere; }
+.pf-list.soft { color: var(--dim); }
+.pf-sub { font: 600 11px var(--font-display); letter-spacing: .18em; text-transform: uppercase; color: var(--dim); margin: 12px 0 0; }
+.pf-miss { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; margin-top: 4px; font-size: 13.5px; }
+.pf-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; margin-top: 14px; }
+.pf-name-in { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; margin-top: 10px; }
+.pf-name-in input { flex: 1 1 220px; min-width: 0; background: #08080F; border: 1px solid var(--line-2); color: var(--text); padding: 8px 10px; font: 400 14px var(--font-body); }
+.pf-name-in input:focus-visible { outline: 2px solid var(--cyan); outline-offset: 1px; }
+.pf-name-in .note { flex-basis: 100%; }
+.pf-err { margin-top: 8px; color: var(--red); font-size: 13.5px; }
+.pf-err:empty { display: none; }
+.pf-row { padding: 12px 14px; --c: 10px; --fill: var(--panel-2); --edge: var(--line); margin-top: 10px; }
+.pf-row.active { --edge: var(--cyan); }
+.pf-row .top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.pf-row .nm { font: 700 16px var(--font-display); letter-spacing: .08em; text-transform: uppercase; overflow-wrap: anywhere; }
+.pf-row .facts { font: 500 12px var(--font-mono); color: var(--dim); }
+.pf-row .nt { margin-top: 4px; color: var(--dim); font-size: 13.5px; overflow-wrap: anywhere; }
+.pf-row .pf-acts { margin-top: 10px; }
+.pf-row .rm-note { margin-top: 10px; }
+.pf-tools { display: flex; flex-wrap: wrap; gap: 10px 12px; margin: 12px 0 4px; }
+
 /* ---------- phones ---------- */
 @media (max-width: 900px) {
   .hp-grid { grid-template-columns: minmax(0, 1fr); gap: 14px; }
@@ -510,6 +559,9 @@ ol.todo li::marker { font-family: var(--font-mono); color: var(--amber); }
   .mods-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 760px) {
+  .pf-pickwrap { flex: 1 1 100%; }
+  .pf-pick { width: 100%; }
+  .pf-bar .btn { flex: 1 1 auto; }
   .app { grid-template-columns: minmax(0, 1fr); }
   .side { position: static; height: auto; flex-direction: column; gap: 12px; padding: 14px var(--gutter-r) 10px var(--gutter-l); border-right: 0; border-bottom: 1px solid var(--line); }
   .brand { width: min(220px, 70%); }
@@ -607,6 +659,16 @@ ol.todo li::marker { font-family: var(--font-mono); color: var(--amber); }
 
     <section class="screen" id="screen-mods" aria-labelledby="h-mods">
       <div class="screen-head"><h1 id="h-mods">Mods</h1><p>Flip a mod on or off, then tune it. Changes apply on the next build.</p></div>
+      <div class="pf-bar" id="pf-bar">
+        <div class="pf-pickwrap">
+          <button class="pf-pick cut gl" id="pf-pick" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="pf-menu"><span class="pf-lab">Profile</span><span class="pf-name gt none" id="pf-name">None</span><span class="pf-dot" id="pf-dot" hidden></span><span class="pf-edited" id="pf-edited" hidden>edited</span><span aria-hidden="true">&#9662;</span></button>
+          <ul class="pf-menu cut" id="pf-menu" hidden></ul>
+        </div>
+        <button class="btn small cut gl" id="pf-save" type="button" disabled><span class="gt">Save</span></button>
+        <button class="btn small ghost cut gl" id="pf-saveas" type="button"><span class="gt">Save as&hellip;</span></button>
+        <button class="btn small ghost cut gl" id="pf-undo" type="button" disabled><span class="gt">Undo to last working build</span></button>
+      </div>
+      <div class="pf-card cut" id="pf-card" role="status" hidden></div>
       <div class="mods-grid">
         <div>
           <div class="col-title"><span>Your mods <span class="mono" id="mods-count"></span></span><button class="btn small ghost cut gl" id="btn-add" type="button"><span class="gt">Add mods</span></button></div>
@@ -861,6 +923,19 @@ const api = (function () {
     readLog: function (source, file, maxLines) { return go().ReadLog(source, file, maxLines); },
     revealLog: function (source, file) { return go().RevealLog(source, file); },
     saveSupportBundle: function () { return go().SaveSupportBundle(); },
+    profilesState: function () { return go().ProfilesState(); },
+    previewProfile: function (name) { return go().PreviewProfile(name); },
+    applyProfile: function (name) { return go().ApplyProfile(name); },
+    previewUndo: function () { return go().PreviewUndo(); },
+    undoToLastWorking: function () { return go().UndoToLastWorking(); },
+    saveProfile: function () { return go().SaveProfile(); },
+    saveProfileAs: function (name, note) { return go().SaveProfileAs(name, note); },
+    renameProfile: function (name, to) { return go().RenameProfile(name, to); },
+    duplicateProfile: function (name, to) { return go().DuplicateProfile(name, to); },
+    deleteProfile: function (name) { return go().DeleteProfile(name); },
+    exportProfile: function (name) { return go().ExportProfile(name); }, // asks where to save; "" when cancelled
+    chooseProfileFile: function () { return go().ChooseProfileFile(); }, // asks for a file and previews it; path "" when cancelled
+    importProfile: function (path) { return go().ImportProfile(path); },
     openURL: function (url) { if (window.runtime && window.runtime.BrowserOpenURL) window.runtime.BrowserOpenURL(url); },
     // Wails reports real paths for files dropped on the window; HTML5 dataTransfer does not in WKWebView.
     onFileDrop: function (fn) { if (window.runtime && window.runtime.OnFileDrop) window.runtime.OnFileDrop(fn, false); },
@@ -923,6 +998,7 @@ if (!NO_DOM) {
       $("st-build-v").textContent = state === "failed" ? "FAILED" : state === "never" ? "NONE" : "OK";
       $("mods-count").textContent = s.modsOn + " of " + s.modsTotal + " on";
     } catch (e) { notice(msgOf(e), true); }
+    loadProfiles();
   }
   function tick() {
     const d = new Date();
@@ -1451,6 +1527,281 @@ if (!NO_DOM) {
     }
   }
   $("btn-add").addEventListener("click", function () { openAdd(null); });
+
+  /* --- profiles --- */
+  const pf = { st: { active: "", edited: false, canUndo: false, profiles: [] }, open: false, imp: null, edit: null, rm: null, rmTimer: null, msg: "", bad: false };
+  function pfClear() { const c = $("pf-card"); c.hidden = true; c.textContent = ""; c.className = "pf-card cut"; }
+  function pfShow(kids, tone) {
+    const c = $("pf-card"); c.textContent = ""; c.className = "pf-card cut" + (tone ? " " + tone : "");
+    kids.forEach(function (k) { if (k) c.appendChild(k); });
+    c.hidden = false;
+    if (!reduced) c.scrollIntoView({ block: "nearest" }); else c.scrollIntoView({ block: "nearest", behavior: "auto" });
+  }
+  function pfError(e) { pfShow([h("h3", { text: "That did not work" }), h("p", { class: "pf-err", text: msgOf(e) })], "bad"); }
+  function closeBtn() { return h("button", { class: "btn small ghost cut gl", type: "button", onclick: pfClear }, h("span", { class: "gt", text: "Close" })); }
+
+  function changeItems(changes) { return h("ul", { class: "pf-list" }, ...changes.map(function (c) { return h("li", { text: c.text }); })); }
+  function nexusLink(m) {
+    if (!m.url || m.url.indexOf("https://www.nexusmods.com/") !== 0) return null;
+    return h("button", { class: "link-btn", type: "button", onclick: function () { api.openURL(m.url); } }, "Open on Nexus");
+  }
+  // What a profile would do (or did): the one-line summary, then the details.
+  function planNodes(plan) {
+    const out = [h("p", { class: "pf-sum", text: plan.summary })];
+    if (plan.changes.length > 6) out.push(h("details", { class: "more" }, h("summary", { text: "Show the " + plan.changes.length + " changes" }), changeItems(plan.changes)));
+    else if (plan.changes.length) out.push(changeItems(plan.changes));
+    if (plan.adjusted.length) {
+      out.push(h("div", { class: "pf-sub", text: "Adjusted to fit" }), h("ul", { class: "pf-list soft" }, ...plan.adjusted.map(function (t) { return h("li", { text: t }); })));
+    }
+    if (plan.missing.length) {
+      out.push(h("div", { class: "pf-sub", text: "Mods you don't have installed" }));
+      plan.missing.forEach(function (m) {
+        out.push(h("div", { class: "pf-miss" }, h("span", { text: m.name + (m.version ? " v" + m.version : "") }), nexusLink(m)));
+      });
+    }
+    if (plan.ignored.length) {
+      out.push(h("details", { class: "more" }, h("summary", { text: "Skipped (" + plan.ignored.length + ")" }), h("ul", { class: "pf-list soft" }, ...plan.ignored.map(function (t) { return h("li", { text: t }); }))));
+    }
+    return out;
+  }
+
+  // A one-line name form, with an optional note. submit(name, note) may throw; the message shows under the field.
+  function nameForm(o) {
+    const input = h("input", { type: "text", maxlength: "40", autocomplete: "off", spellcheck: "false", "aria-label": o.label, value: o.initial || "" });
+    const note = o.withNote ? h("input", { class: "note", type: "text", maxlength: "200", autocomplete: "off", spellcheck: "false", placeholder: "Note (optional)", "aria-label": "Note, optional" }) : null;
+    const err = h("div", { class: "pf-err", role: "alert" });
+    const ok = h("button", { class: "btn small cut gl", type: "button" }, h("span", { class: "gt", text: o.ok }));
+    const cancel = h("button", { class: "btn small ghost cut gl", type: "button", onclick: o.cancel }, h("span", { class: "gt", text: "Cancel" }));
+    async function submit() {
+      ok.disabled = true; err.textContent = "";
+      try { await o.submit(input.value, note ? note.value : ""); }
+      catch (e) { err.textContent = msgOf(e); ok.disabled = false; }
+    }
+    ok.addEventListener("click", submit);
+    input.addEventListener("keydown", function (e) {
+      if (e.key === "Enter") { e.preventDefault(); submit(); } else if (e.key === "Escape") { e.preventDefault(); o.cancel(); }
+    });
+    return { node: h("div", {}, h("div", { class: "pf-name-in" }, input, note, ok, cancel), err), input: input };
+  }
+
+  /* picker */
+  function drawBar() {
+    const st = pf.st, nm = $("pf-name"), shown = st.active && st.edited;
+    nm.textContent = st.active || "None"; nm.classList.toggle("none", !st.active);
+    $("pf-dot").hidden = !shown; $("pf-edited").hidden = !shown;
+    $("pf-pick").setAttribute("aria-label", "Profile: " + (st.active || "none") + (shown ? ", edited" : "") + ". Open the profile menu");
+    $("pf-save").disabled = !st.active;
+    $("pf-save").title = st.active ? "Write the current mods and settings into " + st.active : "Use Save as to make a profile first";
+    $("pf-undo").disabled = !st.canUndo;
+    $("pf-undo").title = st.canUndo ? "Put the mods and settings back to how they were at your last successful build" : "Available after a build succeeds";
+  }
+  function drawMenu() {
+    const ul = $("pf-menu"); ul.textContent = "";
+    if (!pf.st.profiles.length) ul.appendChild(h("li", { class: "none", text: "No profiles saved yet." }));
+    pf.st.profiles.forEach(function (p) {
+      ul.appendChild(h("li", {}, h("button", { type: "button", class: p.active ? "cur" : "", onclick: function () { askApply("profile", p.name); }, text: p.name })));
+    });
+    ul.appendChild(h("li", {}, h("hr")));
+    ul.appendChild(h("li", {}, h("button", { type: "button", class: "act", onclick: openManage, text: "Manage profiles" })));
+  }
+  function pfMenu(open) {
+    pf.open = open; $("pf-menu").hidden = !open; $("pf-pick").setAttribute("aria-expanded", String(open));
+    if (open) { drawMenu(); const b = $("pf-menu").querySelector("button"); if (b) b.focus(); }
+  }
+  async function loadProfiles() {
+    try { pf.st = await api.profilesState(); } catch (e) { return; }
+    drawBar(); if (pf.open) drawMenu();
+    const a = document.activeElement;
+    if (ui.panel === "profiles" && !(a && $("detail").contains(a) && a.tagName === "INPUT")) renderManage();
+  }
+  $("pf-pick").addEventListener("click", function () { pfMenu(!pf.open); });
+  $("pf-menu").addEventListener("keydown", function (e) {
+    const items = Array.prototype.slice.call($("pf-menu").querySelectorAll("button"));
+    const i = items.indexOf(document.activeElement);
+    if (e.key === "ArrowDown") { e.preventDefault(); items[(i + 1) % items.length].focus(); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
+    else if (e.key === "Escape") { pfMenu(false); $("pf-pick").focus(); }
+  });
+  document.addEventListener("click", function (e) { if (pf.open && !e.target.closest(".pf-pickwrap")) pfMenu(false); });
+
+  /* apply, undo, save */
+  async function askApply(kind, name) {
+    pfMenu(false);
+    let plan;
+    try { plan = kind === "undo" ? await api.previewUndo() : await api.previewProfile(name); }
+    catch (e) { pfError(e); return; }
+    const nodes = [h("h3", { text: kind === "undo" ? "Go back to the last working build" : "Switch to " + name })];
+    if (kind === "profile" && pf.st.edited && pf.st.active) nodes.push(h("p", { class: "pf-warn", text: "You changed things since " + pf.st.active + ". Switching drops those changes unless you save them first." }));
+    planNodes(plan).forEach(function (n) { nodes.push(n); });
+    const acts = h("div", { class: "pf-acts" });
+    const err = h("div", { class: "pf-err", role: "alert" });
+    if (kind === "undo" && !plan.changes.length) {
+      acts.appendChild(closeBtn());
+    } else {
+      const go = h("button", { class: "btn small cut gl", type: "button" }, h("span", { class: "gt", text: "Apply" }));
+      go.addEventListener("click", async function () {
+        go.disabled = true; err.textContent = "";
+        let r;
+        try { r = kind === "undo" ? await api.undoToLastWorking() : await api.applyProfile(name); }
+        catch (e) { err.textContent = msgOf(e); go.disabled = false; return; }
+        await refreshAll();
+        const done = [h("h3", { text: kind === "undo" ? "Went back to the last working build" : "Switched to " + name })];
+        planNodes(r).forEach(function (n) { done.push(n); });
+        const bar = h("div", { class: "pf-acts" });
+        if (r.changes.length) bar.appendChild(buildNowBtn());
+        bar.appendChild(closeBtn());
+        done.push(bar);
+        pfShow(done, "ok");
+      });
+      acts.appendChild(go);
+      acts.appendChild(h("button", { class: "btn small ghost cut gl", type: "button", onclick: pfClear }, h("span", { class: "gt", text: "Cancel" })));
+    }
+    nodes.push(acts, err);
+    pfShow(nodes);
+    const first = acts.querySelector("button"); if (first) first.focus();
+  }
+  $("pf-undo").addEventListener("click", function () { askApply("undo"); });
+  $("pf-save").addEventListener("click", async function () {
+    pfMenu(false);
+    const name = pf.st.active;
+    try { await api.saveProfile(); } catch (e) { pfError(e); return; }
+    await loadProfiles();
+    pfShow([h("h3", { text: "Saved " + name }), h("p", { text: "The current mods and settings are now in this profile." }), h("div", { class: "pf-acts" }, closeBtn())], "ok");
+  });
+  function saveAsForm(after) {
+    const f = nameForm({
+      label: "Profile name", ok: "Save", withNote: true, cancel: after.cancel,
+      submit: async function (name, note) {
+        const p = await api.saveProfileAs(name, note);
+        await loadProfiles();
+        after.done(p);
+      }
+    });
+    return f;
+  }
+  $("pf-saveas").addEventListener("click", function () {
+    pfMenu(false);
+    const f = saveAsForm({
+      cancel: pfClear,
+      done: function (p) { pfShow([h("h3", { text: "Saved " + p.name }), h("p", { text: "The current mods and settings are saved as this profile, and it is now the active one." }), h("div", { class: "pf-acts" }, closeBtn())], "ok"); }
+    });
+    pfShow([h("h3", { text: "Save as a new profile" }), f.node]);
+    f.input.focus();
+  });
+
+  /* manage panel */
+  function openManage() {
+    pfMenu(false); ui.panel = "profiles"; ui.sel = null; clearTimeout(ui.rmTimer); markNone();
+    pf.imp = null; pf.edit = null; pf.rm = null; pf.msg = ""; pf.bad = false;
+    renderManage();
+    if (window.matchMedia("(max-width: 900px)").matches) $("detail").scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+  }
+  function manageSay(text, bad) { pf.msg = text; pf.bad = !!bad; }
+  function importCard(pv) {
+    const nodes = [h("h3", { text: "Import " + pv.name })];
+    if (pv.renamed) nodes.push(h("p", { text: "The name in the file is taken or not allowed, so it is saved as " + pv.name + "." }));
+    if (pv.note) nodes.push(h("p", { class: "dim", text: pv.note }));
+    nodes.push(h("p", { class: "dim", text: "Saving it does not change your mods. You apply it afterward." }));
+    nodes.push(h("div", { class: "pf-sub", text: "If you apply it now" }));
+    planNodes(pv.plan).forEach(function (n) { nodes.push(n); });
+    const err = h("div", { class: "pf-err", role: "alert" });
+    const save = h("button", { class: "btn small cut gl", type: "button" }, h("span", { class: "gt", text: "Save as profile" }));
+    save.addEventListener("click", async function () {
+      save.disabled = true;
+      try {
+        const p = await api.importProfile(pv.path);
+        pf.imp = null; manageSay("Saved " + p.name + ". Click Apply on it when you want to use it.", false);
+      } catch (e) { err.textContent = msgOf(e); save.disabled = false; return; }
+      await loadProfiles(); renderManage();
+    });
+    const cancel = h("button", { class: "btn small ghost cut gl", type: "button", onclick: function () { pf.imp = null; renderManage(); } }, h("span", { class: "gt", text: "Cancel" }));
+    nodes.push(h("div", { class: "pf-acts" }, save, cancel), err);
+    return h("div", { class: "pf-card cut", style: "margin-top:14px" }, ...nodes);
+  }
+  function rowEditor(p) {
+    const f = rowEditorForm(p);
+    setTimeout(function () { f.input.focus(); }, 0);
+    return f;
+  }
+  function rowEditorForm(p) {
+    const e = pf.edit;
+    const cancel = function () { pf.edit = null; renderManage(); };
+    if (e.kind === "rename") {
+      return nameForm({ label: "New name for " + p.name, initial: p.name, ok: "Rename", cancel: cancel, submit: async function (name) { await api.renameProfile(p.name, name); pf.edit = null; manageSay("Renamed to " + name.trim() + ".", false); await loadProfiles(); renderManage(); } });
+    }
+    return nameForm({ label: "Name for the copy of " + p.name, initial: (p.name + " copy").slice(0, 40), ok: "Duplicate", cancel: cancel, submit: async function (name) { await api.duplicateProfile(p.name, name); pf.edit = null; manageSay("Made " + name.trim() + ".", false); await loadProfiles(); renderManage(); } });
+  }
+  function profileRow(p) {
+    const row = h("div", { class: "pf-row cut" + (p.active ? " active" : "") });
+    const top = h("div", { class: "top" }, h("span", { class: "nm", text: p.name }));
+    if (p.active) top.appendChild(h("span", { class: "tag kind", text: pf.st.edited ? "Active, edited" : "Active" }));
+    top.appendChild(h("span", { class: "facts", text: p.on + " of " + p.mods + " mods on · saved " + niceDate(p.updated) }));
+    row.appendChild(top);
+    if (p.note) row.appendChild(h("div", { class: "nt", text: p.note }));
+    const acts = h("div", { class: "pf-acts" });
+    function b(label, fn, danger) { return h("button", { class: "btn small cut gl" + (danger ? " danger" : " ghost"), type: "button", onclick: fn, "aria-label": label + " " + p.name }, h("span", { class: "gt", text: label })); }
+    const apply = h("button", { class: "btn small cut gl", type: "button", "aria-label": "Apply " + p.name, onclick: function () { askApply("profile", p.name); } }, h("span", { class: "gt", text: "Apply" }));
+    acts.appendChild(apply);
+    acts.appendChild(b("Rename", function () { pf.edit = { kind: "rename", name: p.name }; pf.rm = null; renderManage(); }));
+    acts.appendChild(b("Duplicate", function () { pf.edit = { kind: "dup", name: p.name }; pf.rm = null; renderManage(); }));
+    acts.appendChild(b("Export", async function () {
+      try {
+        const path = await api.exportProfile(p.name);
+        if (path) manageSay("Wrote " + path + ". It lists mod names, versions, Nexus ids and settings, and holds no mod files.", false);
+      } catch (e) { manageSay(msgOf(e), true); }
+      renderManage();
+    }));
+    acts.appendChild(b("Delete", function () {
+      pf.rm = p.name; pf.edit = null; clearTimeout(pf.rmTimer);
+      pf.rmTimer = setTimeout(function () { pf.rm = null; if (ui.panel === "profiles") renderManage(); }, 5000);
+      renderManage();
+      const c = $("detail").querySelector(".pf-confirm"); if (c) c.focus();
+    }, true));
+    row.appendChild(acts);
+    if (pf.edit && pf.edit.name === p.name) row.appendChild(rowEditor(p).node);
+    if (pf.rm === p.name) {
+      const note = h("div", { class: "rm-note", role: "status" }, h("div", { text: "This deletes the profile " + p.name + ". Your mods and settings stay as they are. The button goes away in 5 seconds if you do nothing." }));
+      const confirm = h("button", { class: "btn small danger cut gl pf-confirm", type: "button", style: "margin-top:8px" }, h("span", { class: "gt", text: "Confirm delete" }));
+      confirm.addEventListener("click", async function () {
+        clearTimeout(pf.rmTimer); confirm.disabled = true;
+        try { await api.deleteProfile(p.name); manageSay("Deleted " + p.name + ".", false); }
+        catch (e) { manageSay(msgOf(e), true); }
+        pf.rm = null; await loadProfiles(); renderManage();
+      });
+      note.appendChild(confirm); row.appendChild(note);
+    }
+    return row;
+  }
+  function renderManage() {
+    if (ui.panel !== "profiles") return;
+    const d = $("detail"); d.textContent = "";
+    d.appendChild(h("h2", { class: "gt add-head", text: "Profiles // Loadouts" }));
+    d.appendChild(h("p", { class: "dim", text: "A profile is a named list of which mods are on and how every setting is set. Applying one marks the build pending and never builds by itself. " }, h("a", { class: "hp-why", href: "#help/profiles-and-undo", text: "Help" })));
+    const tools = h("div", { class: "pf-tools" });
+    tools.appendChild(h("button", { class: "btn small cut gl", type: "button", onclick: function () { pf.edit = { kind: "new" }; pf.rm = null; renderManage(); } }, h("span", { class: "gt", text: "New from current setup" })));
+    tools.appendChild(h("button", { class: "btn small ghost cut gl", type: "button", onclick: async function () {
+      try {
+        const pv = await api.chooseProfileFile();
+        if (!pv || !pv.path) return;
+        pf.imp = pv; pf.msg = "";
+      } catch (e) { pf.imp = null; manageSay(msgOf(e), true); }
+      renderManage();
+    } }, h("span", { class: "gt", text: "Import…" })));
+    d.appendChild(tools);
+    if (pf.edit && pf.edit.kind === "new") {
+      const f = nameForm({
+        label: "Profile name", ok: "Save", withNote: true, cancel: function () { pf.edit = null; renderManage(); },
+        submit: async function (name, note) { const p = await api.saveProfileAs(name, note); pf.edit = null; manageSay("Saved " + p.name + " from the current mods and settings.", false); await loadProfiles(); renderManage(); }
+      });
+      d.appendChild(h("div", { class: "pf-card cut", style: "margin-top:10px" }, h("h3", { text: "New from current setup" }), f.node));
+      f.input.focus();
+    }
+    if (pf.msg) d.appendChild(pf.bad ? h("p", { class: "dl-err", role: "alert", text: pf.msg }) : h("div", { class: "add-msg", role: "status" }, h("span", { text: pf.msg })));
+    if (pf.imp) d.appendChild(importCard(pf.imp));
+    d.appendChild(h("h3", { class: "col-title set-head", text: "Saved profiles" }));
+    if (!pf.st.profiles.length) d.appendChild(h("p", { class: "empty", text: "No profiles yet. Set your mods the way you want them, then click New from current setup, or import a file." }));
+    pf.st.profiles.forEach(function (p) { d.appendChild(profileRow(p)); });
+  }
 
   /* --- drag and drop: Wails reports the real paths; the overlay is only a hint --- */
   (function () {
