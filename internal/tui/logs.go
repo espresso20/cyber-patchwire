@@ -40,7 +40,7 @@ func (r *Real) RevealLog(source, file string) error {
 				return r.reveal(s.Dir)
 			}
 		}
-		return errors.New("There is no log folder to show yet.")
+		return errors.New("no log folder to show yet")
 	}
 	return r.reveal(path)
 }
