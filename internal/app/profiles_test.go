@@ -85,6 +85,9 @@ func TestProfilesThroughTheApp(t *testing.T) {
 	if _, err := a.UndoToLastWorking(); err == nil {
 		t.Fatal("undo with none should be an error")
 	}
+	if _, err := a.PreviewUndo(); err == nil {
+		t.Fatal("preview undo with none should be an error")
+	}
 	if err := profiles.WriteLastWorking(r.p); err != nil {
 		t.Fatal(err)
 	}
@@ -93,6 +96,9 @@ func TestProfilesThroughTheApp(t *testing.T) {
 		t.Fatal("CanUndo after a good build")
 	}
 	_, _ = a.SetValue("gig_money", "tier", 5.0)
+	if pv, err := a.PreviewUndo(); err != nil || len(pv.Changes) != 1 {
+		t.Fatalf("preview undo: %+v %v", pv, err)
+	}
 	plan, err = a.UndoToLastWorking()
 	if err != nil || len(plan.Changes) != 1 {
 		t.Fatalf("undo: %+v %v", plan, err)

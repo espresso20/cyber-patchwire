@@ -181,18 +181,10 @@ func (a *App) profileCmd() *cobra.Command {
 		Args:  cobra.NoArgs,
 		RunE: func(*cobra.Command, []string) error {
 			m := a.profileManager()
-			last, err := profiles.LastWorking(a.Paths)
+			plan, err := m.PreviewUndo()
 			if err != nil {
 				return err
 			}
-			if last == nil {
-				return errors.New("there is no last working build yet. One is kept after a build succeeds")
-			}
-			cat, err := (&tui.Real{P: a.Paths}).Catalog()
-			if err != nil {
-				return err
-			}
-			plan, _ := profiles.Make(cat, *last)
 			a.say(plan.Summary())
 			a.printPlan(plan)
 			if len(plan.Changes) > 0 && !yesUndo && !a.confirm("Go back to the last working build? [y/N] ") {

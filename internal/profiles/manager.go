@@ -168,6 +168,25 @@ func (m *Manager) applyProfile(p Profile) (Plan, error) {
 	return plan, nil
 }
 
+// PreviewUndo says what Undo would change. It writes nothing.
+func (m *Manager) PreviewUndo() (Plan, error) {
+	last, err := LastWorking(m.P)
+	if err != nil {
+		return Plan{}, err
+	}
+	if last == nil {
+		return Plan{}, errNoLastWorking
+	}
+	cat, err := m.T.Catalog()
+	if err != nil {
+		return Plan{}, err
+	}
+	plan, _ := Make(cat, *last)
+	return plan, nil
+}
+
+var errNoLastWorking = errors.New("there is no last working build yet. One is kept after a build succeeds")
+
 // Undo applies the last working build. The active profile stays as it was,
 // so the picker shows it as edited if the setups differ.
 func (m *Manager) Undo() (Plan, error) {
@@ -176,7 +195,7 @@ func (m *Manager) Undo() (Plan, error) {
 		return Plan{}, err
 	}
 	if last == nil {
-		return Plan{}, errors.New("there is no last working build yet; one is kept after a build succeeds")
+		return Plan{}, errNoLastWorking
 	}
 	plan, err := m.applyProfile(*last)
 	if err != nil {

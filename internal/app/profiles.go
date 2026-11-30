@@ -170,6 +170,16 @@ func (a *App) ApplyProfile(name string) (ProfilePlan, error) {
 	return out, err
 }
 
+// PreviewUndo says what Undo would change. It writes nothing.
+func (a *App) PreviewUndo() (ProfilePlan, error) {
+	m, err := a.profiles()
+	if err != nil {
+		return ProfilePlan{}, err
+	}
+	plan, err := m.PreviewUndo()
+	return planInfo(plan), err
+}
+
 // UndoToLastWorking applies the setup of the last successful build.
 func (a *App) UndoToLastWorking() (ProfilePlan, error) {
 	var out ProfilePlan
