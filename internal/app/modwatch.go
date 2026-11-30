@@ -1,0 +1,59 @@
+package app
+
+import (
+	"github.com/espresso20/cyber-patchwire/internal/build"
+	"github.com/espresso20/cyber-patchwire/internal/modwatch"
+)
+
+// EventModsChanged tells the page that a player-made mod folder changed on
+// disk. The page reloads the mod list and the strip. Nothing is built.
+const EventModsChanged = "mods:changed"
+
+// ChangedPlayerMods implements Backend.
+func (r *Real) ChangedPlayerMods() ([]string, error) { return build.ChangedPlayerMods(r.P) }
+
+// WatchMods implements Backend. The watch covers the mods folder and each
+// player-made mod folder.
+func (r *Real) WatchMods(onChange func()) (func(), error) {
+	roots := func() []string {
+		cat, err := r.Catalog()
+		if err != nil {
+			return nil
+		}
+		var out []string
+		for _, m := range cat.Mods {
+			if m.PlayerMade() {
+				out = append(out, m.Path)
+			}
+		}
+		return out
+	}
+	return modwatch.Watch(r.P.ModsDir, roots, onChange)
+}
+
+func (u unavailable) ChangedPlayerMods() ([]string, error) { return nil, u.err }
+func (u unavailable) WatchMods(func()) (func(), error)     { return nil, u.err }
+
+// StartModWatch watches the player's mod folders while the app runs, and emits
+// EventModsChanged after each burst of changes. A watch that cannot start is
+// left off; the page still works, it just does not notice edits on its own.
+func (a *App) StartModWatch() {
+	stop, err := a.be.WatchMods(func() { a.emit(EventModsChanged) })
+	if err != nil || stop == nil {
+		return
+	}
+	a.stopWatch = stop
+}
+
+// changedSet is the set of player-made mods that differ from the last build.
+func (a *App) changedSet() map[string]bool {
+	names, err := a.be.ChangedPlayerMods()
+	if err != nil {
+		return nil
+	}
+	out := make(map[string]bool, len(names))
+	for _, n := range names {
+		out[n] = true
+	}
+	return out
+}

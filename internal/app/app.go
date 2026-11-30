@@ -141,6 +141,12 @@ type Backend interface {
 	// CompatRefresh is the switch for downloading the list.
 	CompatRefresh() bool
 	SetCompatRefresh(on bool) error
+	// ChangedPlayerMods names the player-made mods that differ from the last
+	// successful build. It only reads.
+	ChangedPlayerMods() ([]string, error)
+	// WatchMods calls onChange after the player's mod folders change. It
+	// returns a stop function. Nil and no error means no watch.
+	WatchMods(onChange func()) (func(), error)
 }
 
 // App is what the window talks to.
@@ -179,6 +185,9 @@ type App struct {
 	// PickOpenProfile opens the system open dialog for .patchwire-profile
 	// files and returns the file chosen, or "". main sets it.
 	PickOpenProfile func() (string, error)
+
+	// stopWatch ends the mod folder watch. Nil until StartModWatch runs.
+	stopWatch func()
 }
 
 // New returns an App over be.
@@ -238,6 +247,9 @@ type ModInfo struct {
 	// PlayerMade is true for a mod folder the player wrote, not a bundled or
 	// downloaded one. The page marks these YOUR MOD.
 	PlayerMade bool `json:"player_made"`
+	// Changed is true for a player-made mod whose files differ from the last
+	// successful build. The row shows CHANGED.
+	Changed bool `json:"changed"`
 	// Download is the manifest summary of a downloaded mod: version, Nexus id,
 	// kind, source file, install date and files. Absent for bundled mods.
 	Download *mods.DownloadMeta `json:"download,omitempty"`
@@ -275,9 +287,11 @@ func (a *App) ListMods() ([]ModInfo, error) {
 		return nil, err
 	}
 	ups := a.updates(cat)
+	changed := a.changedSet()
 	out := make([]ModInfo, 0, len(cat.Mods))
 	for _, m := range cat.Mods {
 		info := modInfo(m)
+		info.Changed = changed[m.Name]
 		if u, ok := ups[m.Name]; ok {
 			info.Update = &UpdateInfo{Version: u.Version, NexusID: u.NexusID}
 		}
@@ -546,6 +560,9 @@ type StatusInfo struct {
 	GameUpdated bool `json:"gameUpdated"`
 	// ModUpdates counts downloaded mods with a newer version on Nexus.
 	ModUpdates int `json:"modUpdates"`
+	// ModsChanged counts player-made mods that differ from the last build. The
+	// strip asks for a build while it is not zero.
+	ModsChanged int `json:"modsChanged"`
 	// UpdateVersion is a newer PatchWire release, "" when there is none. The
 	// strip shows the UPDATE AVAILABLE pill while it is set.
 	UpdateVersion string `json:"updateVersion"`
@@ -585,6 +602,7 @@ func (a *App) Status() (StatusInfo, error) {
 	st.BuildOK = st.BuildState == BuildOK
 	st.GameUpdated = a.be.PendingGameUpdate() != nil
 	st.ModUpdates = len(a.updates(cat))
+	st.ModsChanged = len(a.changedSet())
 	st.UpdateVersion = a.selfUpdateVersion()
 	return st, nil
 }

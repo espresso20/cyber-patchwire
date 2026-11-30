@@ -86,6 +86,7 @@ func run() error {
 				// The daily PatchWire and Nexus checks run in the background. The
 				// Nexus one does nothing without a stored key.
 				a.StartBackgroundChecks()
+				a.StartModWatch()
 			}
 			if repoErr != nil {
 				_, _ = runtime.MessageDialog(ctx, runtime.MessageDialogOptions{
