@@ -478,6 +478,9 @@ ol.todo li::marker { font-family: var(--font-mono); color: var(--amber); }
 .pill.changed[hidden] { display: none; }
 .pill.changed .btn { margin: -4px 0; }
 .tag.mine { margin-left: 8px; }
+.mod-tags { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; min-width: 0; }
+.mod-tags .tag { margin-left: 0; }
+.tag.new { color: var(--yellow); }
 .cols-btns { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 .nm-form { max-width: 560px; }
 .nm-field { margin-bottom: 16px; }
@@ -1449,10 +1452,12 @@ if (!NO_DOM) {
       const tag = h("span", { class: "tag conflict", hidden: true, text: "CONFLICT" });
       const mineTag = m.player_made ? h("span", { class: "tag kind mine", text: "YOUR MOD" }) : null;
       const chgTag = m.changed ? h("span", { class: "tag update", text: "CHANGED", title: "Edited since the last build" }) : null;
+      const newTag = m.new ? h("span", { class: "tag new", text: "NEW", title: "No successful build has included this mod yet" }) : null;
+      const tagLine = mineTag || chgTag || newTag ? h("span", { class: "mod-tags" }, mineTag, chgTag, newTag) : null;
       const upTag = m.update ? h("span", { class: "tag update", text: "UPDATE " + m.update.version, title: "Version " + m.update.version + " is on Nexus" }) : null;
       const cpTag = m.downloaded && m.download ? compatTag(compatEntry(m.download.nexus_id)) : null;
       const pick = h("button", { class: "mod-pick gl", type: "button", "data-mod": m.id },
-        h("span", { class: "mod-name gt" }, m.title, tag, mineTag, chgTag, upTag, cpTag), sum);
+        h("span", { class: "mod-name gt" }, m.title, tag, upTag, cpTag), tagLine, sum);
       const sw = h("button", { class: "switch", type: "button", role: "switch", "aria-checked": String(m.enabled), "aria-label": "Enable " + m.title });
       const li = h("li", { class: "mod-row cut" }, pick, h("div", { class: "mod-sw" }, sw));
       pick.addEventListener("click", function () { select(m.id, true); });
