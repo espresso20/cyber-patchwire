@@ -472,3 +472,24 @@ func TestSelfUpdateCheckDefaultsOnAndRoundTrips(t *testing.T) {
 		t.Fatalf("after off: %v, %v, nexus %v", p.SelfUpdateCheck, err, p.NexusAutoCheck)
 	}
 }
+
+func TestCompatRefreshDefaultsOnAndRoundTrips(t *testing.T) {
+	repo := t.TempDir()
+	p, err := LoadMode(Dev, repo, noEnv)
+	if err != nil || !p.CompatRefresh {
+		t.Fatalf("absent key must mean true: %v, %v", p.CompatRefresh, err)
+	}
+	if err := SaveCompatRefresh(p, false); err != nil {
+		t.Fatal(err)
+	}
+	p, err = LoadMode(Dev, repo, noEnv)
+	if err != nil || p.CompatRefresh || !p.SelfUpdateCheck || !p.NexusAutoCheck {
+		t.Fatalf("after off: %v, %v, selfupdate %v, nexus %v", p.CompatRefresh, err, p.SelfUpdateCheck, p.NexusAutoCheck)
+	}
+	if err := SaveCompatRefresh(p, true); err != nil {
+		t.Fatal(err)
+	}
+	if p, err = LoadMode(Dev, repo, noEnv); err != nil || !p.CompatRefresh {
+		t.Fatalf("after on: %v, %v", p.CompatRefresh, err)
+	}
+}

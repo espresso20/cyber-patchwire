@@ -88,6 +88,9 @@ type Paths struct {
 	// SelfUpdateCheck is selfupdate_check in config.local.json: ask GitHub once
 	// a day whether a newer PatchWire exists. It defaults to true.
 	SelfUpdateCheck bool
+	// CompatRefresh is compat_refresh in config.local.json: download the
+	// works-on-Mac list from GitHub at most once a day. It defaults to true.
+	CompatRefresh bool
 	// DownloadedDir holds the third-party mods the importer installed, one
 	// folder per mod. It sits beside mods/ in both modes.
 	DownloadedDir string
@@ -185,6 +188,7 @@ func build(mode Mode, repo, gameDir, scc, userData, crashReports string) Paths {
 		BackupSavesBeforeBuild: true,
 		NexusAutoCheck:         true,
 		SelfUpdateCheck:        true,
+		CompatRefresh:          true,
 		ConfigDir:              configDir,
 		SettingsFile:           settings,
 		BackupsDir:             backups,
@@ -211,6 +215,8 @@ type localConfig struct {
 	NexusCheckUpdates *bool `json:"nexus_check_updates"`
 	// SelfUpdateCheck is a pointer so that an absent key means true.
 	SelfUpdateCheck *bool `json:"selfupdate_check"`
+	// CompatRefresh is a pointer so that an absent key means true.
+	CompatRefresh *bool `json:"compat_refresh"`
 }
 
 // Load resolves the paths for the repo at repo. It reads config.local.json
@@ -228,6 +234,7 @@ func LoadMode(mode Mode, repo string, env Env) (Paths, error) {
 	backupSaves := true
 	nexusAuto := true
 	selfUpdate := true
+	compatRefresh := true
 
 	data, err := os.ReadFile(filepath.Join(repo, "config.local.json"))
 	switch {
@@ -250,6 +257,9 @@ func LoadMode(mode Mode, repo string, env Env) (Paths, error) {
 		if cfg.SelfUpdateCheck != nil {
 			selfUpdate = *cfg.SelfUpdateCheck
 		}
+		if cfg.CompatRefresh != nil {
+			compatRefresh = *cfg.CompatRefresh
+		}
 	case !errors.Is(err, fs.ErrNotExist):
 		return Paths{}, fmt.Errorf("read config.local.json: %w", err)
 	}
@@ -269,6 +279,7 @@ func LoadMode(mode Mode, repo string, env Env) (Paths, error) {
 	p.BackupSavesBeforeBuild = backupSaves
 	p.NexusAutoCheck = nexusAuto
 	p.SelfUpdateCheck = selfUpdate
+	p.CompatRefresh = compatRefresh
 	if v, ok := env("PATCHWIRE_SAVES_DIR"); ok && v != "" {
 		p.SavesDir = ExpandHome(v)
 	}
@@ -297,6 +308,12 @@ func SaveNexusAutoCheck(p Paths, on bool) error {
 // p.Repo. Other keys are kept.
 func SaveSelfUpdateCheck(p Paths, on bool) error {
 	return saveLocalKey(p, "selfupdate_check", on)
+}
+
+// SaveCompatRefresh writes compat_refresh into config.local.json under p.Repo.
+// Other keys are kept.
+func SaveCompatRefresh(p Paths, on bool) error {
+	return saveLocalKey(p, "compat_refresh", on)
 }
 
 // saveLocalKey sets one key in config.local.json, keeping the others.
