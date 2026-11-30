@@ -57,6 +57,10 @@ type ModEntry struct {
 	NexusURL   string         `json:"nexus_url,omitempty"`
 	Version    string         `json:"version,omitempty"`
 	SHA256     string         `json:"sha256,omitempty"`
+	// Note and Tags are the player's own words about the mod. They are written
+	// to an exported file and never kept in a saved profile.
+	Note string   `json:"note,omitempty"`
+	Tags []string `json:"tags,omitempty"`
 }
 
 // NexusURL is the mod page for a Nexus id, "" for an id of 0 or less.

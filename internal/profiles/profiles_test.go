@@ -4,10 +4,12 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
 	"github.com/espresso20/cyber-patchwire/internal/mods"
+	"github.com/espresso20/cyber-patchwire/internal/notes"
 	"github.com/espresso20/cyber-patchwire/internal/state"
 )
 
@@ -493,4 +495,47 @@ func TestUndo(t *testing.T) {
 	if len(plan.Changes) != 0 {
 		t.Fatal("a second undo has nothing to change")
 	}
+}
+
+func TestExportCarriesNotesAndTagsButSavedProfilesDoNot(t *testing.T) {
+	f := newFixture(t)
+	if err := notesFor(t, f.p.ModNotesFile, "plain", "keep the quiet one"); err != nil {
+		t.Fatal(err)
+	}
+	m := f.mgr()
+	if _, err := m.SaveAs("Quiet", ""); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(t.TempDir(), "quiet"+Extension)
+	if err := m.Export("quiet", file); err != nil {
+		t.Fatal(err)
+	}
+	data, _ := os.ReadFile(file)
+	var back Profile
+	if err := json.Unmarshal(data, &back); err != nil {
+		t.Fatal(err)
+	}
+	if back.Mods["plain"].Note != "keep the quiet one" || !reflect.DeepEqual(back.Mods["plain"].Tags, []string{"quiet"}) {
+		t.Fatalf("export lost the note or tags: %+v", back.Mods["plain"])
+	}
+	saved, err := m.store().Get("Quiet")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if saved.Mods["plain"].Note != "" || saved.Mods["plain"].Tags != nil {
+		t.Fatalf("a saved profile holds notes: %+v", saved.Mods["plain"])
+	}
+}
+
+// notesFor writes a note and one tag for mod into the notes file at path.
+func notesFor(t *testing.T, path, mod, note string) error {
+	t.Helper()
+	s := notes.Store{}
+	if _, err := s.SetNote(mod, note); err != nil {
+		return err
+	}
+	if _, err := s.AddTag(mod, "quiet"); err != nil {
+		return err
+	}
+	return s.Save(path)
 }

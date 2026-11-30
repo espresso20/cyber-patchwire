@@ -13,6 +13,7 @@ import (
 	"github.com/espresso20/cyber-patchwire/internal/actionlog"
 	"github.com/espresso20/cyber-patchwire/internal/config"
 	"github.com/espresso20/cyber-patchwire/internal/importer"
+	"github.com/espresso20/cyber-patchwire/internal/notes"
 	"github.com/espresso20/cyber-patchwire/internal/state"
 	"github.com/espresso20/cyber-patchwire/internal/version"
 )
@@ -259,6 +260,16 @@ func (m *Manager) Export(name, file string) error {
 		return err
 	}
 	p.ExportedBy = "PatchWire " + version.Version
+	kept, err := notes.Load(m.P.ModNotesFile)
+	if err != nil {
+		return err
+	}
+	for id, e := range p.Mods {
+		if n := kept.Get(id); n.Note != "" || len(n.Tags) > 0 {
+			e.Note, e.Tags = n.Note, n.Tags
+			p.Mods[id] = e
+		}
+	}
 	data, err := encode(p)
 	if err != nil {
 		return err
@@ -372,6 +383,11 @@ func (m *Manager) Import(file string) (Profile, error) {
 	p, _, _, err := m.incoming(file)
 	if err != nil {
 		return Profile{}, err
+	}
+	// Notes and tags in a file are not applied; a saved profile holds setups only.
+	for id, e := range p.Mods {
+		e.Note, e.Tags = "", nil
+		p.Mods[id] = e
 	}
 	saved, err := m.store().Create(p.Name, p.Note, p.Mods)
 	if err != nil {
