@@ -18,9 +18,9 @@ func TestParseFilenameNewFormat(t *testing.T) {
 		version string
 		up      time.Time
 	}{
-		{"Test of Loyalty Main Menu Music 12507 2.0 2026-11-13T12-12Z gMz5MuE7D.zip", "Test of Loyalty Main Menu Music", 12507, "2.0", stamp},
+		{"Neon Rain Skybox 4321 2.0 2026-11-13T12-12Z aB3dE5fG7.zip", "Neon Rain Skybox", 4321, "2.0", stamp},
 		{"Mod 2077 Edition 4521 1.2 2026-01-02T03-04Z abC9.zip", "Mod 2077 Edition", 4521, "1.2", time.Date(2026, 1, 2, 3, 4, 0, 0, time.UTC)},
-		{"Test of Loyalty Main Menu Music 12507 2.0 2026-11-13T12-12Z gMz5MuE7D (1).zip", "Test of Loyalty Main Menu Music", 12507, "2.0", stamp},
+		{"Neon Rain Skybox 4321 2.0 2026-11-13T12-12Z aB3dE5fG7 (1).zip", "Neon Rain Skybox", 4321, "2.0", stamp},
 		{"/dl/Fix 77 1.0.3 2026-11-13T12-12Z x1.7z", "Fix", 77, "1.0.3", stamp},
 		{"Fix 77 v1.2 2026-11-13T12-12Z x1.rar", "Fix", 77, "v1.2", stamp},
 		{"Fix 78 1.0b 2026-11-13T12-12Z x1.zip", "Fix", 78, "1.0b", stamp},

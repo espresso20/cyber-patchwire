@@ -42,7 +42,7 @@ func newFixture(t *testing.T, status int, body string) *fixture {
 }
 
 const newerList = `{"schema":1,"updated":"2026-12-02","mods":[
- {"nexus_id":12507,"name":"Test of Loyalty Main Menu Music","status":"works","game_version":"2.5.0","tested":"2026-11-29"},
+ {"nexus_id":4321,"name":"Neon Rain Skybox","status":"works","game_version":"2.5.0","tested":"2026-11-29"},
  {"nexus_id":777,"name":"Seven","status":"broken","game_version":"2.5.0","notes":"Crashes on load.","tested":"2026-12-01"}]}`
 
 func TestRefreshStoresANewerList(t *testing.T) {

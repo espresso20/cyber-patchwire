@@ -16,15 +16,15 @@ func TestParseFilename(t *testing.T) {
 		version string
 		matched bool
 	}{
-		{"Better Minimap-12507-1-0-1700000000.zip", "Better Minimap", 12507, "1.0", true},
-		{"Better Minimap-12507-1-2-3-1700000000.7z", "Better Minimap", 12507, "1.2.3", true},
+		{"Better Minimap-4321-1-0-1700000000.zip", "Better Minimap", 4321, "1.0", true},
+		{"Better Minimap-4321-1-2-3-1700000000.7z", "Better Minimap", 4321, "1.2.3", true},
 		{"Solo-77-2-1699999999.rar", "Solo", 77, "2", true},
 		{"Fix-Pack-4411-10-0-1a-1700000000.zip", "Fix-Pack", 4411, "10.0.1a", true},
-		{"Better Minimap-12507-1-0-1700000000 (1).zip", "Better Minimap", 12507, "1.0", true},
+		{"Better Minimap-4321-1-0-1700000000 (1).zip", "Better Minimap", 4321, "1.0", true},
 		{"/some/dir/Name With Spaces-9-1-1700000000.zip", "Name With Spaces", 9, "1", true},
 		{"my cool mod.zip", "my cool mod", 0, "", false},
-		{"Name-12507-1-0.zip", "Name-12507-1-0", 0, "", false},
-		{"Name-12507-1-0-17.zip", "Name-12507-1-0-17", 0, "", false}, // time too short
+		{"Name-4321-1-0.zip", "Name-4321-1-0", 0, "", false},
+		{"Name-4321-1-0-17.zip", "Name-4321-1-0-17", 0, "", false}, // time too short
 	}
 	for _, c := range cases {
 		got := ParseFilename(c.in)

@@ -11,22 +11,18 @@ import (
 )
 
 func good() Entry {
-	return Entry{NexusID: 12507, Name: "Test of Loyalty Main Menu Music", Status: Works, GameVersion: "2.5.0", Notes: "Menu music changes.", Tested: "2026-11-29"}
+	return Entry{NexusID: 4321, Name: "Neon Rain Skybox", Status: Works, GameVersion: "2.5.0", Notes: "Skybox changes.", Tested: "2026-11-29"}
 }
 
 func list(updated string, es ...Entry) List { return List{Schema: Schema, Updated: updated, Mods: es} }
 
-func TestEmbeddedListIsValidAndHasTheSeedEntry(t *testing.T) {
+func TestEmbeddedListIsValidAndEmpty(t *testing.T) {
 	l := Embedded()
 	if err := Validate(l); err != nil {
 		t.Fatal(err)
 	}
-	if len(l.Mods) != 1 {
-		t.Fatalf("%d entries, want the one seed entry", len(l.Mods))
-	}
-	e := l.Find(12507)
-	if e == nil || e.Name != "Test of Loyalty Main Menu Music" || e.Status != Works || e.GameVersion != "2.5.0" || e.Tested != "2026-11-29" {
-		t.Fatalf("seed entry: %+v", e)
+	if len(l.Mods) != 0 || l.Updated != "2026-12-02" {
+		t.Fatalf("%d entries, updated %s, want an empty list dated 2026-12-02", len(l.Mods), l.Updated)
 	}
 }
 
@@ -131,7 +127,7 @@ func TestFindAndBadges(t *testing.T) {
 		id          int
 		label, tone string
 	}{
-		{12507, "WORKS ON MAC · 2.5.0", ToneOK},
+		{4321, "WORKS ON MAC · 2.5.0", ToneOK},
 		{2, "PARTLY WORKS", ToneWarn},
 		{3, "BROKEN ON MAC", ToneBad},
 	} {
@@ -143,7 +139,7 @@ func TestFindAndBadges(t *testing.T) {
 			t.Errorf("%d hint: %q", c.id, e.Hint())
 		}
 	}
-	for _, id := range []int{0, -1, 4, 125070} {
+	for _, id := range []int{0, -1, 4, 43210} {
 		if l.Find(id) != nil {
 			t.Errorf("found %d", id)
 		}
@@ -163,7 +159,7 @@ func queryOf(t *testing.T, raw string) url.Values {
 }
 
 func fullReport() Report {
-	return Report{Name: "Test of Loyalty Main Menu Music", NexusID: 12507, ModVersion: "1.2", Status: Works, GameVersion: "2.5.0", PatchwireVersion: "1.0.0", Kind: "archive"}
+	return Report{Name: "Neon Rain Skybox", NexusID: 4321, ModVersion: "1.2", Status: Works, GameVersion: "2.5.0", PatchwireVersion: "1.0.0", Kind: "archive"}
 }
 
 func TestReportURLCarriesEveryFieldAndNothingElse(t *testing.T) {
@@ -176,8 +172,8 @@ func TestReportURLCarriesEveryFieldAndNothingElse(t *testing.T) {
 	}
 	q := queryOf(t, raw)
 	want := map[string]string{
-		"template": "compat-report.yml", "title": "Compat report: Test of Loyalty Main Menu Music (It works)",
-		FieldModName: "Test of Loyalty Main Menu Music", FieldNexusID: "12507", FieldModVersion: "1.2",
+		"template": "compat-report.yml", "title": "Compat report: Neon Rain Skybox (It works)",
+		FieldModName: "Neon Rain Skybox", FieldNexusID: "4321", FieldModVersion: "1.2",
 		FieldStatus: "It works", FieldGameVersion: "2.5.0", FieldPatchwireVersion: "1.0.0", FieldModKind: "archive",
 	}
 	if len(q) != len(want) {

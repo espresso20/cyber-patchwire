@@ -14,8 +14,7 @@ func TestCompatListsTheBuiltInEntries(t *testing.T) {
 		t.Fatalf("exit %d, %q %q", code, out, errText)
 	}
 	for _, want := range []string{
-		"Works-on-Mac list, updated 2026-11-29: 1 entry.", "not a guarantee",
-		"12507", "WORKS ON MAC · 2.5.0", "Test of Loyalty Main Menu Music", "Menu music changes. Archive mod, installed through PatchWire.",
+		"Works-on-Mac list, updated 2026-12-02: 0 entries.", "not a guarantee",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("missing %q in\n%s", want, out)
@@ -28,11 +27,14 @@ func TestCompatListsTheBuiltInEntries(t *testing.T) {
 
 func TestCompatShowsOneEntryOrSaysThereIsNone(t *testing.T) {
 	h := newHarness(t, "")
-	code, out, _ := h.run("compat", "12507")
+	cache := `{"checked_at":"2026-12-02T08:00:00Z","list":{"schema":1,"updated":"2026-12-03","mods":[` +
+		`{"nexus_id":4321,"name":"Neon Rain Skybox","status":"works","game_version":"2.5.0","notes":"Skybox changes. Archive mod, installed through PatchWire.","tested":"2026-11-29"}]}}`
+	write(t, filepath.Join(h.p.StateDir, "compat.json"), cache)
+	code, out, _ := h.run("compat", "4321")
 	if code != 0 {
 		t.Fatalf("exit %d", code)
 	}
-	for _, want := range []string{"Test of Loyalty Main Menu Music (Nexus mod 12507)", "result:        WORKS ON MAC", "game version:  2.5.0", "tested:        2026-11-29", "notes:"} {
+	for _, want := range []string{"Neon Rain Skybox (Nexus mod 4321)", "result:        WORKS ON MAC", "game version:  2.5.0", "tested:        2026-11-29", "notes:"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("missing %q in\n%s", want, out)
 		}
@@ -51,11 +53,11 @@ func TestCompatShowsOneEntryOrSaysThereIsNone(t *testing.T) {
 
 func TestCompatUsesTheDownloadedCopyWhenNewer(t *testing.T) {
 	h := newHarness(t, "")
-	cache := `{"checked_at":"2026-12-02T08:00:00Z","list":{"schema":1,"updated":"2026-12-02","mods":[` +
+	cache := `{"checked_at":"2026-12-02T08:00:00Z","list":{"schema":1,"updated":"2026-12-03","mods":[` +
 		`{"nexus_id":31,"name":"Pretty Mod","status":"broken","game_version":"2.5.0","notes":"Crashes at the menu.","tested":"2026-12-01"}]}}`
 	write(t, filepath.Join(h.p.StateDir, "compat.json"), cache)
 	_, out, _ := h.run("compat")
-	if !strings.Contains(out, "updated 2026-12-02") || !strings.Contains(out, "BROKEN ON MAC") || strings.Contains(out, "12507") {
+	if !strings.Contains(out, "updated 2026-12-03") || !strings.Contains(out, "BROKEN ON MAC") || strings.Contains(out, "4321") {
 		t.Fatalf("%s", out)
 	}
 }

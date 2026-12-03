@@ -13,8 +13,8 @@ import (
 	"time"
 )
 
-const newerCompat = `{"schema":1,"updated":"2026-12-02","mods":[
- {"nexus_id":12507,"name":"Test of Loyalty Main Menu Music","status":"works","game_version":"2.5.0","tested":"2026-11-29"},
+const newerCompat = `{"schema":1,"updated":"2026-12-03","mods":[
+ {"nexus_id":4321,"name":"Neon Rain Skybox","status":"works","game_version":"2.5.0","notes":"Skybox changes. Archive mod, installed through PatchWire.","tested":"2026-11-29"},
  {"nexus_id":31,"name":"Pretty Mod","status":"partly","game_version":"2.5.0","notes":"Menu is fine, the scene crashes.","tested":"2026-12-01"}]}`
 
 func fakeCompatServer(t *testing.T, status int, body string) (*httptest.Server, *int32) {
@@ -29,15 +29,11 @@ func fakeCompatServer(t *testing.T, status int, body string) (*httptest.Server, 
 	return srv, &hits
 }
 
-func TestCompatListIsTheBuiltInListWithBadges(t *testing.T) {
+func TestCompatListIsTheBuiltInListWithNoEntries(t *testing.T) {
 	a, _, _ := newApp(t)
 	info := a.CompatList()
-	if !info.Enabled || info.Updated != "2026-11-29" || info.Checked != "" || len(info.Entries) != 1 {
+	if !info.Enabled || info.Updated != "2026-12-02" || info.Checked != "" || len(info.Entries) != 0 {
 		t.Fatalf("%+v", info)
-	}
-	e := info.Entries[0]
-	if e.NexusID != 12507 || e.Label != "WORKS ON MAC · 2.5.0" || e.Tone != "ok" || e.Notes == "" || e.Hint == "" {
-		t.Fatalf("%+v", e)
 	}
 }
 
@@ -51,8 +47,11 @@ func TestCompatListUsesANewerDownloadedCopy(t *testing.T) {
 		t.Fatal(err)
 	}
 	info := a.CompatList()
-	if info.Updated != "2026-12-02" || len(info.Entries) != 2 || info.Checked != "2026-12-02T08:00:00Z" {
+	if info.Updated != "2026-12-03" || len(info.Entries) != 2 || info.Checked != "2026-12-02T08:00:00Z" {
 		t.Fatalf("%+v", info)
+	}
+	if e := info.Entries[0]; e.NexusID != 4321 || e.Label != "WORKS ON MAC · 2.5.0" || e.Tone != "ok" || e.Notes == "" || e.Hint == "" {
+		t.Fatalf("%+v", e)
 	}
 	if e := info.Entries[1]; e.Label != "PARTLY WORKS" || e.Tone != "warn" {
 		t.Fatalf("%+v", e)
@@ -176,7 +175,7 @@ func TestBackgroundRefreshDownloadsOnceADay(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("no refresh event")
 	}
-	if atomic.LoadInt32(hits) != 1 || a.CompatList().Updated != "2026-12-02" || a.CompatList().Checked == "" {
+	if atomic.LoadInt32(hits) != 1 || a.CompatList().Updated != "2026-12-03" || a.CompatList().Checked == "" {
 		t.Fatalf("hits %d, %+v", atomic.LoadInt32(hits), a.CompatList())
 	}
 	a.StartBackgroundChecks()
@@ -204,7 +203,7 @@ func TestBackgroundRefreshRespectsTheSwitchAndStaysQuietOn404(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	time.Sleep(100 * time.Millisecond)
-	if atomic.LoadInt32(hits404) != 1 || len(events404) != 0 || b.CompatList().Updated != "2026-11-29" {
+	if atomic.LoadInt32(hits404) != 1 || len(events404) != 0 || b.CompatList().Updated != "2026-12-02" {
 		t.Fatalf("404: %d requests, %d events, %+v", atomic.LoadInt32(hits404), len(events404), b.CompatList())
 	}
 }
