@@ -1,0 +1,12 @@
+{
+  "description": "Summon your vehicle off the road",
+  "title": "Valet",
+  "summary": "Summon your vehicle away from roads.",
+  "about": [
+    "Lets you summon your vehicle even when you are not near a road. Normally the game only brings it to a road position.",
+    "To see it in game, go somewhere with no road nearby, such as open ground or a rooftop, and summon your vehicle. It should arrive close to you.",
+    "Safe to jack out any time. Nothing is written to your save. Summoning goes back to the normal road rule on the next load.",
+    "This one is untested in the game. If it has no effect, turn it off and tell us."
+  ],
+  "enabled": false
+}

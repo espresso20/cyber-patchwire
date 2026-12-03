@@ -22,6 +22,7 @@ func TestRepoModsDeclareTheConvertedSettings(t *testing.T) {
 		"gig_xp":              {"multiplier": KindInt},
 		"weightless_junk":     {"junk_weight": KindFloat},
 		"hello":               {},
+		"summon_anywhere":     {},
 		"loot_bonus":          {"money_multiplier": KindFloat, "ammo_multiplier": KindFloat},
 		"health_regen":        {"percent_per_second": KindFloat},
 		"ncpd_search":         {"search_time": KindFloat},
@@ -100,8 +101,8 @@ func TestRepoModJSONIsCanonical(t *testing.T) {
 	if len(cat.Invalid) != 0 {
 		t.Fatalf("invalid bundled mods: %+v", cat.Invalid)
 	}
-	if len(cat.Mods) != 23 {
-		t.Fatalf("found %d bundled mods, want 23", len(cat.Mods))
+	if len(cat.Mods) != 24 {
+		t.Fatalf("found %d bundled mods, want 24", len(cat.Mods))
 	}
 	for _, m := range cat.Mods {
 		want, err := os.ReadFile(filepath.Join(m.Path, "mod.json"))
@@ -156,6 +157,7 @@ func TestRepoModsTitlesSummariesStepsAndUnits(t *testing.T) {
 		"ncpd_search":         {"Lose the tail", "0.5× NCPD search time. Shake the cops sooner.", "search_time", 0.05, "×"},
 		"health_regen":        {"Patch up", "2.0% of max health per second out of combat. Walk it off.", "percent_per_second", 0.5, "%"},
 		"loot_bonus":          {"Deep loot", "2.0× money from loot. Containers and bodies pay more.", "money_multiplier", 0.25, "×"},
+		"summon_anywhere":     {"Valet", "Summon your vehicle away from roads.", "", 0, ""},
 		"auto_dismantle_junk": {"Auto-dismantle junk", "Junk is dismantled as you pick it up.", "", 0, ""},
 		"vendor_sell_bonus":   {"Better resale", "+0.5 vendor sell price modifier. Vendors pay more.", "bonus", 0.25, ""},
 		"hello":               {"Test message", "flashes a message 5 seconds after a save loads", "", 0, ""},

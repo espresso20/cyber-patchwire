@@ -50,8 +50,8 @@ func TestInstalledModeListsAllBundledMods(t *testing.T) {
 			n++
 		}
 	}
-	if n != 23 || len(cat.Mods) != n || len(cat.Invalid) != 0 {
-		t.Errorf("repo has %d mod folders, installed mode lists %d (invalid %v); want 23", n, len(cat.Mods), cat.Invalid)
+	if n != 24 || len(cat.Mods) != n || len(cat.Invalid) != 0 {
+		t.Errorf("repo has %d mod folders, installed mode lists %d (invalid %v); want 24", n, len(cat.Mods), cat.Invalid)
 	}
 }
 
