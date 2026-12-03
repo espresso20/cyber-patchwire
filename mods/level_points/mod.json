@@ -1,0 +1,82 @@
+{
+  "description": "+1 perk point on every level-up",
+  "title": "Fast learner",
+  "summary": "Extra perk points on every level-up. Build out faster.",
+  "about": [
+    "Gives you extra perk points, and optionally extra attribute points, each time your character level goes up. Skill levels (Handguns, Hacking and so on) are not affected.",
+    "To see it in game, level up and check the perk point and attribute point counters on the character screen. They should be higher than in the normal game.",
+    "The points are written to your save and stay after you turn this off. Only level-ups after you enable it count, and your current points are not changed. Attributes still cap at 20, so extra attribute points can go unused once you reach it."
+  ],
+  "enabled": false,
+  "settings": {
+    "extra_perk_points": {
+      "type": "int",
+      "default": 1,
+      "min": 0,
+      "max": 5,
+      "step": 1,
+      "label": "Extra perk points",
+      "help": "Added to the perk points you get from each level-up.",
+      "details": [
+        "Perk points added on every character level-up, on top of what the game gives. 0 adds none.",
+        "Points stay in your save after you turn the mod off."
+      ],
+      "preview": [
+        "Each level-up gives {value} extra perk points."
+      ],
+      "ranges": [
+        {
+          "up_to": 0,
+          "tone": "normal",
+          "text": "Same as the normal game."
+        },
+        {
+          "up_to": 1,
+          "tone": "mild",
+          "text": "About twice the usual perk points."
+        },
+        {
+          "up_to": 3,
+          "tone": "strong",
+          "text": "You fill out perk trees much sooner."
+        },
+        {
+          "tone": "extreme",
+          "text": "You can buy nearly every perk well before the level cap."
+        }
+      ]
+    },
+    "extra_attribute_points": {
+      "type": "int",
+      "default": 0,
+      "min": 0,
+      "max": 3,
+      "step": 1,
+      "label": "Extra attribute points",
+      "help": "Added to the attribute points you get from each level-up.",
+      "details": [
+        "Attribute points added on every character level-up. 0 adds none. Attributes cap at 20, so points beyond that cannot be spent.",
+        "Points stay in your save after you turn the mod off."
+      ],
+      "preview": [
+        "Each level-up gives {value} extra attribute points."
+      ],
+      "ranges": [
+        {
+          "up_to": 0,
+          "tone": "normal",
+          "text": "Same as the normal game."
+        },
+        {
+          "up_to": 1,
+          "tone": "mild",
+          "text": "You reach high attributes a little sooner."
+        },
+        {
+          "tone": "strong",
+          "text": "Every attribute reaches 20 well before the level cap."
+        }
+      ]
+    }
+  }
+}
