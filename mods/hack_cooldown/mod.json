@@ -1,0 +1,57 @@
+{
+  "description": "Quickhack cooldowns x0.5",
+  "title": "Quick hands",
+  "summary": "{value} quickhack cooldowns. Hack the same target again sooner.",
+  "about": [
+    "Scales how long a quickhack stays on cooldown after you use it. This covers the cooldown on the quickhack icon and the time before you can use it again.",
+    "To see it in game, use a quickhack that has a cooldown and watch the timer on its icon. It should run out sooner than before.",
+    "Safe to jack out any time. Nothing is written to your save, and cooldowns go back to normal on the next load.",
+    "This one is untested in the game. If it has no effect, turn it off and tell us."
+  ],
+  "enabled": false,
+  "settings": {
+    "multiplier": {
+      "type": "float",
+      "default": 0.5,
+      "min": 0.0,
+      "max": 2.0,
+      "step": 0.05,
+      "unit": "×",
+      "label": "Cooldown multiplier",
+      "help": "Scales quickhack cooldowns. Below 1 is shorter.",
+      "details": [
+        "Multiplies quickhack cooldown time. 1.0 is the normal game, 0.5 halves it, and 0 removes cooldowns. Values above 1.0 make cooldowns longer.",
+        "The cooldown shown on the icon is changed after you use the quickhack. If the timer does not shorten, turn the mod off and tell us."
+      ],
+      "preview": [
+        "A cooldown of 20 seconds lasts {x:20} seconds."
+      ],
+      "ranges": [
+        {
+          "up_to": 0.0,
+          "tone": "extreme",
+          "text": "Quickhacks have no cooldown."
+        },
+        {
+          "up_to": 0.5,
+          "tone": "strong",
+          "text": "You can chain the same quickhack almost back to back."
+        },
+        {
+          "up_to": 0.99,
+          "tone": "mild",
+          "text": "Cooldowns are noticeably shorter."
+        },
+        {
+          "up_to": 1.0,
+          "tone": "normal",
+          "text": "Same as the normal game."
+        },
+        {
+          "tone": "reduced",
+          "text": "Cooldowns last longer than normal."
+        }
+      ]
+    }
+  }
+}

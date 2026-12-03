@@ -22,6 +22,7 @@ func TestRepoModsDeclareTheConvertedSettings(t *testing.T) {
 		"gig_xp":              {"multiplier": KindInt},
 		"weightless_junk":     {"junk_weight": KindFloat},
 		"hello":               {},
+		"hack_cooldown":       {"multiplier": KindFloat},
 		"level_points":        {"extra_perk_points": KindInt, "extra_attribute_points": KindInt},
 		"dismantle_yield":     {"multiplier": KindFloat},
 		"soft_landing":        {"height_multiplier": KindFloat, "no_fall_damage": KindBool},
@@ -95,8 +96,8 @@ func TestRepoModJSONIsCanonical(t *testing.T) {
 	if len(cat.Invalid) != 0 {
 		t.Fatalf("invalid bundled mods: %+v", cat.Invalid)
 	}
-	if len(cat.Mods) != 18 {
-		t.Fatalf("found %d bundled mods, want 18", len(cat.Mods))
+	if len(cat.Mods) != 19 {
+		t.Fatalf("found %d bundled mods, want 19", len(cat.Mods))
 	}
 	for _, m := range cat.Mods {
 		want, err := os.ReadFile(filepath.Join(m.Path, "mod.json"))
@@ -146,6 +147,7 @@ func TestRepoModsTitlesSummariesStepsAndUnits(t *testing.T) {
 		"soft_landing":        {"Soft landing", "Falls can be 3.0× higher before they hurt. Land from rooftops.", "height_multiplier", 0.5, "×"},
 		"dismantle_yield":     {"Salvage expert", "2.0× components from dismantling. Scrap goes further.", "multiplier", 0.25, "×"},
 		"level_points":        {"Fast learner", "Extra perk points on every level-up. Build out faster.", "extra_perk_points", 1, ""},
+		"hack_cooldown":       {"Quick hands", "0.5× quickhack cooldowns. Hack the same target again sooner.", "multiplier", 0.05, "×"},
 		"auto_dismantle_junk": {"Auto-dismantle junk", "Junk is dismantled as you pick it up.", "", 0, ""},
 		"vendor_sell_bonus":   {"Better resale", "+0.5 vendor sell price modifier. Vendors pay more.", "bonus", 0.25, ""},
 		"hello":               {"Test message", "flashes a message 5 seconds after a save loads", "", 0, ""},
