@@ -157,6 +157,10 @@ type Backend interface {
 	// config.Editor constants. SetScriptEditor saves it.
 	ScriptEditor() string
 	SetScriptEditor(choice string) error
+	// CensorNudity reads the game's censor nudity option, true when censored.
+	// SetCensorNudity changes it and refuses while the game runs.
+	CensorNudity() (bool, error)
+	SetCensorNudity(censored bool) error
 	// OpenInEditor opens path at line in the chosen editor. Line 0 means no line.
 	OpenInEditor(path string, line int) error
 	// RevealPath shows a file or folder in Finder.
