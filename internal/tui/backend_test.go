@@ -33,7 +33,7 @@ func realIn(t *testing.T) (*Real, string) {
 	old := userHome
 	userHome = func() (string, error) { return home, nil }
 	t.Cleanup(func() { userHome = old })
-	p := config.Build(repo, filepath.Join(home, "nowhere"), "", filepath.Join(home, "ud"), "")
+	p := config.Build(repo, filepath.Join(home, "nowhere"), "", filepath.Join(home, "ud"), filepath.Join(home, "crash"))
 	return &Real{P: p}, home
 }
 

@@ -87,7 +87,7 @@ func newInstallFixture(t *testing.T) fixture {
 	if err := os.MkdirAll(repo, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	return fixture{p: config.Build(repo, game, "", "", ""), dir: root}
+	return fixture{p: config.Build(repo, game, "", filepath.Join(root, "ud"), filepath.Join(root, "crash")), dir: root}
 }
 
 func goodEntries() map[string]string {

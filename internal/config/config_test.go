@@ -517,3 +517,20 @@ func TestScriptEditorDefaultsToAutoAndRoundTrips(t *testing.T) {
 		t.Fatalf("unknown value in file must fall back to auto: %q, %v", p.ScriptEditor, err)
 	}
 }
+
+// The empty-argument fallbacks must resolve under HOME, so a test that leaves
+// them empty can only reach the temp home the package's TestMain sets.
+func TestEmptyFallbacksResolveUnderHome(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	p := Build("/repo", "/game", "", "", "")
+	for name, got := range map[string]string{
+		"UserData":     p.UserData,
+		"CrashReports": p.CrashReports,
+		"SavesDir":     p.SavesDir,
+	} {
+		if !strings.HasPrefix(got, home+string(filepath.Separator)) {
+			t.Errorf("%s = %s, want it under %s", name, got, home)
+		}
+	}
+}

@@ -22,7 +22,7 @@ func fixtureGame(t *testing.T) (config.Paths, string) {
 	repo := filepath.Join(root, "repo")
 	game := filepath.Join(root, "game")
 	scc := filepath.Join(game, "engine", "tools", "scc")
-	p := config.Build(repo, game, scc, "", "")
+	p := config.Build(repo, game, scc, filepath.Join(root, "ud"), filepath.Join(root, "crash"))
 	for _, d := range []string{p.ModsDir, p.ScriptsRoot, filepath.Dir(p.ScriptCache), filepath.Dir(scc), filepath.Dir(p.InfoPlist), p.BackupsDir, p.StateDir} {
 		if err := os.MkdirAll(d, 0o755); err != nil {
 			t.Fatal(err)
