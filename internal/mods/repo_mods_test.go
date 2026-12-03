@@ -22,6 +22,7 @@ func TestRepoModsDeclareTheConvertedSettings(t *testing.T) {
 		"gig_xp":              {"multiplier": KindInt},
 		"weightless_junk":     {"junk_weight": KindFloat},
 		"hello":               {},
+		"stamina_cost":        {"multiplier": KindFloat},
 		"vendor_sell_bonus":   {"bonus": KindFloat},
 		"auto_dismantle_junk": {},
 		"cyberware_capacity":  {"bonus": KindInt},
@@ -91,8 +92,8 @@ func TestRepoModJSONIsCanonical(t *testing.T) {
 	if len(cat.Invalid) != 0 {
 		t.Fatalf("invalid bundled mods: %+v", cat.Invalid)
 	}
-	if len(cat.Mods) != 14 {
-		t.Fatalf("found %d bundled mods, want 14", len(cat.Mods))
+	if len(cat.Mods) != 15 {
+		t.Fatalf("found %d bundled mods, want 15", len(cat.Mods))
 	}
 	for _, m := range cat.Mods {
 		want, err := os.ReadFile(filepath.Join(m.Path, "mod.json"))
@@ -138,6 +139,7 @@ func TestRepoModsTitlesSummariesStepsAndUnits(t *testing.T) {
 		"stealth_visibility":  {"Low profile", "0.5 visibility. Enemies spot you more slowly.", "visibility", 0.05, ""},
 		"ram_regen":           {"Fast RAM", "+100% RAM regeneration. Quickhacks come back sooner.", "bonus_percent", 25, "%"},
 		"cyberware_capacity":  {"More chrome room", "+50 cyberware capacity. Room for more chrome.", "bonus", 10, ""},
+		"stamina_cost":        {"Second wind", "0.5× stamina costs. Sprint, slide and swing for longer.", "multiplier", 0.05, "×"},
 		"auto_dismantle_junk": {"Auto-dismantle junk", "Junk is dismantled as you pick it up.", "", 0, ""},
 		"vendor_sell_bonus":   {"Better resale", "+0.5 vendor sell price modifier. Vendors pay more.", "bonus", 0.25, ""},
 		"hello":               {"Test message", "flashes a message 5 seconds after a save loads", "", 0, ""},
