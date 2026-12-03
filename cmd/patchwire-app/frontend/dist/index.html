@@ -87,6 +87,7 @@ h1, h2, h3, h4, p { margin: 0; }
 
 /* ---------- layout ---------- */
 .app { display: grid; grid-template-columns: 252px minmax(0, 1fr); min-height: 100vh; }
+main { width: 100%; max-width: 1440px; justify-self: center; min-width: 0; }
 .side {
   position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; gap: 22px;
   padding: 22px 18px 18px max(18px, env(safe-area-inset-left, 0px));
@@ -189,7 +190,7 @@ main { min-width: 0; padding: 0 max(24px, env(safe-area-inset-right, 0px)) 56px 
 .tone-extreme { color: var(--red); }
 
 /* mods */
-.mods-grid { display: grid; grid-template-columns: minmax(280px, 5fr) minmax(0, 7fr); gap: 22px; align-items: start; }
+.mods-grid { display: grid; grid-template-columns: minmax(300px, 440px) minmax(440px, 1fr); gap: 22px; align-items: start; }
 .col-title { font: 600 11px var(--font-display); letter-spacing: .22em; color: var(--dim); text-transform: uppercase; margin: 0 0 10px 4px; display: flex; justify-content: space-between; }
 .mod-list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .mod-row { --c: 10px; display: flex; align-items: stretch; --fill: var(--panel); }
@@ -210,6 +211,7 @@ main { min-width: 0; padding: 0 max(24px, env(safe-area-inset-right, 0px)) 56px 
 .switch:focus-visible { outline: 2px solid var(--cyan); outline-offset: 4px; }
 
 .detail { --c: 18px; --fill: var(--panel); padding: 22px 24px 26px; scroll-margin-top: 130px; }
+.detail > * { max-width: 68ch; }
 .detail h2 { font: 700 24px/1.2 var(--font-display); letter-spacing: .1em; text-transform: uppercase; color: var(--yellow); }
 .detail .meta { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 6px 0 14px; font: 500 12px var(--font-mono); color: var(--dim-2); }
 .about p { color: #C3C8E2; margin-top: 10px; max-width: 68ch; }
@@ -627,7 +629,25 @@ ol.todo li::marker { font-family: var(--font-mono); color: var(--amber); }
 .hp-pager .nx { margin-left: auto; text-align: right; }
 
 /* profiles */
-.pf-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; margin: 0 0 16px; }
+.pf-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 12px; margin: 0 0 16px; }
+.pf-bar .pf-left, .pf-bar .pf-right { display: flex; flex-wrap: nowrap; align-items: center; gap: 10px; min-width: 0; }
+.pf-bar .pf-right { margin-left: auto; }
+.pf-bar .btn, .pf-bar .pf-pick { height: 40px; box-sizing: border-box; display: inline-flex; align-items: center; }
+.pf-bar .pf-pick { min-width: 0; }
+.pf-morewrap { position: relative; }
+.pf-more { flex: none; width: 40px; padding: 0; justify-content: center; font-size: 16px; }
+.pf-more-menu { left: 0; right: auto; min-width: 230px; width: max-content; }
+.pf-mi { display: block; width: 100%; text-align: left; }
+.pf-more-menu hr { border: 0; border-top: 1px solid var(--line-2); margin: 6px 0; }
+.mod-filter { height: auto; }
+.mod-filter input[type="search"], .mod-filter select { height: 40px; box-sizing: border-box; }
+@media (max-width: 760px) {
+  .pf-bar .pf-left, .pf-bar .pf-right { width: 100%; flex-wrap: nowrap; }
+  .pf-bar .pf-left .pf-pickwrap { flex: 1 1 auto; min-width: 0; }
+  .pf-bar .pf-left .pf-pick { width: 100%; }
+  .pf-bar .pf-more { flex: none; }
+  .pf-bar .pf-right .btn { flex: 1 1 0; min-width: 0; }
+}
 .pf-pickwrap { position: relative; }
 .pf-pick { --c: 10px; --edge: var(--line-2); --fill: var(--panel); display: flex; align-items: center; gap: 10px; border: 0; padding: 9px 14px; min-width: 220px; text-align: left; }
 .pf-pick:hover { --edge: var(--cyan); }
@@ -692,6 +712,7 @@ ol.todo li::marker { font-family: var(--font-mono); color: var(--amber); }
 .bf-acts .sp { flex: 1 1 auto; }
 
 /* ---------- phones ---------- */
+@media (max-width: 1100px) { .mods-grid { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 900px) {
   .hp-grid { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .hp-list { display: none; }
@@ -805,18 +826,30 @@ ol.todo li::marker { font-family: var(--font-mono); color: var(--amber); }
     <section class="screen" id="screen-mods" aria-labelledby="h-mods">
       <div class="screen-head"><h1 id="h-mods">Mods</h1><p>Flip a mod on or off, then tune it. Changes apply on the next build.</p></div>
       <div class="pf-bar" id="pf-bar">
-        <div class="pf-pickwrap">
-          <button class="pf-pick cut gl" id="pf-pick" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="pf-menu"><span class="pf-lab">Profile</span><span class="pf-name gt none" id="pf-name">None</span><span class="pf-dot" id="pf-dot" hidden></span><span class="pf-edited" id="pf-edited" hidden>edited</span><span aria-hidden="true">&#9662;</span></button>
-          <ul class="pf-menu cut" id="pf-menu" hidden></ul>
+        <div class="pf-left">
+          <div class="pf-pickwrap">
+            <button class="pf-pick cut gl" id="pf-pick" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="pf-menu"><span class="pf-lab">Profile</span><span class="pf-name gt none" id="pf-name">None</span><span class="pf-dot" id="pf-dot" hidden></span><span class="pf-edited" id="pf-edited" hidden>edited</span><span aria-hidden="true">&#9662;</span></button>
+            <ul class="pf-menu cut" id="pf-menu" hidden></ul>
+          </div>
+          <div class="pf-morewrap">
+            <button class="btn small ghost cut gl pf-more" id="pf-more" type="button" aria-label="Profile actions" aria-haspopup="menu" aria-expanded="false" aria-controls="pf-more-menu"><span class="gt" aria-hidden="true">&#8943;</span></button>
+            <ul class="pf-menu pf-more-menu cut" id="pf-more-menu" role="menu" hidden>
+              <li role="none"><button id="pf-save" class="pf-mi" type="button" role="menuitem" disabled><span class="gt">Save</span></button></li>
+              <li role="none"><button id="pf-saveas" class="pf-mi" type="button" role="menuitem"><span class="gt">Save as&hellip;</span></button></li>
+              <li role="none"><hr></li>
+              <li role="none"><button id="pf-undo" class="pf-mi" type="button" role="menuitem" disabled><span class="gt">Undo to last working build</span></button></li>
+            </ul>
+          </div>
         </div>
-        <button class="btn small cut gl" id="pf-save" type="button" disabled><span class="gt">Save</span></button>
-        <button class="btn small ghost cut gl" id="pf-saveas" type="button"><span class="gt">Save as&hellip;</span></button>
-        <button class="btn small ghost cut gl" id="pf-undo" type="button" disabled><span class="gt">Undo to last working build</span></button>
+        <div class="pf-right">
+          <button class="btn small ghost cut gl" id="btn-newmod" type="button"><span class="gt">New script mod</span></button>
+          <button class="btn small cut gl" id="btn-add" type="button"><span class="gt">Add mods</span></button>
+        </div>
       </div>
       <div class="pf-card cut" id="pf-card" role="status" hidden></div>
       <div class="mods-grid">
         <div>
-          <div class="col-title"><span>Your mods <span class="mono" id="mods-count"></span></span><span class="cols-btns"><button class="btn small ghost cut gl" id="btn-newmod" type="button"><span class="gt">New script mod</span></button><button class="btn small ghost cut gl" id="btn-add" type="button"><span class="gt">Add mods</span></button></span></div>
+          <span id="mods-count" class="mono" hidden></span>
           <div class="mod-filter" role="search">
             <label class="sr" for="mod-q">Search mods by title, description, note or tag</label>
             <input id="mod-q" type="search" placeholder="Search mods" autocomplete="off" autocapitalize="off" spellcheck="false">
@@ -2270,6 +2303,22 @@ if (!NO_DOM) {
     if (ui.panel === "profiles" && !(a && $("detail").contains(a) && a.tagName === "INPUT")) renderManage();
   }
   $("pf-pick").addEventListener("click", function () { pfMenu(!pf.open); });
+  /* profile actions (the ⋯ menu): Save, Save as, Undo. The items are the same buttons as before. */
+  function pmMenu(open) {
+    $("pf-more-menu").hidden = !open; $("pf-more").setAttribute("aria-expanded", String(open));
+    if (open) { const b = $("pf-more-menu").querySelector("button:not(:disabled)"); if (b) b.focus(); }
+  }
+  $("pf-more").addEventListener("click", function () { pmMenu($("pf-more-menu").hidden); });
+  $("pf-more-menu").addEventListener("keydown", function (e) {
+    const items = Array.prototype.slice.call($("pf-more-menu").querySelectorAll("button:not(:disabled)"));
+    if (!items.length) return;
+    const i = items.indexOf(document.activeElement);
+    if (e.key === "ArrowDown") { e.preventDefault(); items[(i + 1) % items.length].focus(); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
+    else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); pmMenu(false); $("pf-more").focus(); }
+  });
+  $("pf-more-menu").addEventListener("click", function (e) { if (e.target.closest("button")) pmMenu(false); });
+  document.addEventListener("click", function (e) { if (!$("pf-more-menu").hidden && !e.target.closest(".pf-morewrap")) pmMenu(false); });
   $("pf-menu").addEventListener("keydown", function (e) {
     const items = Array.prototype.slice.call($("pf-menu").querySelectorAll("button"));
     const i = items.indexOf(document.activeElement);
