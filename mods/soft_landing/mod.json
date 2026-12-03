@@ -1,0 +1,60 @@
+{
+  "description": "Hard and deadly landings need a fall 3x as high",
+  "title": "Soft landing",
+  "summary": "Falls can be {value} higher before they hurt. Land from rooftops.",
+  "about": [
+    "Raises how far you can fall before a landing counts as hard (stagger and damage), very hard or deadly. A multiplier of 3 means the fall has to be three times as high as in the normal game before each of those happens.",
+    "To see it in game, jump off a building that would normally hurt or kill you and land on your feet. Regular landings look the same as before.",
+    "The no fall damage option removes hard and deadly landings completely. Safe to jack out any time. Nothing is written to your save, and falls go back to normal on the next load."
+  ],
+  "enabled": false,
+  "settings": {
+    "height_multiplier": {
+      "type": "float",
+      "default": 3.0,
+      "min": 1.0,
+      "max": 20.0,
+      "step": 0.5,
+      "unit": "×",
+      "label": "Safe fall height",
+      "help": "How many times higher you can fall before a landing hurts.",
+      "details": [
+        "Multiplies the height you can fall before landing hard, very hard or deadly. 1.0 is the normal game. A fall that would normally kill you at 20 meters is survivable up to 60 meters at 3.0.",
+        "Ignored while no fall damage is on."
+      ],
+      "preview": [
+        "A fall that would normally hurt at 10 meters hurts at {x:10} meters."
+      ],
+      "ranges": [
+        {
+          "up_to": 1.0,
+          "tone": "normal",
+          "text": "Same as the normal game."
+        },
+        {
+          "up_to": 4.0,
+          "tone": "mild",
+          "text": "Most rooftop jumps are safe."
+        },
+        {
+          "up_to": 10.0,
+          "tone": "strong",
+          "text": "Tall buildings are safe to jump from."
+        },
+        {
+          "tone": "extreme",
+          "text": "Almost any fall is safe."
+        }
+      ]
+    },
+    "no_fall_damage": {
+      "type": "bool",
+      "default": false,
+      "label": "No fall damage",
+      "help": "Remove hard and deadly landings entirely.",
+      "details": [
+        "When on, no landing counts as hard, very hard or deadly, whatever the height. The safe fall height setting is ignored."
+      ]
+    }
+  }
+}
