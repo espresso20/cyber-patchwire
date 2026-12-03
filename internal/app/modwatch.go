@@ -22,7 +22,8 @@ func (r *Real) ModNotes() (notes.Store, error) { return notes.Load(r.P.ModNotesF
 // SaveModNotes implements Backend.
 func (r *Real) SaveModNotes(s notes.Store) error { return s.Save(r.P.ModNotesFile) }
 
-// WatchMods implements Backend. The watch covers the mods folder and each
+// WatchMods implements Backend. The watch covers the mods folder, the
+// downloaded-mods folder, the state files the mod list reads, and each
 // player-made mod folder.
 func (r *Real) WatchMods(onChange func()) (func(), error) {
 	roots := func() []string {
@@ -38,7 +39,12 @@ func (r *Real) WatchMods(onChange func()) (func(), error) {
 		}
 		return out
 	}
-	return modwatch.Watch(r.P.ModsDir, roots, onChange)
+	paths := modwatch.Paths{
+		ModsDir:       r.P.ModsDir,
+		DownloadedDir: r.P.DownloadedDir,
+		StateFiles:    []string{r.P.StateFile, r.P.ModNotesFile},
+	}
+	return modwatch.Watch(paths, roots, onChange)
 }
 
 func (u unavailable) ChangedPlayerMods() ([]string, error) { return nil, u.err }
