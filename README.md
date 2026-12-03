@@ -22,7 +22,7 @@ CD PROJEKT S.A.
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/add-mods.png" alt="PatchWire Add mods panel on the Works on Mac tab" width="100%"></td>
+    <td width="50%"><img src="docs/images/add-mods.png" alt="PatchWire Add mods panel showing mods in your downloads folder" width="100%"></td>
     <td width="50%"><img src="docs/images/saves.png" alt="PatchWire Saves screen with a grid of save cards" width="100%"></td>
   </tr>
 </table>
