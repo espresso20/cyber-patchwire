@@ -10,12 +10,9 @@ import (
 // TestRepositoryList is the check make check runs: the list in the repository
 // must pass the same rules a reviewer applies.
 func TestRepositoryList(t *testing.T) {
-	n, err := check(filepath.Join("..", "..", "compat", "mods.json"))
-	if err != nil {
+	// note: an empty list is valid; entries arrive through reviewed reports.
+	if _, err := check(filepath.Join("..", "..", "compat", "mods.json")); err != nil {
 		t.Fatal(err)
-	}
-	if n < 1 {
-		t.Error("the list has no entries")
 	}
 }
 

@@ -36,7 +36,7 @@ const (
 	LFail
 )
 
-// Palette from docs/ui-spec.md, as hex equivalents of the 256-colour codes.
+// Palette as hex equivalents of the 256-colour codes.
 const (
 	hexPrimary = "#ffff00" // 226
 	hexAccent  = "#00ffff" // 51

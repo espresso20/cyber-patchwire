@@ -8,8 +8,8 @@ import (
 	"testing"
 )
 
-// The five converted mods in the repo declare these settings (ui-spec,
-// "Converting the current mods"). hello declares none.
+// The five converted mods in the repo declare these settings. hello declares
+// none.
 func TestRepoModsDeclareTheConvertedSettings(t *testing.T) {
 	cat, err := Discover(filepath.Join("..", "..", "mods"), filepath.Join(t.TempDir(), "none.json"))
 	if err != nil {
