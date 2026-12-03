@@ -1,0 +1,52 @@
+{
+  "description": "Faster RAM regeneration (MemoryRegenRateMult +100%)",
+  "title": "Fast RAM",
+  "summary": "+{value} RAM regeneration. Quickhacks come back sooner.",
+  "about": [
+    "Adds to your RAM regeneration rate, the same stat that RAM-boosting food raises. A bonus of 1.0 adds 100%, so RAM refills about twice as fast.",
+    "To see it in game, spend some RAM on quickhacks and watch the RAM bar refill. The RAM regeneration stat on the character screen should be higher.",
+    "Safe to jack out any time. Nothing is written to your save, and regeneration goes back to normal on the next load.",
+    "This one is untested in the game. If it has no effect, turn it off and tell us."
+  ],
+  "enabled": false,
+  "settings": {
+    "bonus": {
+      "type": "float",
+      "default": 1.0,
+      "min": 0.0,
+      "max": 10.0,
+      "step": 0.25,
+      "unit": "×100%",
+      "label": "RAM regeneration bonus",
+      "help": "Added to your RAM regeneration rate. 1.0 adds 100%.",
+      "details": [
+        "Adds to your RAM regeneration rate. 0 changes nothing. 1.0 adds 100%, 2.0 adds 200%, and so on.",
+        "The bonus is applied when a save loads. After changing it, launch the game and load a save."
+      ],
+      "preview": [
+        "The bonus is +{pct} to RAM regeneration."
+      ],
+      "ranges": [
+        {
+          "up_to": 0.0,
+          "tone": "normal",
+          "text": "Same as the normal game."
+        },
+        {
+          "up_to": 1.0,
+          "tone": "mild",
+          "text": "RAM refills about twice as fast."
+        },
+        {
+          "up_to": 3.0,
+          "tone": "strong",
+          "text": "RAM refills several times faster. Quickhacks are rarely held back."
+        },
+        {
+          "tone": "extreme",
+          "text": "RAM refills almost at once."
+        }
+      ]
+    }
+  }
+}

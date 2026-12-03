@@ -22,6 +22,7 @@ func TestRepoModsDeclareTheConvertedSettings(t *testing.T) {
 		"gig_xp":             {"multiplier": KindInt},
 		"weightless_junk":    {"junk_weight": KindFloat},
 		"hello":              {},
+		"ram_regen":          {"bonus": KindFloat},
 		"stealth_visibility": {"visibility": KindFloat},
 		"xp_level":           {"multiplier": KindFloat},
 		"xp_skill":           {"multiplier": KindFloat},
@@ -87,8 +88,8 @@ func TestRepoModJSONIsCanonical(t *testing.T) {
 	if len(cat.Invalid) != 0 {
 		t.Fatalf("invalid bundled mods: %+v", cat.Invalid)
 	}
-	if len(cat.Mods) != 10 {
-		t.Fatalf("found %d bundled mods, want 10", len(cat.Mods))
+	if len(cat.Mods) != 11 {
+		t.Fatalf("found %d bundled mods, want 11", len(cat.Mods))
 	}
 	for _, m := range cat.Mods {
 		want, err := os.ReadFile(filepath.Join(m.Path, "mod.json"))
@@ -132,6 +133,7 @@ func TestRepoModsTitlesSummariesStepsAndUnits(t *testing.T) {
 		"cheap_crafting":     {"Cheap chrome and crafting", "0.5× crafting and upgrade costs. Components go further.", "cost_multiplier", 0.05, "×"},
 		"weightless_junk":    {"Weightless junk", "junk weighs 0.0. Scrap sells itself.", "junk_weight", 0.1, ""},
 		"stealth_visibility": {"Low profile", "0.5 visibility. Enemies spot you more slowly.", "visibility", 0.05, ""},
+		"ram_regen":          {"Fast RAM", "+1.0×100% RAM regeneration. Quickhacks come back sooner.", "bonus", 0.25, "×100%"},
 		"hello":              {"Test message", "flashes a message 5 seconds after a save loads", "", 0, ""},
 		"xp_level":           {"Level XP from everything", "2.0× Level XP from kills, hacks, crafting and quests", "multiplier", 0.25, "×"},
 		"xp_skill":           {"Skill XP from everything", "2.0× Skill XP from everything", "multiplier", 0.25, "×"},
