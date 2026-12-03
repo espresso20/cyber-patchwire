@@ -1,0 +1,51 @@
+{
+  "description": "Dismantling gives x2 components",
+  "title": "Salvage expert",
+  "summary": "{value} components from dismantling. Scrap goes further.",
+  "about": [
+    "Multiplies the components you get when you dismantle an item. Each amount is rounded to the nearest whole number and is never less than 1 if the item gave any.",
+    "To see it in game, dismantle a weapon or piece of clothing and compare the components you receive. The dismantle screen shows the new amounts.",
+    "Dismantling still destroys the item, as normal. Safe to jack out any time. Components you already received stay in your inventory."
+  ],
+  "enabled": false,
+  "settings": {
+    "multiplier": {
+      "type": "float",
+      "default": 2.0,
+      "min": 1.0,
+      "max": 10.0,
+      "step": 0.25,
+      "unit": "×",
+      "label": "Yield multiplier",
+      "help": "Scales components received from dismantling.",
+      "details": [
+        "Multiplies every component amount a dismantle gives. 1.0 is the normal game. Amounts are rounded to the nearest whole number.",
+        "Items that give nothing still give nothing."
+      ],
+      "preview": [
+        "A dismantle that gives 4 components gives {x:4}."
+      ],
+      "ranges": [
+        {
+          "up_to": 1.0,
+          "tone": "normal",
+          "text": "Same as the normal game."
+        },
+        {
+          "up_to": 2.0,
+          "tone": "mild",
+          "text": "Dismantling pays noticeably better."
+        },
+        {
+          "up_to": 5.0,
+          "tone": "strong",
+          "text": "Spare weapons and clothing turn into a lot of components."
+        },
+        {
+          "tone": "extreme",
+          "text": "Components stop being a limit on crafting."
+        }
+      ]
+    }
+  }
+}

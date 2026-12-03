@@ -22,6 +22,7 @@ func TestRepoModsDeclareTheConvertedSettings(t *testing.T) {
 		"gig_xp":              {"multiplier": KindInt},
 		"weightless_junk":     {"junk_weight": KindFloat},
 		"hello":               {},
+		"dismantle_yield":     {"multiplier": KindFloat},
 		"soft_landing":        {"height_multiplier": KindFloat, "no_fall_damage": KindBool},
 		"stamina_cost":        {"multiplier": KindFloat},
 		"vendor_sell_bonus":   {"bonus": KindFloat},
@@ -93,8 +94,8 @@ func TestRepoModJSONIsCanonical(t *testing.T) {
 	if len(cat.Invalid) != 0 {
 		t.Fatalf("invalid bundled mods: %+v", cat.Invalid)
 	}
-	if len(cat.Mods) != 16 {
-		t.Fatalf("found %d bundled mods, want 16", len(cat.Mods))
+	if len(cat.Mods) != 17 {
+		t.Fatalf("found %d bundled mods, want 17", len(cat.Mods))
 	}
 	for _, m := range cat.Mods {
 		want, err := os.ReadFile(filepath.Join(m.Path, "mod.json"))
@@ -142,6 +143,7 @@ func TestRepoModsTitlesSummariesStepsAndUnits(t *testing.T) {
 		"cyberware_capacity":  {"More chrome room", "+50 cyberware capacity. Room for more chrome.", "bonus", 10, ""},
 		"stamina_cost":        {"Second wind", "0.5× stamina costs. Sprint, slide and swing for longer.", "multiplier", 0.05, "×"},
 		"soft_landing":        {"Soft landing", "Falls can be 3.0× higher before they hurt. Land from rooftops.", "height_multiplier", 0.5, "×"},
+		"dismantle_yield":     {"Salvage expert", "2.0× components from dismantling. Scrap goes further.", "multiplier", 0.25, "×"},
 		"auto_dismantle_junk": {"Auto-dismantle junk", "Junk is dismantled as you pick it up.", "", 0, ""},
 		"vendor_sell_bonus":   {"Better resale", "+0.5 vendor sell price modifier. Vendors pay more.", "bonus", 0.25, ""},
 		"hello":               {"Test message", "flashes a message 5 seconds after a save loads", "", 0, ""},
