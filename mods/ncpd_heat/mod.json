@@ -1,0 +1,83 @@
+{
+  "description": "NCPD heat builds at half speed, with an optional star cap",
+  "title": "Cool heads",
+  "summary": "{value} NCPD heat gain. Crimes draw attention more slowly.",
+  "about": [
+    "Scales how much heat each crime adds, so the NCPD stars come up more slowly. It also lets you cap the highest star level the NCPD can reach.",
+    "To see it in game, shoot a civilian or a cop and watch the wanted level. With the default setting you need roughly twice as much trouble to reach each star.",
+    "Heat levels that a quest forces on you are not capped or scaled. Safe to jack out any time. Nothing is written to your save, and heat goes back to normal on the next load."
+  ],
+  "enabled": false,
+  "settings": {
+    "gain_multiplier": {
+      "type": "float",
+      "default": 0.5,
+      "min": 0.1,
+      "max": 1.0,
+      "step": 0.05,
+      "unit": "×",
+      "label": "Heat gain multiplier",
+      "help": "Scales the heat each crime adds. Lower means stars come up more slowly.",
+      "details": [
+        "Multiplies the crime score added by each hit, kill or hack. 1.0 is the normal game. 0.5 needs about twice as much trouble for each star.",
+        "Only added heat is scaled. Heat that drains over time is not changed."
+      ],
+      "preview": [
+        "A crime that adds 10 points of heat adds {x:10}."
+      ],
+      "ranges": [
+        {
+          "up_to": 0.3,
+          "tone": "strong",
+          "text": "Stars come up very slowly. You can get away with a lot."
+        },
+        {
+          "up_to": 0.99,
+          "tone": "mild",
+          "text": "Stars come up more slowly than normal."
+        },
+        {
+          "tone": "normal",
+          "text": "Same as the normal game."
+        }
+      ]
+    },
+    "max_stars": {
+      "type": "int",
+      "default": 5,
+      "min": 1,
+      "max": 5,
+      "step": 1,
+      "label": "Highest star level",
+      "help": "The most NCPD stars you can get.",
+      "details": [
+        "The highest star level the NCPD can reach. 5 is the normal game, where there is no cap. 1 means the NCPD never goes beyond one star.",
+        "The cap applies to normal heat only. A level that a quest forces on you can go higher."
+      ],
+      "preview": [
+        "The NCPD never goes above {value} stars."
+      ],
+      "ranges": [
+        {
+          "up_to": 1,
+          "tone": "extreme",
+          "text": "The NCPD stays at one star, however much trouble you cause."
+        },
+        {
+          "up_to": 3,
+          "tone": "strong",
+          "text": "The heavy response never arrives."
+        },
+        {
+          "up_to": 4,
+          "tone": "mild",
+          "text": "Only the top star level is blocked."
+        },
+        {
+          "tone": "normal",
+          "text": "Same as the normal game."
+        }
+      ]
+    }
+  }
+}
