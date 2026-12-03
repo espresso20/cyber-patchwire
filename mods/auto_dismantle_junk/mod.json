@@ -1,0 +1,12 @@
+{
+  "description": "Junk is dismantled automatically on pickup",
+  "title": "Auto-dismantle junk",
+  "summary": "Junk is dismantled as you pick it up.",
+  "about": [
+    "Turns on the game's automatic junk dismantling. Junk items, the loot that exists to be sold, are broken down into components as soon as you pick them up.",
+    "To see it in game, pick up a junk item such as a watch or a lighter. It becomes components instead of going into your inventory.",
+    "Because the junk is dismantled on pickup, you can no longer sell it to a vendor. Do not use this with a build that lives off junk sales.",
+    "Safe to jack out any time. Nothing is written to your save. Components you already received stay, and junk is kept normally on the next load."
+  ],
+  "enabled": false
+}

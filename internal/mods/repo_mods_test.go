@@ -16,18 +16,19 @@ func TestRepoModsDeclareTheConvertedSettings(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[string]map[string]Kind{
-		"carry_capacity":     {"multiplier": KindFloat},
-		"cheap_crafting":     {"cost_multiplier": KindFloat},
-		"gig_money":          {"multiplier": KindFloat},
-		"gig_xp":             {"multiplier": KindInt},
-		"weightless_junk":    {"junk_weight": KindFloat},
-		"hello":              {},
-		"cyberware_capacity": {"bonus": KindInt},
-		"ram_regen":          {"bonus": KindFloat},
-		"stealth_visibility": {"visibility": KindFloat},
-		"xp_level":           {"multiplier": KindFloat},
-		"xp_skill":           {"multiplier": KindFloat},
-		"xp_street_cred":     {"multiplier": KindFloat},
+		"carry_capacity":      {"multiplier": KindFloat},
+		"cheap_crafting":      {"cost_multiplier": KindFloat},
+		"gig_money":           {"multiplier": KindFloat},
+		"gig_xp":              {"multiplier": KindInt},
+		"weightless_junk":     {"junk_weight": KindFloat},
+		"hello":               {},
+		"auto_dismantle_junk": {},
+		"cyberware_capacity":  {"bonus": KindInt},
+		"ram_regen":           {"bonus": KindFloat},
+		"stealth_visibility":  {"visibility": KindFloat},
+		"xp_level":            {"multiplier": KindFloat},
+		"xp_skill":            {"multiplier": KindFloat},
+		"xp_street_cred":      {"multiplier": KindFloat},
 	}
 	got := map[string]map[string]Kind{}
 	for _, m := range cat.Mods {
@@ -89,8 +90,8 @@ func TestRepoModJSONIsCanonical(t *testing.T) {
 	if len(cat.Invalid) != 0 {
 		t.Fatalf("invalid bundled mods: %+v", cat.Invalid)
 	}
-	if len(cat.Mods) != 12 {
-		t.Fatalf("found %d bundled mods, want 12", len(cat.Mods))
+	if len(cat.Mods) != 13 {
+		t.Fatalf("found %d bundled mods, want 13", len(cat.Mods))
 	}
 	for _, m := range cat.Mods {
 		want, err := os.ReadFile(filepath.Join(m.Path, "mod.json"))
@@ -128,18 +129,19 @@ func TestRepoModsTitlesSummariesStepsAndUnits(t *testing.T) {
 		unit           string
 	}
 	wants := map[string]want{
-		"gig_money":          {"Gig payouts", "2.0× eddies from every gig", "multiplier", 0.25, "×"},
-		"gig_xp":             {"Gig XP & Street Cred", "2× XP and Street Cred from gigs", "multiplier", 1, "×"},
-		"carry_capacity":     {"Deep pockets", "2.0× carrying capacity. Haul it all.", "multiplier", 0.25, "×"},
-		"cheap_crafting":     {"Cheap chrome and crafting", "0.5× crafting and upgrade costs. Components go further.", "cost_multiplier", 0.05, "×"},
-		"weightless_junk":    {"Weightless junk", "junk weighs 0.0. Scrap sells itself.", "junk_weight", 0.1, ""},
-		"stealth_visibility": {"Low profile", "0.5 visibility. Enemies spot you more slowly.", "visibility", 0.05, ""},
-		"ram_regen":          {"Fast RAM", "+1.0×100% RAM regeneration. Quickhacks come back sooner.", "bonus", 0.25, "×100%"},
-		"cyberware_capacity": {"More chrome room", "+50 cyberware capacity. Room for more chrome.", "bonus", 10, ""},
-		"hello":              {"Test message", "flashes a message 5 seconds after a save loads", "", 0, ""},
-		"xp_level":           {"Level XP from everything", "2.0× Level XP from kills, hacks, crafting and quests", "multiplier", 0.25, "×"},
-		"xp_skill":           {"Skill XP from everything", "2.0× Skill XP from everything", "multiplier", 0.25, "×"},
-		"xp_street_cred":     {"Street Cred from everything", "1.0× Street Cred from everything", "multiplier", 0.25, "×"},
+		"gig_money":           {"Gig payouts", "2.0× eddies from every gig", "multiplier", 0.25, "×"},
+		"gig_xp":              {"Gig XP & Street Cred", "2× XP and Street Cred from gigs", "multiplier", 1, "×"},
+		"carry_capacity":      {"Deep pockets", "2.0× carrying capacity. Haul it all.", "multiplier", 0.25, "×"},
+		"cheap_crafting":      {"Cheap chrome and crafting", "0.5× crafting and upgrade costs. Components go further.", "cost_multiplier", 0.05, "×"},
+		"weightless_junk":     {"Weightless junk", "junk weighs 0.0. Scrap sells itself.", "junk_weight", 0.1, ""},
+		"stealth_visibility":  {"Low profile", "0.5 visibility. Enemies spot you more slowly.", "visibility", 0.05, ""},
+		"ram_regen":           {"Fast RAM", "+1.0×100% RAM regeneration. Quickhacks come back sooner.", "bonus", 0.25, "×100%"},
+		"cyberware_capacity":  {"More chrome room", "+50 cyberware capacity. Room for more chrome.", "bonus", 10, ""},
+		"auto_dismantle_junk": {"Auto-dismantle junk", "Junk is dismantled as you pick it up.", "", 0, ""},
+		"hello":               {"Test message", "flashes a message 5 seconds after a save loads", "", 0, ""},
+		"xp_level":            {"Level XP from everything", "2.0× Level XP from kills, hacks, crafting and quests", "multiplier", 0.25, "×"},
+		"xp_skill":            {"Skill XP from everything", "2.0× Skill XP from everything", "multiplier", 0.25, "×"},
+		"xp_street_cred":      {"Street Cred from everything", "1.0× Street Cred from everything", "multiplier", 0.25, "×"},
 	}
 	if len(cat.Mods) != len(wants) {
 		t.Fatalf("found %d mods, want %d", len(cat.Mods), len(wants))
