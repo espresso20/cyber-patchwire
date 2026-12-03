@@ -58,7 +58,7 @@ Download `PatchWire-vX.Y.Z-macos-arm64.zip` from [Releases](https://github.com/e
 unzip it and move PatchWire.app to Applications. Releases are signed and notarised. Open it, and the Setup screen finds
 your game and installs redscript.
 
-There is no release yet. Until there is, build it from source: see [docs/DEVELOPING.md](docs/DEVELOPING.md).
+To build it from source, see [docs/DEVELOPING.md](docs/DEVELOPING.md).
 
 ## What works on Mac
 

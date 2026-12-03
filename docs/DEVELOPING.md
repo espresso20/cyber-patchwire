@@ -120,10 +120,6 @@ Researched 2026-11-27 (game v2.5.0, Steam):
 
 Scope: redscript (`.reds`) mods written in this repo, and downloaded redscript and `.archive` mods. Anything that needs Codeware/ArchiveXL/TweakXL/CET/RED4ext is out.
 
-## Status
-
-Build is preem. Core tool and doctor implemented. Verified on game 2.5.0 with redscript 1.0.2.
-
 ## Using the tool
 
 Build the binary, then link it onto your PATH once with

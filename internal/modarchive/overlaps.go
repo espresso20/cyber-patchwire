@@ -18,7 +18,7 @@ import (
 // Organizer 2 notes say the archive that loads first wins and that archives
 // load in ASCII order of file name, capital letters before lowercase. Nobody
 // has tested this on the Mac game, so every prediction says so until
-// RuleVerified is true. See scratchpad/archive-order-research.md.
+// RuleVerified is true.
 const (
 	// RuleFirstWins is true when the archive that sorts first wins.
 	RuleFirstWins = true
