@@ -516,7 +516,13 @@ ol.todo li::marker { font-family: var(--font-mono); color: var(--amber); }
 .su-box h3 { font: 700 14px var(--font-display); letter-spacing: .14em; text-transform: uppercase; color: var(--amber); margin: 0 0 4px; overflow-wrap: anywhere; }
 .su-meta { font: 500 13px var(--font-mono); color: var(--dim); }
 .su-notes-h { margin: 12px 0 4px; font: 600 11px var(--font-display); letter-spacing: .2em; color: var(--dim); text-transform: uppercase; }
-.su-notes { margin: 0; padding: 10px 12px; max-height: 220px; overflow: auto; background: #08080F; font: 400 12.5px/1.6 var(--font-mono); color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
+.su-notes { margin: 0; padding: 10px 12px; max-height: 220px; overflow: auto; background: #08080F; font: 400 13.5px/1.55 var(--font-body, inherit); color: var(--text); overflow-wrap: anywhere; }
+.su-notes .su-md-h { margin: 10px 0 4px; font: 600 11px var(--font-display); letter-spacing: .2em; color: var(--dim); text-transform: uppercase; }
+.su-notes .su-md-h:first-child { margin-top: 0; }
+.su-notes .su-md-p { margin: 0 0 8px; }
+.su-notes .su-md-list { margin: 0 0 8px; padding-left: 18px; }
+.su-notes .su-md-list li { margin: 2px 0; }
+.su-notes code { font: 500 12.5px var(--font-mono); color: var(--cyan); }
 .su-notes:focus-visible { outline: 2px solid var(--cyan); outline-offset: 1px; }
 .su-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 12px; }
 .su-ask { margin-top: 12px; font-size: 13.5px; max-width: 60ch; }
@@ -1457,6 +1463,38 @@ if (!NO_DOM) {
   /* --- works-on-Mac list: results players reported, matched by Nexus id --- */
   function compatEntry(nexusId) { return nexusId ? ui.compat.byId[nexusId] || null : null; }
   function compatTag(e) { return e ? h("span", { class: "tag compat " + e.tone, title: e.hint, text: e.label }) : null; }
+  // Release notes are Markdown. Draw headings, bullets, paragraphs and `code`; wrapped lines are joined.
+  // note: text nodes only, never innerHTML; the notes come from GitHub.
+  function mdInline(text) {
+    const frag = document.createDocumentFragment();
+    String(text).replace(/\*\*/g, "").split(/(`[^`]+`)/).forEach(function (part) {
+      if (!part) return;
+      if (part.length > 1 && part[0] === "`" && part[part.length - 1] === "`") frag.appendChild(h("code", { text: part.slice(1, -1) }));
+      else frag.appendChild(document.createTextNode(part));
+    });
+    return frag;
+  }
+  function notesMarkdown(src) {
+    const box = h("div", { class: "su-notes", tabindex: "0", "aria-labelledby": "su-notes-h" });
+    let para = null, list = null, item = null;
+    function flush() { para = null; item = null; }
+    String(src || "").replace(/\r/g, "").split("\n").forEach(function (raw) {
+      const line = raw.trim();
+      if (!line) { flush(); list = null; return; }
+      const head = /^#{1,6}\s+(.*)$/.exec(line);
+      if (head) { flush(); list = null; box.appendChild(h("div", { class: "su-md-h" }, mdInline(head[1]))); return; }
+      const bullet = /^[-*]\s+(.*)$/.exec(line);
+      if (bullet) {
+        para = null;
+        if (!list) { list = h("ul", { class: "su-md-list" }); box.appendChild(list); }
+        item = h("li", {}, mdInline(bullet[1])); list.appendChild(item); return;
+      }
+      if (item) { item.appendChild(document.createTextNode(" ")); item.appendChild(mdInline(line)); return; }
+      if (para) { para.appendChild(document.createTextNode(" ")); para.appendChild(mdInline(line)); return; }
+      list = null; para = h("p", { class: "su-md-p" }, mdInline(line)); box.appendChild(para);
+    });
+    return box;
+  }
   function compatNotes(e) { return e && e.notes ? h("p", { class: "cp-notes", text: "Reported by players: " + e.notes }) : null; }
   async function loadCompat() {
     const byId = {};
@@ -3469,7 +3507,7 @@ if (!NO_DOM) {
     if (bits.length) box.appendChild(h("div", { class: "su-meta", text: bits.join(" \u00b7 ") }));
     if (info.notes) {
       box.appendChild(h("div", { class: "su-notes-h", id: "su-notes-h", text: "Release notes" }));
-      box.appendChild(h("pre", { class: "su-notes", tabindex: "0", "aria-labelledby": "su-notes-h", text: info.notes }));
+      box.appendChild(notesMarkdown(info.notes));
     }
     const go = h("button", { class: "btn small cut gl", id: "su-go", type: "button", disabled: !info.assetFound, "data-off": info.assetFound ? false : "1" }, h("span", { class: "gt", text: info.canInstall ? "Update now" : "Download" }));
     go.addEventListener("click", function () { suAsk(su.info); });
