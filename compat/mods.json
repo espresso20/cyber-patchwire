@@ -1,15 +1,5 @@
 {
   "schema": 1,
-  "updated": "2026-11-29",
-  "mods": [
-    {
-      "nexus_id": 12507,
-      "name": "Test of Loyalty Main Menu Music",
-      "status": "works",
-      "game_version": "2.5.0",
-      "patchwire_version": "",
-      "notes": "Menu music changes. Archive mod, installed through PatchWire.",
-      "tested": "2026-11-29"
-    }
-  ]
+  "updated": "2026-12-02",
+  "mods": []
 }
