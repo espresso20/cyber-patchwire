@@ -989,6 +989,15 @@ ol.todo li::marker { font-family: var(--font-mono); color: var(--amber); }
             <button class="switch" id="st-bk" type="button" role="switch" aria-checked="true" aria-labelledby="st-bk-l"></button>
           </div>
         </section>
+        <section class="card cut st-card" aria-labelledby="st-h-game">
+          <h2 id="st-h-game">Game options</h2>
+          <div class="st-row" style="margin-top:0">
+            <label for="st-nude" id="st-nude-l">Censor nudity</label>
+            <button class="switch" id="st-nude" type="button" role="switch" aria-checked="false" aria-labelledby="st-nude-l" aria-describedby="st-nude-h" disabled></button>
+          </div>
+          <p id="st-nude-h">The same option as Settings &gt; Gameplay in the game's main menu. Change it while the game is closed; the game overwrites this file when it quits.</p>
+          <div class="sv-msg" id="st-gmsg" role="status"></div>
+        </section>
         <section class="card cut st-card" aria-labelledby="st-h-nexus">
           <h2 id="st-h-nexus">Nexus account (optional)</h2>
           <p>The key lets PatchWire check your downloaded mods for new versions. It is stored in your Mac's Keychain and only sent to Nexus Mods.</p>
@@ -1239,6 +1248,8 @@ const api = (function () {
     revealLog: function (source, file) { return go().RevealLog(source, file); },
     saveSupportBundle: function () { return go().SaveSupportBundle(); },
     settingsInfo: function () { return go().SettingsInfo(); },
+    gameOptions: function () { return go().GameOptions(); }, // { censorNudity, unavailable }
+    setCensorNudity: function (censored) { return go().SetCensorNudity(censored); },
     saveNexusKey: function (key) { return go().SaveNexusKey(key); }, // resolves to { name, premium }, never the key
     removeNexusKey: function () { return go().RemoveNexusKey(); },
     setNexusAutoCheck: function (on) { return go().SetNexusAutoCheck(on); },
@@ -3385,7 +3396,7 @@ if (!NO_DOM) {
     $("st-oldtext").textContent = info.oldLogCount ? info.oldLogCount + (info.oldLogCount === 1 ? " build log is" : " build logs are") + " older than " + info.oldLogDays + " days (" + bytesText(info.oldLogBytes) + ")." : "No build logs are older than " + info.oldLogDays + " days.";
   }
   async function renderSettings(keepMsg) {
-    if (!keepMsg) { stSay("st-nmsg", "", ""); stSay("st-umsg", "", ""); stSay("st-smsg", "", ""); stSay("st-cpmsg", "", ""); suSay("", "", "su-msg"); suSay("", "", "su-cmsg"); }
+    if (!keepMsg) { stSay("st-nmsg", "", ""); stSay("st-umsg", "", ""); stSay("st-smsg", "", ""); stSay("st-cpmsg", "", ""); stSay("st-gmsg", "", ""); suSay("", "", "su-msg"); suSay("", "", "su-cmsg"); }
     try {
       const info = await api.settingsInfo();
       st.info = info;
@@ -3396,9 +3407,23 @@ if (!NO_DOM) {
       drawNexus(info);
       try { drawSelfUpdate(await api.selfUpdateInfo()); } catch (e) { suSay(msgOf(e), "bad", "su-cmsg"); }
     } catch (e) { stSay("st-nmsg", msgOf(e), "bad"); }
+    try { drawGameOptions(await api.gameOptions()); } catch (e) { stSay("st-gmsg", msgOf(e), "bad"); }
     try { drawCompat(await api.compatList()); } catch (e) { stSay("st-cpmsg", msgOf(e), "bad"); }
     try { drawStorage(await api.storageInfo()); } catch (e) { stSay("st-smsg", msgOf(e), "bad"); }
   }
+  function drawGameOptions(info) {
+    const sw = $("st-nude");
+    sw.setAttribute("aria-checked", String(!!info.censorNudity));
+    sw.disabled = !!info.unavailable;
+    if (info.unavailable) stSay("st-gmsg", info.unavailable, "bad");
+  }
+  $("st-nude").addEventListener("click", async function () {
+    const sw = $("st-nude"), want = sw.getAttribute("aria-checked") !== "true";
+    sw.setAttribute("aria-checked", String(want));
+    stSay("st-gmsg", "", "");
+    try { await api.setCensorNudity(want); stSay("st-gmsg", want ? "Nudity is censored." : "Nudity is not censored.", "ok"); }
+    catch (e) { sw.setAttribute("aria-checked", String(!want)); stSay("st-gmsg", msgOf(e), "bad"); }
+  });
   function drawCompat(info) {
     $("st-compat").setAttribute("aria-checked", String(!!info.enabled));
     $("st-compat-last").textContent = "List dated " + info.updated + " \u00b7 " + (info.checked ? "last downloaded " + agoText(info.checked) : "not downloaded yet, using the list built into this version");

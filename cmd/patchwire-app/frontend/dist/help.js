@@ -299,7 +299,7 @@ const HELP_PAGES = [
     group: "MODS",
     title: "Settings and Nexus updates",
     body: `
-<p class="hp-lead"><a href="#settings" class="hp-go">Settings</a> holds your mods folder, the save backup switch, an optional Nexus key, the switch for downloading the works-on-Mac list, how much disk PatchWire uses, and the version of PatchWire you are running.</p>
+<p class="hp-lead"><a href="#settings" class="hp-go">Settings</a> holds your mods folder, the save backup switch, the game option for censoring nudity, an optional Nexus key, the switch for downloading the works-on-Mac list, how much disk PatchWire uses, and the version of PatchWire you are running.</p>
 <h3>Adding a Nexus key</h3>
 <p>A Nexus personal API key lets PatchWire ask Nexus Mods whether your downloaded mods have a newer version. You can skip it. Nothing else in PatchWire needs a key.</p>
 <ol>
@@ -315,6 +315,8 @@ const HELP_PAGES = [
 <p>When both versions are plain numbers such as 1.9 and 1.10, PatchWire flags the update only if Nexus has the higher one. Otherwise any difference counts as an update. A mod whose file has no version is never flagged.</p>
 <h3>Downloading the works-on-Mac list</h3>
 <p><span class="chip">Download the works-on-Mac list</span> is on by default. It lets PatchWire fetch the newest list of player-reported results from GitHub at start-up, at most once a day. See <a href="#help/the-works-on-mac-list">The works-on-Mac list</a>.</p>
+<h3>Censoring nudity</h3>
+<p><span class="chip">Censor nudity</span> under <span class="chip">Game options</span> is the same option as Settings &gt; Gameplay in the game's main menu. Change it while the game is closed, because the game rewrites its settings file when it quits and would undo the change. PatchWire refuses while the game runs and keeps a copy of the old file in its backups folder. In Terminal, <span class="chip">patchwire game nudity</span> prints the setting and adding <span class="chip">censor</span> or <span class="chip">uncensor</span> changes it.</p>
 <h3>Seeing disk use</h3>
 <p>The Storage list shows the size of downloaded mods, save backups, build logs, reports, the staging folder and the stock backups. <span class="chip">Show in Finder</span> shows the folder in Finder.</p>
 <p>On a downloaded mod, <span class="chip">Disk use</span> shows what PatchWire stores for it and what it adds to the game folder.</p>
