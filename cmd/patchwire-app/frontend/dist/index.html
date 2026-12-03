@@ -1419,7 +1419,7 @@ if (!NO_DOM) {
   let busy = false;
   let building = false;
   api.onBuildLine(function (line) { if (building) $("job-text").textContent = line; });
-  api.onModsChanged(function () { refreshAll(); });
+  api.onModsChanged(function () { refreshIfChanged(); });
   async function runJob(kind) {
     if (busy) return;
     busy = true; building = true;
@@ -1448,6 +1448,7 @@ if (!NO_DOM) {
     if (ui.shown === "setup") renderSetup();
     if (ui.shown === "doctor") renderDoctor();
     if (ui.shown === "saves") renderSaves(true);
+    if (modsCheckPending) { modsCheckPending = false; refreshIfChanged(); }
   }
   $("btn-build").addEventListener("click", function () { runJob("build"); });
   $("btn-changed-build").addEventListener("click", function () { runJob("build"); });
@@ -2708,6 +2709,7 @@ if (!NO_DOM) {
       $("btn-build").disabled = false; $("btn-launch").disabled = false;
     }
     await refreshAll();
+    if (modsCheckPending) { modsCheckPending = false; refreshIfChanged(); }
     drawBisect();
   }
   function bfBtn(label, fn, cls, disabled) {
@@ -2798,6 +2800,36 @@ if (!NO_DOM) {
     await refreshStatus(); refreshBadges();
     if (ui.shown === "doctor") renderDoctor();
   }
+  // The mod list is reloaded only when something it shows has changed, so the
+  // app's own writes (toggle, slider, note) don't redraw the panel mid-edit.
+  function modsFingerprint(list) {
+    return JSON.stringify((list || []).map(function (m) {
+      return {
+        id: m.id, enabled: !!m.enabled, version: m.download ? (m.download.version || "") : "",
+        title: m.title || "", downloaded: !!m.downloaded, player_made: !!m.player_made,
+        changed: !!m.changed, new: !!m.new, update: m.update ? m.update : null
+      };
+    }).sort(function (a, b) { return a.id < b.id ? -1 : a.id > b.id ? 1 : 0; }));
+  }
+  let modsCheckPending = false;
+  async function refreshIfChanged() {
+    if (busy) { modsCheckPending = true; return; }
+    let list;
+    try { list = await api.listMods(); } catch (e) { return; }
+    if (modsFingerprint(list) === modsFingerprint(ui.mods)) return;
+    await refreshAll();
+  }
+  let lastFocusCheck = 0;
+  function checkOnFocus() {
+    const now = Date.now();
+    if (now - lastFocusCheck < 1000) return;
+    lastFocusCheck = now;
+    refreshIfChanged();
+  }
+  window.addEventListener("focus", checkOnFocus);
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "visible") checkOnFocus();
+  });
   function say(box, text, kind) { box.textContent = text; box.className = "dz-msg" + (kind ? " " + kind : ""); }
 
   const resetCtl = { timer: null };
