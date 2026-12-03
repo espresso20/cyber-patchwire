@@ -1,0 +1,51 @@
+{
+  "description": "Enemies spot you more slowly (Visibility stat x0.5)",
+  "title": "Low profile",
+  "summary": "{value} visibility. Enemies spot you more slowly.",
+  "about": [
+    "Multiplies your Visibility stat, which the game uses to decide how quickly enemies notice you. A lower value means enemies take longer to spot you.",
+    "To see it in game, open the character screen and look at the Visibility stat. Stealth approaches and hiding should work longer before a guard turns around.",
+    "Safe to jack out any time. Nothing is written to your save, and your visibility goes back to normal on the next load.",
+    "This one is untested in the game. If it has no effect, turn it off and tell us."
+  ],
+  "enabled": false,
+  "settings": {
+    "visibility": {
+      "type": "float",
+      "default": 0.5,
+      "min": 0.1,
+      "max": 1.5,
+      "step": 0.05,
+      "label": "Visibility multiplier",
+      "help": "Scales your Visibility stat. Lower means enemies notice you more slowly.",
+      "details": [
+        "Multiplies your Visibility stat. At 1.0 nothing changes. Below 1.0 enemies notice you more slowly. Above 1.0 they notice you faster.",
+        "The value is applied when a save loads. After changing it, launch the game and load a save, then check the Visibility stat on the character screen."
+      ],
+      "preview": [
+        "Your Visibility stat is multiplied by {value}, so it is {pct} of normal."
+      ],
+      "ranges": [
+        {
+          "up_to": 0.3,
+          "tone": "strong",
+          "text": "Very hard to spot. Most enemies will take a long time to notice you."
+        },
+        {
+          "up_to": 0.7,
+          "tone": "mild",
+          "text": "Harder to spot. Stealth runs last noticeably longer."
+        },
+        {
+          "up_to": 1.0,
+          "tone": "normal",
+          "text": "Same as the normal game."
+        },
+        {
+          "tone": "reduced",
+          "text": "Easier to spot. Enemies notice you faster than normal."
+        }
+      ]
+    }
+  }
+}
