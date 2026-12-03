@@ -84,7 +84,7 @@ func TestSyncBundledKeepsEnabledAndRemovesStale(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(cat.Mods) != 11 || len(cat.Invalid) != 0 {
+	if len(cat.Mods) != 12 || len(cat.Invalid) != 0 {
 		t.Fatalf("mods = %d, invalid = %v", len(cat.Mods), cat.Invalid)
 	}
 	var flip mods.Mod

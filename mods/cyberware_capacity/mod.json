@@ -1,0 +1,51 @@
+{
+  "description": "More cyberware capacity (Humanity +50)",
+  "title": "More chrome room",
+  "summary": "+{value} cyberware capacity. Room for more chrome.",
+  "about": [
+    "Adds to your cyberware capacity, the limit on how much cyberware you can install.",
+    "To see it in game, open the cyberware menu or the character screen and look at the capacity number.",
+    "Safe to jack out any time, with one caution. Nothing is written to your save and your capacity goes back to normal on the next load. If you installed more cyberware than the normal capacity allows, you will be over capacity after you turn this off. Uninstall some cyberware first.",
+    "This one is untested in the game. If it has no effect, turn it off and tell us."
+  ],
+  "enabled": false,
+  "settings": {
+    "bonus": {
+      "type": "int",
+      "default": 50,
+      "min": 0,
+      "max": 500,
+      "step": 10,
+      "label": "Capacity bonus",
+      "help": "Added to your cyberware capacity.",
+      "details": [
+        "Adds this many points to your cyberware capacity. 0 changes nothing.",
+        "The bonus is applied when a save loads. After changing it, launch the game and load a save. Lowering it or turning the mod off while you carry more cyberware than the normal limit leaves you over capacity."
+      ],
+      "preview": [
+        "Your cyberware capacity goes up by {value}."
+      ],
+      "ranges": [
+        {
+          "up_to": 0,
+          "tone": "normal",
+          "text": "Same as the normal game."
+        },
+        {
+          "up_to": 50,
+          "tone": "mild",
+          "text": "Room for a few more pieces of cyberware."
+        },
+        {
+          "up_to": 150,
+          "tone": "strong",
+          "text": "Room for a full loadout of expensive cyberware."
+        },
+        {
+          "tone": "extreme",
+          "text": "Capacity stops being a limit in practice."
+        }
+      ]
+    }
+  }
+}
