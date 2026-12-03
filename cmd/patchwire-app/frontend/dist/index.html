@@ -770,7 +770,7 @@ ol.todo li::marker { font-family: var(--font-mono); color: var(--amber); }
       <a class="cut gl" href="#settings" data-screen="settings"><span class="idx">06</span><span class="lbl gt">Settings</span></a>
       <a class="cut gl" href="#help" data-screen="help"><span class="idx">07</span><span class="lbl gt">Help</span></a>
     </nav>
-    <div class="side-foot"><b>PATCHWIRE</b><br>macOS</div>
+    <div class="side-foot"><b>PATCHWIRE</b><br><span id="side-ver">macOS</span></div>
   </aside>
 
   <main>
@@ -3669,6 +3669,10 @@ if (!NO_DOM) {
     catch (e) { notice("Could not back up your saves after the game update. " + msgOf(e), true); }
     await refreshStatus();
     refreshBadges();
+    api.settingsInfo().then(function (info) {
+      const v = info && info.version ? String(info.version) : "";
+      if (v) $("side-ver").textContent = (/^\d/.test(v) ? "v" + v : v) + " \u00b7 macOS";
+    }).catch(function () {});
     route();
   })();
 }
