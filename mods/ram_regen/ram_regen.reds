@@ -19,7 +19,7 @@ public final func PwApplyRamRegen() {
   if IsDefined(this.m_pwRamRegenMod) {
     statsSystem.RemoveModifier(ownerID, this.m_pwRamRegenMod);
   }
-  this.m_pwRamRegenMod = RPGManager.CreateStatModifier(gamedataStatType.MemoryRegenRateMult, gameStatModifierType.Additive, SettingBonus());
+  this.m_pwRamRegenMod = RPGManager.CreateStatModifier(gamedataStatType.MemoryRegenRateMult, gameStatModifierType.Additive, Cast<Float>(SettingBonusPercent()) / 100.0);
   statsSystem.AddModifier(ownerID, this.m_pwRamRegenMod);
 }
 
