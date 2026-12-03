@@ -1,0 +1,51 @@
+{
+  "description": "Health regenerates out of combat (2% per second)",
+  "title": "Patch up",
+  "summary": "{value} of max health per second out of combat. Walk it off.",
+  "about": [
+    "Refills your health a little every second while you are not in combat, until it is full. Health does not regenerate during a fight.",
+    "To see it in game, take some damage, break away from the fight and wait. The health bar should climb on its own, without a healing item.",
+    "Safe to jack out any time. Nothing is written to your save, and health goes back to normal on the next load."
+  ],
+  "enabled": false,
+  "settings": {
+    "percent_per_second": {
+      "type": "float",
+      "default": 2.0,
+      "min": 0.0,
+      "max": 10.0,
+      "step": 0.5,
+      "unit": "%",
+      "label": "Regeneration per second",
+      "help": "Percent of your max health restored each second out of combat.",
+      "details": [
+        "Percent of your maximum health restored every second while you are out of combat. 0 turns regeneration off. At 2% an empty bar takes about 50 seconds to fill.",
+        "Healing items and the Health Booster work as before. Regeneration stops as soon as combat starts."
+      ],
+      "preview": [
+        "You regain {value} of your max health every second out of combat."
+      ],
+      "ranges": [
+        {
+          "up_to": 0.0,
+          "tone": "normal",
+          "text": "Same as the normal game."
+        },
+        {
+          "up_to": 2.0,
+          "tone": "mild",
+          "text": "Health returns slowly once the fight is over."
+        },
+        {
+          "up_to": 5.0,
+          "tone": "strong",
+          "text": "Health returns within about 20 seconds of leaving combat."
+        },
+        {
+          "tone": "extreme",
+          "text": "Health returns in a few seconds. Between fights, damage barely matters."
+        }
+      ]
+    }
+  }
+}
