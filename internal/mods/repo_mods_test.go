@@ -22,6 +22,7 @@ func TestRepoModsDeclareTheConvertedSettings(t *testing.T) {
 		"gig_xp":              {"multiplier": KindInt},
 		"weightless_junk":     {"junk_weight": KindFloat},
 		"hello":               {},
+		"ncpd_search":         {"search_time": KindFloat},
 		"ncpd_heat":           {"gain_multiplier": KindFloat, "max_stars": KindInt},
 		"hack_cooldown":       {"multiplier": KindFloat},
 		"level_points":        {"extra_perk_points": KindInt, "extra_attribute_points": KindInt},
@@ -97,8 +98,8 @@ func TestRepoModJSONIsCanonical(t *testing.T) {
 	if len(cat.Invalid) != 0 {
 		t.Fatalf("invalid bundled mods: %+v", cat.Invalid)
 	}
-	if len(cat.Mods) != 20 {
-		t.Fatalf("found %d bundled mods, want 20", len(cat.Mods))
+	if len(cat.Mods) != 21 {
+		t.Fatalf("found %d bundled mods, want 21", len(cat.Mods))
 	}
 	for _, m := range cat.Mods {
 		want, err := os.ReadFile(filepath.Join(m.Path, "mod.json"))
@@ -150,6 +151,7 @@ func TestRepoModsTitlesSummariesStepsAndUnits(t *testing.T) {
 		"level_points":        {"Fast learner", "Extra perk points on every level-up. Build out faster.", "extra_perk_points", 1, ""},
 		"hack_cooldown":       {"Quick hands", "0.5× quickhack cooldowns. Hack the same target again sooner.", "multiplier", 0.05, "×"},
 		"ncpd_heat":           {"Cool heads", "0.5× NCPD heat gain. Crimes draw attention more slowly.", "gain_multiplier", 0.05, "×"},
+		"ncpd_search":         {"Lose the tail", "0.5× NCPD search time. Shake the cops sooner.", "search_time", 0.05, "×"},
 		"auto_dismantle_junk": {"Auto-dismantle junk", "Junk is dismantled as you pick it up.", "", 0, ""},
 		"vendor_sell_bonus":   {"Better resale", "+0.5 vendor sell price modifier. Vendors pay more.", "bonus", 0.25, ""},
 		"hello":               {"Test message", "flashes a message 5 seconds after a save loads", "", 0, ""},
