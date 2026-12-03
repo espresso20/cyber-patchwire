@@ -1,0 +1,85 @@
+{
+  "description": "More money and ammo from loot (x2)",
+  "title": "Deep loot",
+  "summary": "{value} money from loot. Containers and bodies pay more.",
+  "about": [
+    "Gives you extra money and extra ammo when you take them from containers, loot bags and dead enemies. The extra is added straight to your inventory.",
+    "To see it in game, loot a container with money or ammo. The loot window shows the normal amount, but your money and ammo counters go up by more.",
+    "The game does not tell the mod who took the loot, so it assumes it was you. Items lying on the ground, shop purchases and your stash are not affected. Safe to jack out any time. Extra money and ammo you already received stay in your inventory.",
+    "This one is untested in the game. If it has no effect, turn it off and tell us."
+  ],
+  "enabled": false,
+  "settings": {
+    "money_multiplier": {
+      "type": "float",
+      "default": 2.0,
+      "min": 1.0,
+      "max": 10.0,
+      "step": 0.25,
+      "unit": "×",
+      "label": "Money multiplier",
+      "help": "Scales money taken from containers, loot bags and dead enemies.",
+      "details": [
+        "Multiplies the money you take from loot. 1.0 is the normal game. 2.0 doubles it.",
+        "The loot window shows the normal amount. The extra is added to your money as you take it."
+      ],
+      "preview": [
+        "Loot worth 100 eddies gives you {x:100}."
+      ],
+      "ranges": [
+        {
+          "up_to": 1.0,
+          "tone": "normal",
+          "text": "Same as the normal game."
+        },
+        {
+          "up_to": 2.0,
+          "tone": "mild",
+          "text": "Looting pays about twice as much."
+        },
+        {
+          "up_to": 5.0,
+          "tone": "strong",
+          "text": "Looting pays several times as much."
+        },
+        {
+          "tone": "extreme",
+          "text": "Money stops being a limit."
+        }
+      ]
+    },
+    "ammo_multiplier": {
+      "type": "float",
+      "default": 2.0,
+      "min": 1.0,
+      "max": 5.0,
+      "step": 0.25,
+      "unit": "×",
+      "label": "Ammo multiplier",
+      "help": "Scales ammo taken from containers, loot bags and dead enemies.",
+      "details": [
+        "Multiplies the ammo you take from loot. 1.0 is the normal game. 2.0 doubles it.",
+        "The loot window shows the normal amount. The extra is added to your ammo as you take it."
+      ],
+      "preview": [
+        "Loot of 30 rounds gives you {x:30}."
+      ],
+      "ranges": [
+        {
+          "up_to": 1.0,
+          "tone": "normal",
+          "text": "Same as the normal game."
+        },
+        {
+          "up_to": 2.0,
+          "tone": "mild",
+          "text": "Ammo drops give about twice as many rounds."
+        },
+        {
+          "tone": "strong",
+          "text": "You rarely run out of ammo."
+        }
+      ]
+    }
+  }
+}
