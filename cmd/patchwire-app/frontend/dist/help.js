@@ -334,6 +334,7 @@ const HELP_PAGES = [
     title: "Files you put in yourself",
     body: `
 <p class="hp-lead">PatchWire doesn't change or delete files you copied into the game folder yourself.</p>
+<p>Changes made with the <span class="chip nw">patchwire</span> command show up in the app within a moment. You don't need to restart the app.</p>
 <h3>Files PatchWire did not place</h3>
 <p>In <a href="#doctor" class="hp-go">Doctor</a>, <span class="chip">Files PatchWire did not place</span> lists the files PatchWire didn't put in the game: <span class="chip">.reds</span> files and folders holding them directly in <span class="chip">r6/scripts</span>, and any file in <span class="chip">archive/Mac/mod</span>. Other files in <span class="chip">r6/scripts</span>, such as notes, aren't listed. PatchWire deletes only archive files it placed, so your files stay through builds, Remove, Reset and Uninstall.</p>
 <h3>Fixing name clashes</h3>
