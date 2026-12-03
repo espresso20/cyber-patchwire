@@ -137,7 +137,7 @@ main { min-width: 0; padding: 0 max(24px, env(safe-area-inset-right, 0px)) 56px 
 .gu-block .done-line { color: var(--ok); font: 500 12.5px var(--font-mono); margin-top: 6px; }
 .gu-block ul { margin: 8px 0 0 18px; font-size: 13.5px; }
 .gu-note { margin-top: 12px; color: var(--amber); font-size: 13.5px; max-width: 66ch; }
-.actions { display: flex; align-items: center; gap: 12px; }
+.actions { display: flex; align-items: center; justify-content: flex-end; gap: 12px; flex: 1 0 auto; }
 .btn {
   --c: 10px; --edge: var(--cyan); --fill: #0C1220; padding: 11px 22px; border: 0; color: var(--cyan);
   font: 700 14px var(--font-display); letter-spacing: .16em; text-transform: uppercase;
@@ -713,6 +713,10 @@ ol.todo li::marker { font-family: var(--font-mono); color: var(--amber); }
 
 /* ---------- phones ---------- */
 @media (max-width: 1100px) { .mods-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 1180px) {
+  .chips { gap: 8px 16px; flex-basis: 300px; }
+  .btn.launch { padding: 12px 28px 12px 24px; font-size: 18px; }
+}
 @media (max-width: 900px) {
   .hp-grid { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .hp-list { display: none; }
