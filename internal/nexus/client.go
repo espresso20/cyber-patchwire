@@ -57,6 +57,8 @@ type Account struct {
 
 // ModInfo is the part of a mod's record that update checks use.
 type ModInfo struct {
+	// Name is the mod's title on Nexus.
+	Name    string
 	Version string
 	// Updated is updated_timestamp, Unix seconds.
 	Updated int64
@@ -81,12 +83,15 @@ func (c *Client) http() *http.Client {
 	}
 }
 
-func (c *Client) get(ctx context.Context, path, key string) (*http.Response, []byte, error) {
-	timeout := c.Timeout
-	if timeout == 0 {
-		timeout = RequestTimeout
+func (c *Client) requestTimeout() time.Duration {
+	if c.Timeout == 0 {
+		return RequestTimeout
 	}
-	ctx, cancel := context.WithTimeout(ctx, timeout)
+	return c.Timeout
+}
+
+func (c *Client) get(ctx context.Context, path, key string) (*http.Response, []byte, error) {
+	ctx, cancel := context.WithTimeout(ctx, c.requestTimeout())
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.base()+path, nil)
 	if err != nil {
@@ -149,13 +154,14 @@ func (c *Client) Mod(ctx context.Context, key string, id int) (ModInfo, error) {
 		return ModInfo{DailyRemaining: remaining(resp)}, err
 	}
 	var v struct {
+		Name    string `json:"name"`
 		Version string `json:"version"`
 		Updated int64  `json:"updated_timestamp"`
 	}
 	if err := json.Unmarshal(body, &v); err != nil {
 		return ModInfo{}, userError("Nexus Mods sent an answer PatchWire did not understand")
 	}
-	return ModInfo{Version: v.Version, Updated: v.Updated, DailyRemaining: remaining(resp)}, nil
+	return ModInfo{Name: v.Name, Version: v.Version, Updated: v.Updated, DailyRemaining: remaining(resp)}, nil
 }
 
 func remaining(resp *http.Response) int {
