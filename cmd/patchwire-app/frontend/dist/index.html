@@ -566,6 +566,9 @@ ol.todo li::marker { font-family: var(--font-mono); color: var(--amber); }
 .lg-tog:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
 .lg-tog.ok[aria-pressed="true"] { color: var(--ok); border-color: var(--ok); background: #08140E; }
 .lg-tog.wm-all[aria-pressed="true"] { color: var(--cyan); border-color: var(--cyan); background: #0A1A22; }
+.nx-box { margin: 0 0 16px; }
+.nx-res { margin-top: 10px; }
+.nx-res .dl-top { margin-top: 6px; }
 .lg-acts { display: flex; flex-wrap: wrap; gap: 8px 10px; margin-top: 10px; }
 .lg-count { margin-top: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font: 500 12.5px var(--font-mono); color: var(--dim); }
 .lg-count:empty { display: none; }
@@ -1248,6 +1251,7 @@ const api = (function () {
     revealLog: function (source, file) { return go().RevealLog(source, file); },
     saveSupportBundle: function () { return go().SaveSupportBundle(); },
     settingsInfo: function () { return go().SettingsInfo(); },
+    checkNexusMod: function (idOrURL) { return go().CheckNexusMod(idOrURL); }, // { modId, name, url, files: [{ name, version, category, sizeKb, uploaded, state, kind, reasons }], hidden }
     gameOptions: function () { return go().GameOptions(); }, // { censorNudity, unavailable }
     setCensorNudity: function (censored) { return go().SetCensorNudity(censored); },
     saveNexusKey: function (key) { return go().SaveNexusKey(key); }, // resolves to { name, premium }, never the key
@@ -2145,7 +2149,7 @@ if (!NO_DOM) {
         const nb = document.getElementById("add-tab-" + to); if (nb) nb.focus();
       } });
   }
-  function wmRows(a, info, have) {
+  function wmRows(a, info, have, check) {
     const q = a.wq.trim().toLowerCase();
     const all = info.entries || [];
     if (!all.length) return [h("p", { class: "empty", text: "No results yet." })];
@@ -2160,22 +2164,84 @@ if (!NO_DOM) {
       if (e.tested) bits.push("tested " + e.tested);
       const card = h("div", { class: "dl-card cut" }, h("div", { class: "dl-top" }, h("span", { class: "dl-name", text: e.name }), compatTag(e)), h("p", { class: "add-note", text: bits.join(" · ") }), compatNotes(e));
       const acts = h("div", { class: "cp-btns" }, h("button", { class: "link-btn", type: "button", onclick: function () { api.openURL("https://www.nexusmods.com/cyberpunk2077/mods/" + e.nexusId); } }, "Open on Nexus"));
+      acts.appendChild(h("button", { class: "link-btn", type: "button", onclick: function () { check(String(e.nexusId)); } }, "Check files"));
       if (have[e.nexusId]) acts.appendChild(h("span", { class: "tag", text: "Installed" }));
       card.appendChild(acts);
       if (!have[e.nexusId]) card.appendChild(h("p", { class: "add-note", text: "Download it with Manual Download into your mods folder, then check In your folder." }));
       return card;
     });
   }
+  /* Check a Nexus mod: reads Nexus's file list, downloads nothing. The result lives on `a` so it survives a redraw. */
+  const NX_CAT = { MAIN: "Main", OPTIONAL: "Optional", MISCELLANEOUS: "Misc" };
+  const NX_STATE = { works: ["tag compat ok", "Works on Mac"], blocked: ["tag refused", "Can't install"], unknown: ["tag dimmed", "Unknown"] };
+  function nexusFileCard(f) {
+    const st = NX_STATE[f.state] || NX_STATE.unknown;
+    const top = h("div", { class: "dl-top" }, h("span", { class: "dl-name", text: f.name }));
+    if (f.version) top.appendChild(h("span", { class: "dl-ver", text: "v" + f.version }));
+    const bits = [];
+    if (NX_CAT[f.category]) bits.push(NX_CAT[f.category]);
+    if (f.sizeKb) bits.push(niceSize(f.sizeKb * 1024));
+    if (f.uploaded) bits.push("uploaded " + f.uploaded);
+    if (f.state === "works" && f.kind) bits.push(f.kind);
+    const row = h("div", { class: "dl-row" }, h("span", { class: st[0], text: st[1] }), h("span", { class: "sz", text: bits.join(" \u00b7 ") }));
+    const card = h("div", { class: "dl-card cut" }, top, row);
+    if (f.state !== "works" && (f.reasons || []).length) card.appendChild(h("ul", { class: "dl-why" }, ...f.reasons.map(function (r) { return h("li", { text: r }); })));
+    return card;
+  }
+  function nexusCheckBox(a) {
+    a.nx = a.nx || { q: "", busy: false, err: "", nokey: false, res: null, token: 0 };
+    const nx = a.nx;
+    const input = h("input", { type: "search", id: "nx-q", "aria-label": "Nexus link or mod id", placeholder: "Nexus link or mod id", autocomplete: "off", spellcheck: "false" });
+    input.value = nx.q;
+    const go = h("button", { class: "btn small cut gl", type: "button" }, h("span", { class: "gt", text: "Check files" }));
+    const out = h("div", { class: "nx-res", id: "nx-res", "aria-live": "polite" });
+    function paint() {
+      out.textContent = ""; go.disabled = nx.busy;
+      if (nx.busy) { out.appendChild(h("p", { class: "dim", role: "status", text: "Asking Nexus Mods\u2026" })); return; }
+      if (nx.nokey) { out.appendChild(h("p", { class: "add-note", role: "alert" }, "Add your Nexus API key in ", h("a", { href: "#settings/nexus", text: "Settings" }), " to check a mod's files.")); return; }
+      if (nx.err) { out.appendChild(h("p", { class: "dl-err", role: "alert", text: nx.err })); return; }
+      const r = nx.res; if (!r) return;
+      out.appendChild(h("div", { class: "dl-top" }, h("span", { class: "dl-name", text: r.name }), h("span", { class: "dl-ver", text: "Nexus " + r.modId }),
+        h("button", { class: "link-btn", type: "button", onclick: function () { api.openURL(r.url); } }, "Open on Nexus")));
+      (r.files || []).forEach(function (f) { out.appendChild(nexusFileCard(f)); });
+      if (!(r.files || []).length) out.appendChild(h("p", { class: "add-note", text: "This mod has no current files to check." }));
+      if (r.hidden > 0) out.appendChild(h("p", { class: "add-note", text: r.hidden + " more files were not checked. Open the mod on Nexus to see them." }));
+    }
+    async function run(text) {
+      if (text !== undefined) { nx.q = text; input.value = text; }
+      if (nx.busy) return;
+      const q = input.value.trim();
+      nx.q = input.value;
+      if (!q) { nx.err = "Paste a Nexus mod link or a mod id, like 12507."; nx.nokey = false; nx.res = null; paint(); return; }
+      nx.busy = true; nx.err = ""; nx.nokey = false; nx.res = null; paint();
+      let res = null;
+      try { res = await api.checkNexusMod(q); }
+      catch (e) {
+        const m = msgOf(e);
+        if (m.indexOf("Nexus API key in Settings") >= 0) nx.nokey = true; else nx.err = m;
+      }
+      nx.busy = false; nx.res = res; paint();
+      if (text !== undefined && res) { const el = document.getElementById("nx-res"); if (el) el.scrollIntoView({ block: "nearest", behavior: reduced ? "auto" : "smooth" }); }
+    }
+    go.addEventListener("click", function () { run(); });
+    input.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); run(); } });
+    input.addEventListener("input", function () { nx.q = input.value; });
+    paint();
+    const node = h("div", { class: "nx-box" }, h("div", { class: "lg-bar" }, input, go), out);
+    return { node: node, run: run };
+  }
   function worksView(a) {
     const info = ui.compat.info;
     const have = {};
     ui.mods.forEach(function (m) { if (m.downloaded && m.download) have[m.download.nexus_id] = true; });
     const box = h("div", { class: "wm" });
+    const nx = nexusCheckBox(a);
+    box.appendChild(nx.node);
     box.appendChild(h("p", { class: "add-note", text: "Mods that players have tested on the Mac version, as reported to the PatchWire repo. A listed result is not a guarantee: PatchWire still checks every file you add." }));
     const q = h("input", { type: "search", id: "wm-q", "aria-label": "Search by name or Nexus id", placeholder: "Search by name or Nexus id" });
     q.value = a.wq;
     const list = h("div", { class: "wm-list" });
-    const paint = function () { list.textContent = ""; wmRows(a, info || { entries: [] }, have).forEach(function (n) { list.appendChild(n); }); };
+    const paint = function () { list.textContent = ""; wmRows(a, info || { entries: [] }, have, nx.run).forEach(function (n) { list.appendChild(n); }); };
     q.addEventListener("input", function () { a.wq = q.value; paint(); });
     const chipBtns = WM_STATUS.map(function (s) {
       const b = h("button", { class: "lg-tog " + s[2], type: "button", "aria-pressed": String(a.wst === s[0]), text: s[1],
@@ -3745,10 +3811,13 @@ if (!NO_DOM) {
     if (screen === "saves") renderSaves();
     if (screen === "logs") renderLogs();
     if (screen === "settings") {
-      const toAbout = function () { if (parts[1] === "about") $("st-about").scrollIntoView(); };
+      const toAbout = function () {
+        if (parts[1] === "about") $("st-about").scrollIntoView();
+        else if (parts[1] === "nexus") $("st-h-nexus").scrollIntoView();
+      };
       renderSettings().then(toAbout);
       toAbout();
-      if (parts[1] === "about") return;
+      if (parts[1] === "about" || parts[1] === "nexus") return;
     }
     if (screen === "help") renderHelp(parts[1]);
     window.scrollTo(0, 0);
