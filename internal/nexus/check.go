@@ -144,7 +144,7 @@ func (s *Service) CheckMod(ctx context.Context, idOrURL string) (ModCheck, error
 	if err != nil {
 		return ModCheck{}, err
 	}
-	out := ModCheck{ModID: id, Name: info.Name, URL: fmt.Sprintf("https://www.nexusmods.com/%s/mods/%d?tab=files", Game, id)}
+	out := ModCheck{ModID: id, Name: info.Name, Files: []FileCheck{}, URL: fmt.Sprintf("https://www.nexusmods.com/%s/mods/%d?tab=files", Game, id)}
 	if out.Name == "" {
 		out.Name = "Mod " + strconv.Itoa(id)
 	}
