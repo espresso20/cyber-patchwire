@@ -69,13 +69,56 @@ func (a *App) nexusCmd() *cobra.Command {
 			},
 		},
 	)
-	c.AddCommand(key, &cobra.Command{
+	c.AddCommand(key, a.nexusCheckCmd(), &cobra.Command{
 		Use:   "status",
 		Short: "say whether a key is stored and when mods were last checked",
 		Args:  cobra.NoArgs,
 		RunE:  func(*cobra.Command, []string) error { return a.nexusStatus() },
 	})
 	return c
+}
+
+func (a *App) nexusCheckCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "check <id|link>",
+		Short: "say which files of a Nexus mod would install on the Mac game, without downloading",
+		Long: "Reads the mod's file list from Nexus Mods (needs a stored key) and judges each file with the same rules as `patchwire add`. " +
+			"Nothing is downloaded. A script that needs Codeware or Mod Settings is only noticed when the file is added.",
+		Example: "  patchwire nexus check 12507\n  patchwire nexus check https://www.nexusmods.com/cyberpunk2077/mods/12507",
+		Args:    cobra.ExactArgs(1),
+		RunE:    func(_ *cobra.Command, args []string) error { return a.nexusCheck(args[0]) },
+	}
+}
+
+func (a *App) nexusCheck(ref string) error {
+	svc, err := a.nexusSvc()
+	if err != nil {
+		return err
+	}
+	res, err := svc.CheckMod(context.Background(), ref)
+	if err != nil {
+		return err
+	}
+	a.say(res.Name)
+	for _, f := range res.Files {
+		label := f.Name
+		if f.Version != "" {
+			label += " " + f.Version
+		}
+		switch f.State {
+		case nexus.StateWorks:
+			a.say(label + ": works")
+		default:
+			a.say(label + ": " + f.State + ": " + strings.Join(f.Reasons, " "))
+		}
+	}
+	if len(res.Files) == 0 {
+		a.say("No current files on this mod.")
+	}
+	if res.Hidden > 0 {
+		a.say(fmt.Sprintf("%d more files not checked. See %s", res.Hidden, res.URL))
+	}
+	return nil
 }
 
 // readSecret reads one line without echo from a terminal, or plain from a pipe.

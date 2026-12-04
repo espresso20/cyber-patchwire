@@ -139,3 +139,51 @@ func TestModsUpdatesCheckAndStorage(t *testing.T) {
 		t.Fatalf("storage: %d %s", code, out)
 	}
 }
+
+func TestNexusCheckPrintsOneLinePerFile(t *testing.T) {
+	h := newHarness(t, "")
+	keys := &keychain.Memory{}
+	h.app.Keys = keys
+	var srv *httptest.Server
+	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/p/ok":
+			_, _ = fmt.Fprint(w, `{"files":[{"file_path":"archive/pc/mod/a.archive"}]}`)
+		case r.URL.Path == "/p/xl":
+			_, _ = fmt.Fprint(w, `{"files":[{"file_path":"a.xl"}]}`)
+		case r.Header.Get("apikey") != cliKey:
+			http.Error(w, "no", http.StatusUnauthorized)
+		case strings.HasSuffix(r.URL.Path, "/files.json"):
+			_, _ = fmt.Fprintf(w, `{"files":[
+			 {"file_id":1,"name":"Good","version":"1.0","category_name":"MAIN","uploaded_timestamp":3,"content_preview_link":%q},
+			 {"file_id":2,"name":"Xl","version":"2.0","category_name":"OPTIONAL","uploaded_timestamp":2,"content_preview_link":%q},
+			 {"file_id":3,"name":"Lost","version":"","category_name":"OPTIONAL","uploaded_timestamp":1,"content_preview_link":%q}]}`,
+				srv.URL+"/p/ok", srv.URL+"/p/xl", srv.URL+"/p/gone")
+		default:
+			_, _ = fmt.Fprint(w, `{"name":"Cool Mod","version":"1"}`)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	h.app.NexusBase = srv.URL
+
+	if code, _, e := h.run("nexus", "check", "77"); code == 0 || !strings.Contains(e, "Add your Nexus API key in Settings") {
+		t.Fatalf("no key: %d %s", code, e)
+	}
+	_ = keys.Set(cliKey)
+	code, out, e := h.run("nexus", "check", "https://www.nexusmods.com/cyberpunk2077/mods/77?tab=files")
+	if code != 0 {
+		t.Fatalf("check: %d %s", code, e)
+	}
+	lines := strings.Split(strings.TrimSpace(out), "\n")
+	if len(lines) != 4 || lines[0] != "Cool Mod" || lines[1] != "Good 1.0: works" ||
+		!strings.HasPrefix(lines[2], "Xl 2.0: blocked: Needs ArchiveXL (.xl files)") ||
+		!strings.HasPrefix(lines[3], "Lost: unknown: Couldn't read this file's contents") {
+		t.Fatalf("output:\n%s", out)
+	}
+	if strings.Contains(out+e, cliKey) {
+		t.Fatal("output holds the key")
+	}
+	if code, _, e := h.run("nexus", "check", "https://www.nexusmods.com/skyrim/mods/1"); code == 0 || !strings.Contains(e, "another game") {
+		t.Fatalf("other game: %d %s", code, e)
+	}
+}
