@@ -23,7 +23,7 @@ func TestRepoModsDeclareTheConvertedSettings(t *testing.T) {
 		"weightless_junk":     {"junk_weight": KindFloat},
 		"hello":               {},
 		"summon_anywhere":     {},
-		"loot_bonus":          {"money_multiplier": KindFloat, "ammo_multiplier": KindFloat},
+		"loot_bonus":          {"money_multiplier": KindFloat, "ammo_multiplier": KindFloat, "item_multiplier": KindFloat, "component_multiplier": KindFloat},
 		"health_regen":        {"percent_per_second": KindFloat},
 		"ncpd_search":         {"search_time": KindFloat},
 		"ncpd_heat":           {"gain_multiplier": KindFloat, "max_stars": KindInt},

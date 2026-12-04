@@ -1,10 +1,18 @@
-// loot_bonus: more money and ammo from loot.
+// loot_bonus: more money, ammo, consumables and crafting parts from loot.
 //
 // Looting a container, a loot bag or a dead enemy removes the item from that object, which
 // fires ItemBeingRemovedEvent on it. We wrap the three vanilla handlers (gameLootContainerBase,
 // gameLootBag, ScriptedPuppet) and, after the vanilla code runs, give the player the extra
-// share of any money or ammo that was removed. The extra is given straight to the player's
-// inventory, so the loot window still shows the normal amount.
+// share of any money, ammo, consumable, grenade or crafting part that was removed. The extra is
+// given straight to the player's inventory, so the loot window still shows the normal amount.
+//
+// Covered: money and ammo use money_multiplier and ammo_multiplier. Consumables and grenades
+// (Con_Edible, Con_Inhaler, Con_Injector, Con_LongLasting, Gad_Grenade) use item_multiplier.
+// Crafting parts (Gen_CraftingMaterial) use component_multiplier. Everything else (weapons,
+// clothing, cyberware, junk, shards, quest items) is never copied. Items tagged Quest are skipped.
+//
+// Fraction rule: for a multiplier m, each item removed gives (m - 1) extra. The whole part is
+// given for certain, and the fraction is a chance. At 1.5, one item gives one extra half the time.
 //
 // Known limits:
 //  - The event does not say who took the item, so we assume the player. Looting is the main
@@ -44,6 +52,40 @@ public func PwApplyLootBonus(game: GameInstance, evt: ItemBeingRemovedEvent) {
     if extra > 0 {
       transSystem.GiveItem(player, evt.itemID, extra);
     }
+  } else {
+    PwGiveExtraItem(game, player, evt.itemID, amount);
+  }
+}
+
+public func PwGiveExtraItem(game: GameInstance, player: GameObject, itemID: ItemID, amount: Int32) {
+  let itemType = RPGManager.GetItemType(itemID);
+  let mult = 1.0;
+  if Equals(itemType, gamedataItemType.Con_Edible)
+    || Equals(itemType, gamedataItemType.Con_Inhaler)
+    || Equals(itemType, gamedataItemType.Con_Injector)
+    || Equals(itemType, gamedataItemType.Con_LongLasting)
+    || Equals(itemType, gamedataItemType.Gad_Grenade) {
+    mult = SettingItemMultiplier();
+  } else if Equals(itemType, gamedataItemType.Gen_CraftingMaterial) {
+    mult = SettingComponentMultiplier();
+  } else {
+    return;
+  }
+  if mult <= 1.0 {
+    return;
+  }
+  let transSystem = GameInstance.GetTransactionSystem(game);
+  let itemData = transSystem.GetItemData(player, itemID);
+  if IsDefined(itemData) && itemData.HasTag(n"Quest") {
+    return;
+  }
+  let want = Cast<Float>(amount) * (mult - 1.0);
+  let extra = FloorF(want);
+  if RandF() < want - Cast<Float>(extra) {
+    extra += 1;
+  }
+  if extra > 0 {
+    transSystem.GiveItem(player, itemID, extra);
   }
 }
 

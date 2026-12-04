@@ -1,10 +1,11 @@
 {
-  "description": "More money and ammo from loot (x2)",
+  "description": "More money, ammo, consumables and crafting parts from loot",
   "title": "Deep loot",
   "summary": "{value} money from loot. Containers and bodies pay more.",
   "about": [
-    "Gives you extra money and extra ammo when you take them from containers, loot bags and dead enemies. The extra is added straight to your inventory.",
+    "Gives you extra money, ammo, consumables, grenades and crafting parts when you take them from containers, loot bags and dead enemies. The extra is added straight to your inventory.",
     "To see it in game, loot a container with money or ammo. The loot window shows the normal amount, but your money and ammo counters go up by more.",
+    "Weapons, clothing, cyberware, junk and quest items are never copied.",
     "The game does not tell the mod who took the loot, so it assumes it was you. Items lying on the ground, shop purchases and your stash are not affected. Safe to jack out any time. Extra money and ammo you already received stay in your inventory.",
     "This one is untested in the game. If it has no effect, turn it off and tell us."
   ],
@@ -78,6 +79,72 @@
         {
           "tone": "strong",
           "text": "You rarely run out of ammo."
+        }
+      ]
+    },
+    "item_multiplier": {
+      "type": "float",
+      "default": 1.5,
+      "min": 1.0,
+      "max": 5.0,
+      "step": 0.25,
+      "unit": "×",
+      "label": "Consumables multiplier",
+      "help": "Scales food, drinks, healing items and grenades taken from loot.",
+      "details": [
+        "Multiplies consumables and grenades you take from loot. 1.0 is the normal game.",
+        "A fraction is a chance: at 1.5, each item you take has a 50% chance of an extra copy."
+      ],
+      "preview": [
+        "Looting 2 grenades gives you {x:2} on average."
+      ],
+      "ranges": [
+        {
+          "up_to": 1.0,
+          "tone": "normal",
+          "text": "Same as the normal game."
+        },
+        {
+          "up_to": 2.0,
+          "tone": "mild",
+          "text": "A few more heals and grenades."
+        },
+        {
+          "tone": "strong",
+          "text": "You rarely run short of heals or grenades."
+        }
+      ]
+    },
+    "component_multiplier": {
+      "type": "float",
+      "default": 2.0,
+      "min": 1.0,
+      "max": 5.0,
+      "step": 0.25,
+      "unit": "×",
+      "label": "Crafting parts multiplier",
+      "help": "Scales crafting components taken from loot.",
+      "details": [
+        "Multiplies crafting components you take from loot. 1.0 is the normal game.",
+        "Components you get from dismantling are set by Salvage expert instead."
+      ],
+      "preview": [
+        "Looting 4 components gives you {x:4} on average."
+      ],
+      "ranges": [
+        {
+          "up_to": 1.0,
+          "tone": "normal",
+          "text": "Same as the normal game."
+        },
+        {
+          "up_to": 2.0,
+          "tone": "mild",
+          "text": "About twice the components from loot."
+        },
+        {
+          "tone": "strong",
+          "text": "Crafting parts stop being a limit."
         }
       ]
     }
