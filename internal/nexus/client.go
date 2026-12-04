@@ -34,6 +34,8 @@ var (
 	ErrRateLimited = userError("Nexus Mods says PatchWire has made too many requests. Try again later")
 	ErrNoKey       = errors.New("no Nexus key is stored")
 	ErrNotFound    = userError("Nexus Mods has no mod with that id")
+	// ErrNoPreview means Nexus has no content list for a file.
+	ErrNoPreview = userError("Nexus Mods has no content list for this file")
 )
 
 // userError is an error whose text is a sentence for the player, so it keeps

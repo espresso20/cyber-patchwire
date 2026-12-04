@@ -104,7 +104,7 @@ func (c *Client) ContentPreview(ctx context.Context, link string) ([]string, err
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
-		return nil, userError("Nexus Mods has no content list for this file")
+		return nil, ErrNoPreview
 	}
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxPreviewBytes+1))
 	if err != nil || len(body) > maxPreviewBytes {
