@@ -107,3 +107,14 @@ func SteamRunningArgv() []string {
 	}
 	return []string{"pgrep", "-x", "steam"}
 }
+
+// GameModeSession reports whether this runs in a gamescope session: Game Mode
+// on Bazzite, SteamOS and the Steam Deck, where a controller and touch are the
+// usual input.
+func GameModeSession() bool {
+	return config.Host == config.Linux &&
+		(Getenv("XDG_CURRENT_DESKTOP") == "gamescope" || Getenv("GAMESCOPE_WAYLAND_DISPLAY") != "")
+}
+
+// SteamRunning reports whether the Steam client runs.
+func SteamRunning() bool { return Run(SteamRunningArgv()) == nil }

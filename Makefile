@@ -21,7 +21,7 @@ WAILS ?= $(shell command -v wails || echo $(HOME)/go/bin/wails)
 APP_DIR := cmd/patchwire-app
 APP := $(APP_DIR)/build/bin/PatchWire.app
 
-.PHONY: build test lint fmt fmt-check run check app app-dev release publish redscript-linux release-linux
+.PHONY: linux-app install-linux build test lint fmt fmt-check run check app app-dev release publish redscript-linux release-linux
 
 build:
 	$(GO) build -ldflags "$(LDFLAGS)" -o $(BIN) ./cmd/patchwire
@@ -129,6 +129,22 @@ redscript-linux:
 	sh tools/redscript-linux.sh $(REDSCRIPT_VERSION) $(DIST)
 
 LINUX_TAR := $(DIST)/patchwire-cli-$(VERSION)-linux-amd64.tar.gz
+
+# linux-app builds the CLI and the desktop app for Linux into bin/. The app
+# links the system's GTK 3 and WebKitGTK 4.1 (gtk3-devel and
+# webkit2gtk4.1-devel to build). install-linux copies both to PREFIX/bin and
+# adds the app to Steam for Game Mode.
+LINUX_APP_TAGS := desktop,production,webkit2_41
+PREFIX ?= $(HOME)/.local
+
+linux-app:
+	$(GO) build -trimpath -ldflags "$(LDFLAGS)" -o bin/patchwire ./cmd/patchwire
+	$(GO) build -trimpath -tags $(LINUX_APP_TAGS) -ldflags "$(LDFLAGS)" -o bin/patchwire-app ./cmd/patchwire-app
+
+install-linux: linux-app
+	install -Dm755 bin/patchwire $(PREFIX)/bin/patchwire
+	install -Dm755 bin/patchwire-app $(PREFIX)/bin/patchwire-app
+	$(PREFIX)/bin/patchwire add-to-steam $(STEAM_FLAGS)
 
 # release-linux builds the Linux CLI (static, amd64) and packs it into dist/.
 # Like release, it wants HEAD on a clean vX.Y.Z tag.

@@ -22,6 +22,11 @@ import (
 //go:embed all:frontend/dist
 var assets embed.FS
 
+// icon is the window icon on Linux.
+//
+//go:embed linux/patchwire.png
+var icon []byte
+
 func main() {
 	if err := run(); err != nil {
 		fmt.Fprintln(os.Stderr, "Error: "+err.Error())
@@ -30,6 +35,7 @@ func main() {
 }
 
 func run() error {
+	platformSetup()
 	exe, _ := os.Executable()
 	cwd, _ := os.Getwd()
 	// A start-up failure is shown in a dialog once the window runtime is up.
@@ -41,7 +47,7 @@ func run() error {
 		be.CompatOnline = true
 		a = app.New(be)
 	}
-	return wails.Run(&options.App{
+	opts := &options.App{
 		Title:            "PatchWire",
 		Width:            1180,
 		Height:           820,
@@ -107,5 +113,7 @@ func run() error {
 				Message: "Private redscript mods for Cyberpunk 2077 on macOS.\n\nFan-made tool. Not affiliated with or endorsed by CD PROJEKT RED. Cyberpunk 2077 is a trademark of CD PROJEKT S.A.",
 			},
 		},
-	})
+	}
+	platformOptions(opts)
+	return wails.Run(opts)
 }

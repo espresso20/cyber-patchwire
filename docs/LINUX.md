@@ -22,6 +22,39 @@ mods that need a framework, which the Mac game cannot run (see Frameworks).
    `patchwire setup install-redscript --from dist/redscript-v1.0.5-linux-x86_64.zip`.
 4. Every mod starts off. Turn on the ones you want (`patchwire mods enable <name>`) and run `patchwire build`, then `patchwire launch`, or start the game from Steam.
 
+## The app in Game Mode
+
+The desktop app runs on Linux with the system's GTK 3 and WebKitGTK 4.1, which SteamOS, Bazzite and most desktops
+have. To build it you need their development files (`gtk3-devel webkit2gtk4.1-devel` on Fedora,
+`libgtk-3-dev libwebkit2gtk-4.1-dev` on Debian and Ubuntu):
+
+```sh
+make install-linux STEAM_FLAGS=--close-steam   # builds both programs, copies them to ~/.local/bin, adds the app to Steam
+```
+
+`patchwire add-to-steam` adds the app to your Steam library as a non-Steam game, with its own library art, and to the
+desktop's application menu. Steam must be closed while it writes the shortcut list (`--close-steam` closes it; in
+Game Mode Steam then starts again on its own). Run it again after moving the app: it updates the entry.
+
+Opened from Game Mode, the app takes a controller layout at 1280x720: screen tabs on top, a button bar at the bottom.
+
+| Button | Does |
+| --- | --- |
+| D-pad, left stick | move between items |
+| A | select; on a mod, go to its settings |
+| B | back; from a setting, back to the mod list |
+| X | turn the selected mod on or off |
+| Y | build |
+| Start (Menu) | launch the game |
+| LB, RB | previous, next screen |
+| View | jump to the screen tabs |
+| Right stick | scroll |
+| Steam + X | on-screen keyboard, in a text box |
+
+In Desktop Mode the app opens as a normal window; pressing a controller button switches it to the controller layout.
+Arrow keys, Enter, Escape, Page Up and Page Down work the same way with a keyboard. `PATCHWIRE_UI_SCALE=2` doubles the
+window's scale on a desktop where it looks small.
+
 ## Where things are
 
 | What | Where |

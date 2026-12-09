@@ -790,6 +790,68 @@ ol.todo li::marker { font-family: var(--font-mono); color: var(--amber); }
 .cf-block .pb-list .other { display: block; margin-top: 2px; font: 400 12.5px var(--font-mono); color: var(--dim); }
 .cf-help { margin-top: 10px; font-size: 13.5px; }
 .cf-help a { color: var(--cyan); }
+
+/* ---------- handheld (Game Mode, controller) ---------- */
+/* pad.js sets body.handheld and --pad-zoom so the page lays out at 1280x720. */
+body.handheld { zoom: var(--pad-zoom, 1); }
+.handheld .app { display: block; min-height: 0; }
+.handheld .side {
+  position: sticky; top: 0; z-index: 30; height: auto; flex-direction: row; align-items: center; gap: 18px;
+  padding: 8px 20px; border-right: 0; border-bottom: 1px solid var(--line);
+  background: #0C0D18;
+}
+.handheld .brand { width: 150px; flex: none; }
+.handheld .nav { flex-direction: row; flex: 1; gap: 4px; align-items: center; justify-content: center; }
+.handheld .nav a { padding: 9px 14px; gap: 8px; --c: 8px; }
+.handheld .nav .idx { display: none; }
+.handheld .nav .lbl { font-size: 14px; letter-spacing: .14em; }
+.handheld .nav .badge { margin-left: 2px; }
+.handheld .side-foot { display: none; }
+.handheld .pad-bump { display: inline-flex; margin: 0 8px; }
+.pad-bump { display: none; }
+.handheld main { max-width: none; padding: 0 20px 64px; }
+.handheld .strip-wrap { top: 51px; padding: 10px 0 8px; }
+.handheld .strip { padding: 8px 12px 8px 16px; }
+.handheld .screen-head { margin: 8px 0 12px; }
+.handheld .screen-head h1 { font-size: 22px; }
+.handheld .mods-grid { grid-template-columns: minmax(0, 470px) minmax(0, 1fr); gap: 16px; }
+.handheld .detail { position: sticky; top: 140px; max-height: calc(100vh - 200px); overflow-y: auto; scroll-margin-top: 0; }
+.handheld .hp-grid { grid-template-columns: 220px minmax(0, 1fr); }
+.handheld .hp-list { display: block; }
+.handheld .hp-select { display: none; }
+.handheld .mod-pick { padding: 14px 8px 14px 18px; }
+.handheld .mod-name { font-size: 16px; }
+.handheld .switch { width: 54px; height: 26px; }
+.handheld .switch::after { width: 20px; height: 20px; }
+.handheld .switch[aria-checked="true"]::after { transform: translateX(23px); }
+/* The focus is always shown: there is no pointer to say where you are. */
+.handheld :focus { outline: 3px solid var(--yellow) !important; outline-offset: 2px; }
+.handheld .cut:focus { outline: none !important; --edge: var(--yellow); --bw: 3px; filter: drop-shadow(0 0 6px rgba(252,238,10,.45)); }
+.handheld .mod-pick:focus { outline: none !important; }
+.handheld .mod-row:focus-within { --edge: var(--yellow); --bw: 3px; filter: drop-shadow(0 0 6px rgba(252,238,10,.35)); }
+.handheld .gl:hover .gt { animation: none; }
+/* Settings come straight after the description; the note and tags, which
+   need the on-screen keyboard, go to the end. */
+.handheld .detail { display: flex; flex-direction: column; }
+.handheld .detail > .mod-notes { order: 1; }
+/* Keep a focused item clear of the sticky header and the button bar. */
+.handheld * { scroll-margin-top: 150px; scroll-margin-bottom: 70px; }
+.handheld .detail * { scroll-margin-top: 16px; }
+.pad-bar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; display: flex; align-items: center; justify-content: space-between;
+  gap: 18px; padding: 8px 20px; background: rgba(10,10,18,.94); border-top: 1px solid var(--line);
+  font: 600 13px var(--font-display); letter-spacing: .08em; text-transform: uppercase; color: var(--text);
+}
+.pad-bar .pb-l, .pad-bar .pb-r { display: flex; align-items: center; gap: 20px; }
+.pad-bar .pb-r { gap: 6px; }
+.ph { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.pg {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 26px; padding: 0 4px;
+  border-radius: 50%; font: 700 13px var(--font-mono); font-style: normal; color: #fff; background: #2A2C40;
+}
+.pg-a { background: #3BA54A; } .pg-b { background: #D8312F; } .pg-x { background: #2D6FD8; } .pg-y { background: #E2B714; color: #111; }
+.pg-lb, .pg-rb, .pg-steam { border-radius: 6px; min-width: 38px; font-size: 12px; }
+.pg-d { border-radius: 6px; }
 </style>
 </head>
 <body>
@@ -1121,6 +1183,7 @@ ol.todo li::marker { font-family: var(--font-mono); color: var(--amber); }
   <div class="splash-hint">click to skip</div>
 </div>
 <script src="help.js"></script>
+<script src="pad.js"></script>
 <script>
 "use strict";
 
@@ -1251,6 +1314,7 @@ const api = (function () {
     revealLog: function (source, file) { return go().RevealLog(source, file); },
     saveSupportBundle: function () { return go().SaveSupportBundle(); },
     settingsInfo: function () { return go().SettingsInfo(); },
+    platform: function () { return go().Platform(); }, // {name, linux, gameMode}
     checkNexusMod: function (idOrURL) { return go().CheckNexusMod(idOrURL); }, // { modId, name, url, files: [{ name, version, category, sizeKb, uploaded, state, kind, reasons }], hidden }
     gameOptions: function () { return go().GameOptions(); }, // { censorNudity, unavailable }
     setCensorNudity: function (censored) { return go().SetCensorNudity(censored); },
@@ -2024,8 +2088,8 @@ if (!NO_DOM) {
   function baseName(p) { return String(p).split(/[\\/]/).pop(); }
 
   const NO_MODS_FOLDER = "No mods folder chosen yet.";
-  // The home folder shows as ~ (macOS keeps homes under /Users).
-  function shownPath(p) { return String(p || "").replace(/^\/Users\/[^\/]+/, "~"); }
+  // The home folder shows as ~ (/Users on macOS, /home or /var/home on Linux).
+  function shownPath(p) { return String(p || "").replace(/^\/(?:Users|home|var\/home)\/[^\/]+/, "~"); }
 
   function openAdd(dropped) {
     ui.panel = "add"; ui.sel = null; clearTimeout(ui.rmTimer); markNone();
@@ -3855,12 +3919,18 @@ if (!NO_DOM) {
     catch (e) { notice("Could not back up your saves after the game update. " + msgOf(e), true); }
     await refreshStatus();
     refreshBadges();
-    api.settingsInfo().then(function (info) {
+    Promise.all([api.settingsInfo(), api.platform()]).then(function (r) {
+      const info = r[0], plat = r[1] || {};
       const v = info && info.version ? String(info.version) : "";
-      if (v) $("side-ver").textContent = (/^\d/.test(v) ? "v" + v : v) + " \u00b7 macOS";
+      const name = plat.name || "macOS";
+      $("side-ver").textContent = v ? (/^\d/.test(v) ? "v" + v : v) + " \u00b7 " + name : name;
     }).catch(function () {});
     route();
   })();
+  // Game Mode (or ?handheld in a browser) gets the controller layout.
+  api.platform().then(function (p) {
+    window.PW_PAD.start(!!(p && p.gameMode) || /[?&]handheld\b/.test(location.search));
+  }).catch(function () { window.PW_PAD.start(false); });
 }
 
 if (typeof module !== "undefined") module.exports = { formatValue: formatValue, renderPreview: renderPreview, rangeFor: rangeFor, renderSummary: renderSummary, thousands: thousands, toneTag: toneTag };

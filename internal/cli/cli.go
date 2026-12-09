@@ -65,6 +65,9 @@ type App struct {
 	// GameRunning says whether the game runs, before a framework install or
 	// remove. Nil means a real process check.
 	GameRunning func() bool
+	// SteamRunning says whether Steam runs, before add-to-steam. Nil means a
+	// real process check.
+	SteamRunning func() bool
 	// Frameworks finds and downloads framework releases. Nil means GitHub.
 	Frameworks frameworks.Source
 	// Release is the redscript release to install. Zero means the pinned
@@ -137,7 +140,7 @@ func (a *App) root() *cobra.Command {
 		SilenceErrors: true,
 	}
 	root.PersistentFlags().BoolVar(&a.noColor, "no-color", false, "plain output: no colour, ASCII borders (also NO_COLOR)")
-	root.AddCommand(a.statusCmd(), a.modsCmd(), a.buildCmd(), a.launchCmd(), a.resetCmd(), a.doctorCmd(), a.setupCmd(), a.addCmd(), a.savesCmd(), a.logsCmd(), a.profileCmd(), a.nexusCmd(), a.storageCmd(), a.versionCmd(), a.compatCmd(), a.gameCmd(), a.frameworksCmd())
+	root.AddCommand(a.statusCmd(), a.modsCmd(), a.buildCmd(), a.launchCmd(), a.resetCmd(), a.doctorCmd(), a.setupCmd(), a.addCmd(), a.savesCmd(), a.logsCmd(), a.profileCmd(), a.nexusCmd(), a.storageCmd(), a.versionCmd(), a.compatCmd(), a.gameCmd(), a.frameworksCmd(), a.addToSteamCmd())
 	return root
 }
 
