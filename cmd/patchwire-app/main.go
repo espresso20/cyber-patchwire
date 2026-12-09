@@ -7,11 +7,13 @@ import (
 	"embed"
 	"fmt"
 	"os"
+	"path/filepath"
 
 	"github.com/espresso20/cyber-patchwire/internal/app"
 	"github.com/espresso20/cyber-patchwire/internal/boot"
 	"github.com/espresso20/cyber-patchwire/internal/config"
 	"github.com/espresso20/cyber-patchwire/internal/keychain"
+	"github.com/espresso20/cyber-patchwire/internal/logview"
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
@@ -30,6 +32,7 @@ func main() {
 }
 
 func run() error {
+	platformSetup()
 	exe, _ := os.Executable()
 	cwd, _ := os.Getwd()
 	// A start-up failure is shown in a dialog once the window runtime is up.
@@ -40,8 +43,9 @@ func run() error {
 		be.Keys = keychain.New()
 		be.CompatOnline = true
 		a = app.New(be)
+		a.ErrorLogPath = filepath.Join(filepath.Dir(paths.ToolLog), logview.ErrorLog)
 	}
-	return wails.Run(&options.App{
+	opts := &options.App{
 		Title:            "PatchWire",
 		Width:            1180,
 		Height:           820,
@@ -54,6 +58,7 @@ func run() error {
 		DragAndDrop: &options.DragAndDrop{EnableFileDrop: true},
 		OnStartup: func(ctx context.Context) {
 			a.Emit = func(event string, data ...any) { runtime.EventsEmit(ctx, event, data...) }
+			platformStart(ctx, a.Emit)
 			// The update helper waits for this process to exit before it swaps the app.
 			a.Quit = func() { runtime.Quit(ctx) }
 			a.PickDir = func() (string, error) {
@@ -107,5 +112,7 @@ func run() error {
 				Message: "Private redscript mods for Cyberpunk 2077 on macOS.\n\nFan-made tool. Not affiliated with or endorsed by CD PROJEKT RED. Cyberpunk 2077 is a trademark of CD PROJEKT S.A.",
 			},
 		},
-	})
+	}
+	platformOptions(opts)
+	return wails.Run(opts)
 }

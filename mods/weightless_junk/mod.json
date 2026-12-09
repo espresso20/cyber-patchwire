@@ -7,7 +7,7 @@
     "Effect on your character: you can pick up all the junk you find and sell it later without becoming overencumbered. A few menus, such as the drop or sell quantity picker, may still show the old weight, but it does not count toward your limit.",
     "Safe to jack out any time. Junk you carry counts toward your weight again after the next load."
   ],
-  "enabled": true,
+  "enabled": false,
   "settings": {
     "junk_weight": {
       "type": "float",

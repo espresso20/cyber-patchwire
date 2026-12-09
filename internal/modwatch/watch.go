@@ -63,14 +63,16 @@ func Watch(p Paths, roots func() []string, onChange func()) (func(), error) {
 		targets = append(targets, dir)
 	}
 
-	added := map[string]bool{}
+	// addDir watches dir. It adds the watch again even when dir was watched
+	// before: on Linux a folder renamed into place (a mod's staging folder)
+	// keeps its old watch, which inotify then drops after the rename, so a
+	// record of what was added would go stale. Adding a watched folder again
+	// does no harm.
 	addDir := func(dir string) {
-		if dir == "" || dir == "." || added[dir] {
+		if dir == "" || dir == "." {
 			return
 		}
-		if err := w.Add(dir); err == nil {
-			added[dir] = true
-		}
+		_ = w.Add(dir)
 	}
 	addTree := func(root string) {
 		if root == "" {

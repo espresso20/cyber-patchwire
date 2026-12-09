@@ -19,6 +19,7 @@ import (
 	"github.com/espresso20/cyber-patchwire/internal/build"
 	"github.com/espresso20/cyber-patchwire/internal/doctor"
 	"github.com/espresso20/cyber-patchwire/internal/game"
+	"github.com/espresso20/cyber-patchwire/internal/hostos"
 	"github.com/espresso20/cyber-patchwire/internal/mods"
 	"github.com/espresso20/cyber-patchwire/internal/setup"
 	"github.com/espresso20/cyber-patchwire/internal/ui"
@@ -934,7 +935,7 @@ func (m *Model) finishRun(msg doneMsg) {
 	case r.kind == opUninstall:
 		panel = m.th.Panel("Uninstall", []string{"The game is back to stock. Mods and settings are kept."}, ui.OK)
 	case r.kind == opInstall:
-		panel = m.th.Panel("Install redscript", []string{"Redscript " + setup.DefaultRelease.Version + " is installed. Preem."}, ui.OK)
+		panel = m.th.Panel("Install redscript", []string{"Redscript " + setup.PinnedRelease().Version + " is installed. Preem."}, ui.OK)
 	case r.kind == opSafe || r.kind == opBisect || r.kind == opCrash:
 		if code, ok := msg.res.(int); ok && code != 0 {
 			panel = m.th.Panel(r.title, []string{fmt.Sprintf("Finished with exit code %d.", code)}, ui.Fail)
@@ -966,14 +967,14 @@ func mainFile(m mods.Mod) string {
 }
 
 // editorArgv is the editor command for path: $VISUAL, then $EDITOR, then
-// open -t.
+// the platform's text opener (open -t on macOS).
 func editorArgv(getenv func(string) string, path string) []string {
 	for _, name := range []string{"VISUAL", "EDITOR"} {
 		if fields := strings.Fields(getenv(name)); len(fields) > 0 {
 			return append(fields, path)
 		}
 	}
-	return []string{"open", "-t", path}
+	return hostos.TextArgv(path)
 }
 
 // Run starts the app full screen and returns when the user quits.

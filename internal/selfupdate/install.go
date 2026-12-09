@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/espresso20/cyber-patchwire/internal/actionlog"
+	"github.com/espresso20/cyber-patchwire/internal/config"
 )
 
 // MaxDownload is the largest app zip PatchWire downloads.
@@ -170,6 +171,9 @@ func (in *Installer) checkRelease(rel Release) error {
 // it returns an error the work folder is already gone. When it succeeds the
 // caller owns the folder.
 func (in *Installer) Prepare(ctx context.Context, rel Release) (Prepared, error) {
+	if config.Host == config.Linux {
+		return Prepared{}, fmt.Errorf("PatchWire updates itself on macOS only. On Linux, download the new version from %s", ReleaseURL(rel.Tag))
+	}
 	if in.TeamID == "" {
 		return Prepared{}, ErrNoTeamID
 	}

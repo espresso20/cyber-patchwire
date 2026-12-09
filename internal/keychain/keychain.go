@@ -1,7 +1,8 @@
-// Package keychain keeps the Nexus personal API key in the macOS Keychain.
-// The key is a generic password with service "PatchWire" and account
+// Package keychain keeps the Nexus personal API key: in the macOS Keychain on
+// macOS, and on Linux in a file only the user can read (see File).
+// On macOS the key is a generic password with service "PatchWire" and account
 // "nexus-api-key". It is never passed on a command line and never written to a
-// file or a log. Tests use Memory, not the real Keychain.
+// log. Tests use Memory or a File in a temp folder, not the real Keychain.
 package keychain
 
 import (

@@ -23,6 +23,11 @@ import (
 	"github.com/espresso20/cyber-patchwire/internal/config"
 )
 
+// InstallEnabled is the switch a newly installed mod starts with: off, so the
+// player decides what goes into the game. An update keeps the installed mod's
+// switch. Tests that model install-then-build set it to true.
+var InstallEnabled = false
+
 // Verdict is what Inspect decided.
 type Verdict string
 
@@ -59,6 +64,9 @@ type Report struct {
 	// Reasons are plain sentences. They explain a refusal, and say what an
 	// update replaces.
 	Reasons []string `json:"reasons"`
+	// Requires names the frameworks the mod needs (Linux only), such as cet
+	// or red4ext. Installing goes ahead without them; the build warns.
+	Requires []string `json:"requires,omitempty"`
 	// OtherGame is set when the archive has no Cyberpunk path at all, so it is
 	// probably a mod for another game. Its one reason says so.
 	OtherGame bool       `json:"other_game"`
@@ -191,9 +199,10 @@ func (im *Importer) inspect(file string) (Report, *plan, error) {
 		rep.Verdict = VerdictUpdate
 		rep.Reasons = []string{fmt.Sprintf("Replaces %s %s.", replaces.Name, versionText(replaces.Version))}
 	}
+	rep.Requires = c.Requires
 	pl := &plan{wanted: c.Wanted, manifest: Manifest{
 		Schema: ManifestSchema, Name: rep.Name, Slug: rep.Slug, NexusID: rep.NexusID, Version: rep.Version,
-		Source: rep.Filename, SourceSHA256: sum, Kind: rep.Kind, Enabled: true,
+		Source: rep.Filename, SourceSHA256: sum, Kind: rep.Kind, Enabled: InstallEnabled, Requires: c.Requires,
 	}}
 	if replaces != nil {
 		pl.manifest.Enabled = replaces.Enabled
@@ -260,7 +269,10 @@ func (im *Importer) deployDest(slug string) func(stripped string) string {
 		if strings.HasPrefix(lp, "r6/scripts/") {
 			return path.Join(base, slug, stripped[len("r6/scripts/"):])
 		}
-		return path.Join(archiveTargetDir, path.Base(stripped))
+		if strings.HasSuffix(lp, ".archive") {
+			return path.Join(archiveTargetDir(), path.Base(stripped))
+		}
+		return looseDest(stripped)
 	}
 }
 

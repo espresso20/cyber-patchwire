@@ -62,7 +62,7 @@ func (a *App) gameUpdate(yes bool) error {
 	case chk.CanInstall:
 		rel := a.Release
 		if rel.URL == "" {
-			rel = setup.DefaultRelease
+			rel = setup.PinnedRelease()
 		}
 		tools := filepath.Join(a.Paths.GameDir, "engine", "tools")
 		if a.ask(yes, fmt.Sprintf("Download redscript %s from GitHub and install it into %s? [y/N] ", rel.Version, tools)) {

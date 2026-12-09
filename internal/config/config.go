@@ -48,31 +48,44 @@ func (m Mode) String() string {
 
 // Paths holds every file and folder the tool reads or writes.
 type Paths struct {
+	// Platform is the kind of game install the paths are for.
+	Platform Platform
 	// Mode says whether Repo is a repo checkout (Dev) or the data root
 	// (Installed).
 	Mode Mode
 	// Repo is the folder that holds config.local.json, staging/ and the rest of
 	// the tool's own data: the repo in Dev mode, the data root in Installed mode.
-	Repo                  string
-	GameDir               string
-	SCC                   string
-	ScriptsRoot           string
-	OwnedScripts          string
-	LegacyOwnedScripts    string
-	ScriptCache           string
-	ScriptCacheBK         string
+	Repo               string
+	GameDir            string
+	SCC                string
+	ScriptsRoot        string
+	OwnedScripts       string
+	LegacyOwnedScripts string
+	ScriptCache        string
+	ScriptCacheBK      string
+	// Dylib is scc's shared library: libscc_lib.dylib on macOS,
+	// libscc_lib.so on Linux.
 	Dylib                 string
 	OverrideArchive       string
 	LegacyOverrideArchive string
-	InfoPlist             string
-	UserData              string
-	CrashReports          string
-	ModsDir               string
+	// InfoPlist is the macOS app's Info.plist, where the game version is read.
+	// Empty on Linux.
+	InfoPlist string
+	// GameExe is the Windows game's Cyberpunk2077.exe, where the game version
+	// is read on Linux. Empty on macOS.
+	GameExe string
+	// ProtonUser is the Windows user folder in the game's Proton prefix. Empty
+	// on macOS.
+	ProtonUser   string
+	UserData     string
+	CrashReports string
+	ModsDir      string
 	// ModsFolder is where the player keeps mod downloads, from mods_folder in
 	// config.local.json. Empty when unset.
 	ModsFolder string
-	// SavesDir is the game's save folder, <UserData>/saves. PATCHWIRE_SAVES_DIR
-	// overrides it.
+	// SavesDir is the game's save folder: <UserData>/saves on macOS, Saved
+	// Games/CD Projekt Red/Cyberpunk 2077 in the Proton prefix on Linux.
+	// PATCHWIRE_SAVES_DIR overrides it.
 	SavesDir string
 	// SaveBackupsDir holds the save backups, <data root>/save-backups.
 	SaveBackupsDir string
@@ -107,8 +120,8 @@ type Paths struct {
 	// ModNotesFile keeps each mod's note and tags. It is in the state folder,
 	// never in a mod folder.
 	ModNotesFile string
-	// ArchiveDir is where loose .archive mods go, archive/Mac/mod in the game
-	// folder. ArchiveLedger records the files the build placed there.
+	// ArchiveDir is where loose .archive mods go, archive/Mac/mod (macOS) or
+	// archive/pc/mod (Linux) in the game folder. ArchiveLedger records the files the build placed there.
 	ArchiveDir     string
 	ArchiveLedger  string
 	ReportsDir     string
@@ -150,12 +163,41 @@ func BuildInstalled(root, gameDir, scc, userData, crashReports string) Paths {
 }
 
 func build(mode Mode, repo, gameDir, scc, userData, crashReports string) Paths {
+	return buildFor(Host, mode, repo, gameDir, scc, userData, crashReports)
+}
+
+// BuildFor is Build for a given platform. Tests use it to check both layouts.
+func BuildFor(platform Platform, repo, gameDir, scc, userData, crashReports string) Paths {
+	return buildFor(platform, Dev, repo, gameDir, scc, userData, crashReports)
+}
+
+func buildFor(platform Platform, mode Mode, repo, gameDir, scc, userData, crashReports string) Paths {
 	home, _ := os.UserHomeDir()
-	if userData == "" {
-		userData = filepath.Join(home, "Library", "Application Support", "CD Projekt Red", "Cyberpunk 2077")
+	archiveDir, libName := "Mac", "libscc_lib.dylib"
+	var infoPlist, gameExe, protonUser, savesDir string
+	switch platform {
+	case Linux:
+		archiveDir, libName = "pc", "libscc_lib.so"
+		gameExe = filepath.Join(gameDir, "bin", "x64", "Cyberpunk2077.exe")
+		protonUser = ProtonUser(gameDir)
+		if userData == "" {
+			userData = filepath.Join(protonUser, "AppData", "Local", "CD Projekt Red", "Cyberpunk 2077")
+			savesDir = filepath.Join(protonUser, "Saved Games", "CD Projekt Red", "Cyberpunk 2077")
+		}
+		if crashReports == "" {
+			crashReports = filepath.Join(protonUser, "AppData", "Local", "REDEngine", "ReportQueue")
+		}
+	default:
+		infoPlist = filepath.Join(gameDir, "Cyberpunk2077.app", "Contents", "Info.plist")
+		if userData == "" {
+			userData = filepath.Join(home, "Library", "Application Support", "CD Projekt Red", "Cyberpunk 2077")
+		}
+		if crashReports == "" {
+			crashReports = filepath.Join(home, "Library", "Logs", "DiagnosticReports")
+		}
 	}
-	if crashReports == "" {
-		crashReports = filepath.Join(home, "Library", "Logs", "DiagnosticReports")
+	if savesDir == "" {
+		savesDir = filepath.Join(userData, "saves")
 	}
 	if scc == "" {
 		scc = filepath.Join(gameDir, "engine", "tools", "scc")
@@ -171,6 +213,7 @@ func build(mode Mode, repo, gameDir, scc, userData, crashReports string) Paths {
 		configDir, settings = repo, filepath.Join(repo, "settings.json")
 	}
 	return Paths{
+		Platform:               platform,
 		Mode:                   mode,
 		Repo:                   repo,
 		GameDir:                gameDir,
@@ -180,15 +223,17 @@ func build(mode Mode, repo, gameDir, scc, userData, crashReports string) Paths {
 		LegacyOwnedScripts:     filepath.Join(scriptsRoot, "cp2077"),
 		ScriptCache:            filepath.Join(cacheDir, "final.redscripts"),
 		ScriptCacheBK:          filepath.Join(cacheDir, "final.redscripts.bk"),
-		Dylib:                  filepath.Join(gameDir, "engine", "tools", "libscc_lib.dylib"),
-		OverrideArchive:        filepath.Join(gameDir, "archive", "Mac", "patch", "patch_99_patchwire.archive"),
-		LegacyOverrideArchive:  filepath.Join(gameDir, "archive", "Mac", "patch", "patch_99_cp2077.archive"),
-		InfoPlist:              filepath.Join(gameDir, "Cyberpunk2077.app", "Contents", "Info.plist"),
+		Dylib:                  filepath.Join(gameDir, "engine", "tools", libName),
+		OverrideArchive:        filepath.Join(gameDir, "archive", archiveDir, "patch", "patch_99_patchwire.archive"),
+		LegacyOverrideArchive:  filepath.Join(gameDir, "archive", archiveDir, "patch", "patch_99_cp2077.archive"),
+		InfoPlist:              infoPlist,
+		GameExe:                gameExe,
+		ProtonUser:             protonUser,
 		UserData:               userData,
 		CrashReports:           crashReports,
 		ModsDir:                filepath.Join(repo, "mods"),
 		DownloadedDir:          filepath.Join(repo, "downloaded"),
-		SavesDir:               filepath.Join(userData, "saves"),
+		SavesDir:               savesDir,
 		SaveBackupsDir:         filepath.Join(repo, "save-backups"),
 		ProfilesDir:            filepath.Join(repo, "profiles"),
 		BackupSavesBeforeBuild: true,
@@ -204,7 +249,7 @@ func build(mode Mode, repo, gameDir, scc, userData, crashReports string) Paths {
 		StateFile:              filepath.Join(state, "state.json"),
 		StateDir:               state,
 		ModNotesFile:           filepath.Join(state, "mod-notes.json"),
-		ArchiveDir:             filepath.Join(gameDir, "archive", "Mac", "mod"),
+		ArchiveDir:             filepath.Join(gameDir, "archive", archiveDir, "mod"),
 		ArchiveLedger:          filepath.Join(state, "archives.json"),
 		ReportsDir:             filepath.Join(repo, "reports"),
 		LogsDir:                logs,
@@ -252,7 +297,7 @@ func Load(repo string, env Env) (Paths, error) {
 // (Installed).
 func LoadMode(mode Mode, repo string, env Env) (Paths, error) {
 	home, _ := os.UserHomeDir()
-	gameDir := filepath.Join(home, "Library", "Application Support", "Steam", "steamapps", "common", "Cyberpunk 2077")
+	gameDir := defaultGameDir(Host, home)
 	var scc, modsFolder string
 	backupSaves := true
 	nexusAuto := true
@@ -459,7 +504,8 @@ func ResolveRepo(env Env, executable, cwd string) (string, error) {
 // Resolve chooses the mode, once, at startup. A repo found by ResolveRepo
 // means Dev, and the returned root is the repo. Otherwise it is Installed and
 // the root is the data root: PATCHWIRE_HOME when set, else
-// ~/Library/Application Support/PatchWire. Resolve does no writes.
+// ~/Library/Application Support/PatchWire on macOS and
+// ~/.local/share/patchwire (XDG_DATA_HOME) on Linux. Resolve does no writes.
 func Resolve(env Env, executable, cwd string) (Mode, string, error) {
 	if repo, err := ResolveRepo(env, executable, cwd); err == nil {
 		return Dev, repo, nil
@@ -471,7 +517,7 @@ func Resolve(env Env, executable, cwd string) (Mode, string, error) {
 	if err != nil || home == "" {
 		return Installed, "", errors.New("cannot find your home folder; set PATCHWIRE_HOME to a folder for PatchWire's data")
 	}
-	return Installed, filepath.Join(home, "Library", "Application Support", "PatchWire"), nil
+	return Installed, defaultDataRoot(Host, env, home), nil
 }
 
 // walkUpForRepo walks up from start to the first folder that holds the repo's

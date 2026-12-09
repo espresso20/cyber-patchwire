@@ -14,7 +14,9 @@ import (
 	"github.com/espresso20/cyber-patchwire/internal/actionlog"
 	"github.com/espresso20/cyber-patchwire/internal/build"
 	"github.com/espresso20/cyber-patchwire/internal/config"
+	"github.com/espresso20/cyber-patchwire/internal/frameworks"
 	"github.com/espresso20/cyber-patchwire/internal/game"
+	"github.com/espresso20/cyber-patchwire/internal/hostos"
 	"github.com/espresso20/cyber-patchwire/internal/importer"
 	"github.com/espresso20/cyber-patchwire/internal/modarchive"
 	"github.com/espresso20/cyber-patchwire/internal/mods"
@@ -83,7 +85,11 @@ func Checks(p config.Paths, r Runner, steamUserdata string) ([]Check, error) {
 		add("FAIL", "game version", fmt.Sprintf(
 			"Cyberpunk updated to %s (was %s). Builds are paused. Open Setup, Game update.", pend.New, pend.Old))
 	case version == "":
-		add("WARN", "game version", "could not read CFBundleShortVersionString from Info.plist")
+		if p.Platform == config.Linux {
+			add("WARN", "game version", "could not read the version from Cyberpunk2077.exe")
+		} else {
+			add("WARN", "game version", "could not read CFBundleShortVersionString from Info.plist")
+		}
 	case stockVersion == "":
 		add("WARN", "game version", version+", no stock version recorded")
 	case version != stockVersion:
@@ -107,7 +113,10 @@ func Checks(p config.Paths, r Runner, steamUserdata string) ([]Check, error) {
 		add("FAIL", "dylib", "missing: "+p.Dylib)
 	}
 
-	if isFile(p.SCC) {
+	switch {
+	case p.Platform == config.Linux:
+		// Linux has no quarantine attribute.
+	case isFile(p.SCC):
 		rc, _, _ := r.Run([]string{"xattr", "-p", quarantineAttr, p.SCC}, 0)
 		if rc == 0 {
 			add("FAIL", "quarantine", fmt.Sprintf(
@@ -116,7 +125,7 @@ func Checks(p config.Paths, r Runner, steamUserdata string) ([]Check, error) {
 		} else {
 			add("PASS", "quarantine", "not set on scc")
 		}
-	} else {
+	default:
 		add("WARN", "quarantine", "not checked, scc is missing")
 	}
 
@@ -226,14 +235,27 @@ func Checks(p config.Paths, r Runner, steamUserdata string) ([]Check, error) {
 		add(status, label, detail)
 	}
 
-	if rc, _, _ := r.Run([]string{"pgrep", "-x", "steam_osx"}, 0); rc == 0 {
+	steamArgv := hostos.SteamRunningArgv()
+	if rc, _, _ := r.Run(steamArgv, 0); rc == 0 {
 		add("PASS", "Steam", "running")
 	} else {
-		add("WARN", "Steam", "not running (steam_osx). Start Steam before launching the game")
+		add("WARN", "Steam", "not running ("+steamArgv[len(steamArgv)-1]+"). Start Steam before launching the game")
 	}
 
 	status, detail := LaunchOptionsCheck(steamUserdata)
+	if p.Platform == config.Linux {
+		// Optional, and a switch on the Mods screen: a note, not a warning.
+		switch status {
+		case "PASS":
+			detail = "Skip start screen is on"
+		case "WARN":
+			status, detail = "INFO", "Skip start screen is off. Turn it on in Mods, or run: patchwire launch-options --skip-start-screen on --close-steam"
+		}
+	}
 	add(status, "steam launch options", detail)
+	if frameworks.Supported(p) {
+		out = append(out, frameworksCheck(p, cat.Enabled(), LaunchOptions(steamUserdata)))
+	}
 	return out, nil
 }
 
@@ -371,7 +393,7 @@ func unplacedFiles(p config.Paths) ([]unplaced, error) {
 		}
 	}
 	for _, name := range modarchive.Unplaced(p) {
-		out = append(out, unplaced{label: "archive/Mac/mod/" + name, path: filepath.Join(p.ArchiveDir, name)})
+		out = append(out, unplaced{label: archiveLabel(p) + name, path: filepath.Join(p.ArchiveDir, name)})
 	}
 	return out, nil
 }
@@ -573,4 +595,57 @@ func freeBytes(path string) (uint64, error) {
 		return 0, err
 	}
 	return st.Bavail * uint64(st.Bsize), nil
+}
+
+// LaunchOptions returns the game's launch options from every Steam
+// localconfig.vdf under userdataDir, joined by spaces. It never writes the
+// files. "" when there are none.
+func LaunchOptions(userdataDir string) string {
+	files, _ := filepath.Glob(filepath.Join(userdataDir, "*", "config", "localconfig.vdf"))
+	sort.Strings(files)
+	var all []string
+	for _, path := range files {
+		data, err := os.ReadFile(path) //nolint:gosec // Steam's own settings file
+		if err != nil {
+			continue
+		}
+		if found, options := steam.AppLaunchOptions(string(data), steam.AppID); found && options != "" {
+			all = append(all, options)
+		}
+	}
+	return strings.Join(all, " ")
+}
+
+// frameworksCheck is the Linux line for the frameworks: whether each one in
+// the game can start under Proton, and whether the enabled mods have theirs.
+func frameworksCheck(p config.Paths, enabled []mods.Mod, launchOptions string) Check {
+	problems := frameworks.LoaderProblems(p, launchOptions)
+	for _, m := range enabled {
+		if missing := frameworks.Missing(p, m.Requires); len(missing) > 0 {
+			problems = append(problems, fmt.Sprintf("'%s' needs %s. Run: patchwire frameworks install %s",
+				m.Name, strings.Join(missing, ", "), strings.Join(missing, " ")))
+		}
+	}
+	if len(problems) == 0 {
+		var have []string
+		for _, f := range frameworks.All {
+			if frameworks.Present(p, f) {
+				have = append(have, f.Name)
+			}
+		}
+		if len(have) == 0 {
+			return Check{Status: "INFO", Label: "frameworks", Detail: "none installed; none needed by the enabled mods"}
+		}
+		return Check{Status: "PASS", Label: "frameworks", Detail: strings.Join(have, ", ")}
+	}
+	return Check{Status: "WARN", Label: "frameworks", Detail: problems[0], Extra: problems[1:]}
+}
+
+// archiveLabel is the archive mod folder as the game names it, with a
+// trailing slash: archive/Mac/mod/ on macOS, archive/pc/mod/ on Linux.
+func archiveLabel(p config.Paths) string {
+	if r, err := filepath.Rel(p.GameDir, p.ArchiveDir); err == nil && !strings.HasPrefix(r, "..") {
+		return filepath.ToSlash(r) + "/"
+	}
+	return "archive/Mac/mod/"
 }

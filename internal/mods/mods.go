@@ -46,8 +46,16 @@ type Mod struct {
 	// mod.json and no settings; its files live under downloaded/<name>/.
 	Downloaded bool
 	// Archives are the loose .archive files a downloaded mod ships. The build
-	// places them in the game's archive/Mac/mod folder. Bundled mods have none.
+	// places them in the game's archive folder (archive/Mac/mod or
+	// archive/pc/mod). Bundled mods have none.
 	Archives []Archive
+	// GameFiles are the framework files a downloaded mod ships on Linux (Cyber
+	// Engine Tweaks mods, RED4ext plugins, TweakXL tweaks, ArchiveXL .xl
+	// files). The build places them at their game paths. Empty on macOS.
+	GameFiles []GameFile
+	// Requires names the frameworks the mod needs (frameworks package names:
+	// cet, red4ext, archivexl, tweakxl, codeware, mod_settings).
+	Requires []string
 	// Download is what the importer knows about a downloaded mod, for display.
 	// Nil for bundled mods.
 	Download *DownloadMeta
@@ -73,6 +81,13 @@ type DownloadMeta struct {
 	// is what the mod's files add to the game folder after a build.
 	StoredBytes int64 `json:"stored_bytes"`
 	GameBytes   int64 `json:"game_bytes"`
+}
+
+// GameFile is one framework file of a downloaded mod.
+type GameFile struct {
+	Rel    string // game-relative, slash-separated destination
+	Path   string // the stored copy under downloaded/<mod>/
+	SHA256 string // of that copy, from the manifest
 }
 
 // Archive is one .archive file of a downloaded mod.

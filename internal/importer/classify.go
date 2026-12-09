@@ -6,15 +6,29 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+
+	"github.com/espresso20/cyber-patchwire/internal/config"
+	"github.com/espresso20/cyber-patchwire/internal/gamefiles"
 )
 
 // archiveSupported says whether .archive mods may be installed. The unmodified
 // Mac game loads them from archiveTargetDir (tested in game on 2026-11-29).
 const archiveSupported = true
 
-// archiveTargetDir is where loose .archive files go, game-relative. The folder
-// is not in a stock install; the build creates it.
-const archiveTargetDir = "archive/Mac/mod"
+// archiveTargetDir is where loose .archive files go, game-relative:
+// archive/Mac/mod for the Mac game, archive/pc/mod for the Windows game on
+// Linux. The folder is not in a stock install; the build creates it.
+func archiveTargetDir() string {
+	if config.Host == config.Linux {
+		return "archive/pc/mod"
+	}
+	return "archive/Mac/mod"
+}
+
+// frameworksAllowed says whether mods that need Cyber Engine Tweaks, RED4ext,
+// ArchiveXL, TweakXL, Codeware or Mod Settings can be installed. They run on
+// the Windows game under Proton (Linux), never on the Mac game.
+func frameworksAllowed() bool { return config.Host == config.Linux }
 
 // archiveSourceDirs are the folders a mod may ship its .archive files in:
 // the Windows layout, the Mac layout, and (no folder at all) the root. All of
@@ -85,6 +99,9 @@ type classification struct {
 	// Kind and Reasons are the verdict inputs: no reasons means installable.
 	Kind    Kind
 	Reasons []string
+	// Requires names the frameworks an installable mod needs, sorted (Linux
+	// only): cet, red4ext, archivexl, tweakxl, codeware, mod_settings.
+	Requires []string
 }
 
 func lower(s string) string { return strings.ToLower(s) }
@@ -158,6 +175,19 @@ func classify(names []string, reds map[string][]byte) classification {
 
 	blockers := map[Kind][]string{}
 	var archives, scripts, unknown []string
+	// loose are framework files that go to their own game path (Linux only),
+	// with the framework each needs.
+	loose := map[string]string{}
+	frameworkFile := func(n, framework string) bool {
+		if !frameworksAllowed() {
+			return false
+		}
+		if dest := looseDest(stripped[n]); dest != "" && gamefiles.Allowed(dest) {
+			loose[n] = framework
+			return true
+		}
+		return false
+	}
 	for _, n := range names {
 		p := stripped[n]
 		if ignorable(p) {
@@ -170,13 +200,21 @@ func classify(names []string, reds map[string][]byte) classification {
 		case ext == ".asi" || ext == ".exe" || ext == ".dylib" || ext == ".so" || hasAppBundle(parts) || hasAppBundle(strings.Split(lower(n), "/")):
 			blockers[KindExecutable] = append(blockers[KindExecutable], p)
 		case ext == ".dll" || parts[0] == "red4ext":
-			blockers[KindRED4ext] = append(blockers[KindRED4ext], p)
+			if !frameworkFile(n, "red4ext") {
+				blockers[KindRED4ext] = append(blockers[KindRED4ext], p)
+			}
 		case ext == ".lua" || strings.HasPrefix(lp, "bin/x64/plugins/cyber_engine_tweaks/"):
-			blockers[KindCET] = append(blockers[KindCET], p)
+			if !frameworkFile(n, "cet") {
+				blockers[KindCET] = append(blockers[KindCET], p)
+			}
 		case ext == ".xl":
-			blockers[KindArchiveXL] = append(blockers[KindArchiveXL], p)
+			if !frameworkFile(n, "archivexl") {
+				blockers[KindArchiveXL] = append(blockers[KindArchiveXL], p)
+			}
 		case strings.HasPrefix(lp, "r6/tweaks/") || ext == ".yaml" || ext == ".yml" || ext == ".tweak":
-			blockers[KindTweakXL] = append(blockers[KindTweakXL], p)
+			if !frameworkFile(n, "tweakxl") {
+				blockers[KindTweakXL] = append(blockers[KindTweakXL], p)
+			}
 		case len(parts) >= 2 && parts[0] == "mods" && redmodRoots[parts[0]+"/"+parts[1]]:
 			blockers[KindREDmod] = append(blockers[KindREDmod], p)
 		case archiveFileName(lp):
@@ -206,11 +244,25 @@ func classify(names []string, reds map[string][]byte) classification {
 			c.Reasons = append(c.Reasons, blockerReason(k, blockers[k]))
 		}
 	}
-	if needs["codeware"] {
-		c.Reasons = append(c.Reasons, "Needs Codeware, which isn't available on the unmodified Mac game.")
+	requires := map[string]bool{}
+	for _, fw := range loose {
+		requires[fw] = true
 	}
-	if needs["modsettings"] {
-		c.Reasons = append(c.Reasons, "Needs Mod Settings, which isn't available on the unmodified Mac game.")
+	switch {
+	case frameworksAllowed():
+		if needs["codeware"] {
+			requires["codeware"] = true
+		}
+		if needs["modsettings"] {
+			requires["mod_settings"] = true
+		}
+	default:
+		if needs["codeware"] {
+			c.Reasons = append(c.Reasons, "Needs Codeware, which isn't available on the unmodified Mac game.")
+		}
+		if needs["modsettings"] {
+			c.Reasons = append(c.Reasons, "Needs Mod Settings, which isn't available on the unmodified Mac game.")
+		}
 	}
 	if len(archives) > 0 && !archiveSupported {
 		c.Reasons = append(c.Reasons, "Archive mods aren't supported yet.")
@@ -221,13 +273,15 @@ func classify(names []string, reds map[string][]byte) classification {
 	if len(unknown) > 0 {
 		c.Reasons = append(c.Reasons, "PatchWire doesn't recognise these files: "+examples(unknown)+".")
 	}
-	if len(scripts) == 0 && len(archives) == 0 && len(c.Reasons) == 0 {
+	if len(scripts) == 0 && len(archives) == 0 && len(loose) == 0 && len(c.Reasons) == 0 {
 		c.Reasons = append(c.Reasons, "Unrecognised layout: no .reds files under r6/scripts/ were found.")
 	}
 
 	switch {
 	case len(present) > 0:
 		c.Kind = present[0]
+	case len(loose) > 0:
+		c.Kind = looseKind(loose)
 	case len(scripts) > 0 && len(archives) > 0:
 		c.Kind = KindMixed
 	case len(scripts) > 0:
@@ -242,8 +296,47 @@ func classify(names []string, reds map[string][]byte) classification {
 		for _, n := range append(scripts, archives...) {
 			c.Wanted[n] = stripped[n]
 		}
+		for n := range loose {
+			c.Wanted[n] = stripped[n]
+		}
+		for fw := range requires {
+			c.Requires = append(c.Requires, fw)
+		}
+		sort.Strings(c.Requires)
 	}
 	return c
+}
+
+// looseDest is the game path of a framework file, from its path in the
+// download after the wrapper strip. An .xl file goes flat into the archive
+// folder next to the .archive files; everything else keeps its path. "" means
+// it has no place.
+func looseDest(p string) string {
+	lp := lower(p)
+	if strings.HasSuffix(lp, ".xl") {
+		if archiveFileName(strings.TrimSuffix(lp, ".xl") + ".archive") {
+			return path.Join(archiveTargetDir(), path.Base(p))
+		}
+		return ""
+	}
+	return p
+}
+
+// looseKind names a framework-only download by its most specific framework.
+func looseKind(loose map[string]string) Kind {
+	has := map[string]bool{}
+	for _, fw := range loose {
+		has[fw] = true
+	}
+	for _, k := range []struct {
+		fw   string
+		kind Kind
+	}{{"red4ext", KindRED4ext}, {"archivexl", KindArchiveXL}, {"tweakxl", KindTweakXL}, {"cet", KindCET}} {
+		if has[k.fw] {
+			return k.kind
+		}
+	}
+	return KindUnknown
 }
 
 // cyberpunkRoots are the folders a Cyberpunk 2077 mod installs into, after the

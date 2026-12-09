@@ -9,6 +9,7 @@ import (
 	"strconv"
 
 	"github.com/espresso20/cyber-patchwire/internal/config"
+	"github.com/espresso20/cyber-patchwire/internal/hostos"
 )
 
 // Command is one program and its arguments.
@@ -38,12 +39,12 @@ func Plan(choice, file string, line int, has func(name string) bool) (Command, e
 		}
 		return code(), nil
 	case config.EditorDefault:
-		return Command{Name: "open", Args: []string{"-t", file}}, nil
+		return textCommand(file), nil
 	default:
 		if has("code") {
 			return code(), nil
 		}
-		return Command{Name: "open", Args: []string{"-t", file}}, nil
+		return textCommand(file), nil
 	}
 }
 
@@ -82,3 +83,9 @@ func (o Opener) Open(choice, file string, line int) error {
 
 // userErrorf makes an error whose text is shown to the player as it is.
 func userErrorf(format string, a ...any) error { return fmt.Errorf(format, a...) }
+
+// textCommand opens file in the platform's text editor: open -t on macOS.
+func textCommand(file string) Command {
+	argv := hostos.TextArgv(file)
+	return Command{Name: argv[0], Args: argv[1:]}
+}

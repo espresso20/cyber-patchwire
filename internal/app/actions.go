@@ -107,6 +107,19 @@ func (a *App) PickModsFolder() (string, error) {
 	return dir, nil
 }
 
+// UseDownloadsFolder saves the user's Downloads folder as the mods folder,
+// for screens with no folder chooser (the controller interface).
+func (a *App) UseDownloadsFolder() (string, error) {
+	dir := importer.DefaultDownloads()
+	if st, err := os.Stat(dir); err != nil || !st.IsDir() {
+		return "", userError("There is no Downloads folder at " + dir + ".")
+	}
+	if err := a.saveModsFolder(dir); err != nil {
+		return "", err
+	}
+	return dir, nil
+}
+
 // CreateModsFolder makes ~/Downloads/Cyberpunk Mods, saves it as the mods
 // folder and returns it.
 func (a *App) CreateModsFolder() (string, error) {
@@ -136,7 +149,7 @@ func (a *App) saveModsFolder(dir string) error {
 // InstallRedscriptPreview says what InstallRedscript will download, for the
 // question before it, as the terminal app asks it.
 func (a *App) InstallRedscriptPreview() string {
-	r := setup.DefaultRelease
+	r := setup.PinnedRelease()
 	return fmt.Sprintf("This downloads redscript %s (%.1f MB) from github.com/jac3km4/redscript and unzips it into the game folder.",
 		r.Version, float64(r.Size)/1e6)
 }
@@ -154,7 +167,7 @@ func (a *App) InstallRedscript() (ActionResult, error) {
 	}
 	return ActionResult{
 		OK:     true,
-		Line:   "Redscript " + setup.DefaultRelease.Version + " is installed.",
+		Line:   "Redscript " + setup.PinnedRelease().Version + " is installed.",
 		Output: sess.lines(),
 	}, nil
 }

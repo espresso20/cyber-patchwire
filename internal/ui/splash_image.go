@@ -38,12 +38,12 @@ func ImageSplashScreen(cols, rows int) string {
 	}
 	top := max(1, (rows-(imgRows+2))/2+1)
 	left := max(1, (cols-width)/2+1)
-	tagLeft := max(1, (cols-len(splashTagline))/2+1)
+	tagLeft := max(1, (cols-len(splashTagline()))/2+1)
 
 	var sb strings.Builder
 	sb.WriteString("\x1b[?25l\x1b[2J")
 	fmt.Fprintf(&sb, "\x1b[%d;%dH", top, left)
 	sb.WriteString(iterm2Image(logoPNG, width))
-	fmt.Fprintf(&sb, "\x1b[%d;%dH\x1b[2m%s\x1b[0m", top+imgRows+1, tagLeft, splashTagline)
+	fmt.Fprintf(&sb, "\x1b[%d;%dH\x1b[2m%s\x1b[0m", top+imgRows+1, tagLeft, splashTagline())
 	return sb.String()
 }

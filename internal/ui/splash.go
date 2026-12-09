@@ -3,6 +3,8 @@ package ui
 import (
 	"strings"
 	"unicode/utf8"
+
+	"github.com/espresso20/cyber-patchwire/internal/config"
 )
 
 // splashArt is PATCHWIRE in figlet slant, one line per art row, trailing
@@ -34,8 +36,18 @@ const (
 	splashMinWidth  = 63
 	splashMinHeight = 20
 	splashPlain     = "PATCHWIRE - MOD SYSTEM FOR CYBERPUNK 2077"
-	splashSub       = " MOD SYSTEM FOR CYBERPUNK 2077 // macOS "
 )
+
+// splashSub is the line under the logo. It names the platform.
+func splashSub() string { return " MOD SYSTEM FOR CYBERPUNK 2077 // " + platformTag() + " " }
+
+// platformTag is the platform's name in the splash: macOS or Linux.
+func platformTag() string {
+	if config.Host == config.Linux {
+		return "Linux"
+	}
+	return "macOS"
+}
 
 // shiftRow adds (off > 0) or removes (off < 0) leading spaces. It never
 // removes a glyph character.
@@ -54,7 +66,7 @@ func splashSides() (int, int) {
 	for _, r := range splashRows {
 		widest = max(widest, utf8.RuneCountInString(r))
 	}
-	dashes := widest - utf8.RuneCountInString(splashSub)
+	dashes := widest - utf8.RuneCountInString(splashSub())
 	left := dashes / 2
 	return left, dashes - left
 }
@@ -120,6 +132,6 @@ func (t Theme) splashArt(frame int) string {
 		lines = append(lines, "  "+t.Bold(Primary, row))
 	}
 	left, right := splashSides()
-	lines = append(lines, "  "+t.Paint(Dim, strings.Repeat("─", left))+t.Paint(Accent, splashSub)+t.Paint(Dim, strings.Repeat("─", right)))
+	lines = append(lines, "  "+t.Paint(Dim, strings.Repeat("─", left))+t.Paint(Accent, splashSub())+t.Paint(Dim, strings.Repeat("─", right)))
 	return strings.Join(lines, "\n")
 }
