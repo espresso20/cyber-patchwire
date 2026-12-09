@@ -222,8 +222,7 @@ func redscriptStep(p config.Paths) Step {
 	s.Todo = []string{"Download redscript 1.0.2 for macOS from github.com/jac3km4/redscript/releases, " +
 		"and unzip it into the game folder so engine/tools/scc exists."}
 	if p.Platform == config.Linux {
-		s.Todo = []string{"Install a Linux build of redscript " + LinuxRelease.Version + ": run patchwire setup install-redscript, " +
-			"or build it (make redscript-linux) and run patchwire setup install-redscript --from <folder>. " +
+		s.Todo = []string{"Install the Linux build of redscript " + LinuxRelease.Version + ": run patchwire setup install-redscript. " +
 			"It goes beside the Windows scc.exe and does not replace it."}
 	}
 	s.Action = "install_redscript"

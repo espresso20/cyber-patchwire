@@ -46,14 +46,15 @@ var DefaultRelease = Release{
 }
 
 // LinuxRelease is the redscript build this tool installs on Linux. redscript
-// publishes no Linux build, so this repo's redscript-linux workflow builds scc
-// and libscc_lib.so from the redscript tag and publishes them as a release
-// here. SHA256 and Size are pinned once that release exists; until then the
-// download is refused and `setup install-redscript --from` installs a local
-// build (make redscript-linux).
+// publishes no Linux build, so tools/redscript-linux.sh builds scc and
+// libscc_lib.so from the redscript tag, and the zip is published as release
+// redscript-v<version> of this repo. `setup install-redscript --from`
+// installs a local build instead.
 var LinuxRelease = Release{
 	Version: "1.0.5",
 	URL:     "https://github.com/espresso20/cyber-patchwire/releases/download/redscript-v1.0.5/redscript-v1.0.5-linux-x86_64.zip",
+	SHA256:  "7ebf15e6c091a7b9c028c2280849c51f3b4bf8e27b5e51235087a86b06410866",
+	Size:    2301844,
 	Lib:     "libscc_lib.so",
 }
 

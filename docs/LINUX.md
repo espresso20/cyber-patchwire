@@ -14,16 +14,13 @@ mods that need a framework, which the Mac game cannot run (see Frameworks).
    on your PATH (for example `~/.local/bin`).
 2. Run `patchwire setup`. It finds the game in every Steam library, including an SD card or a second drive, and
    lists what is left to do.
-3. Install the redscript compiler. redscript publishes no Linux build, so PatchWire uses one built from redscript's
-   own source:
-   - `make redscript-linux` in a checkout builds `dist/redscript-v1.0.5-linux-x86_64.zip`. It needs Rust and
-     libclang (`clang-devel` on Fedora, `libclang-dev` on Debian and Ubuntu).
-   - `patchwire setup install-redscript --from dist/redscript-v1.0.5-linux-x86_64.zip` puts `scc` and
-     `libscc_lib.so` in the game's `engine/tools`. They sit beside the Windows `scc.exe`, if you have one, and do
-     not replace it.
-   - Once this repo publishes the `redscript-v1.0.5` release, `patchwire setup install-redscript` with no `--from`
-     downloads it and checks its sha256.
-4. Pick your mods and run `patchwire build`, then `patchwire launch`, or start the game from Steam.
+3. Run `patchwire setup install-redscript`. redscript publishes no Linux build, so this downloads one built from
+   redscript's own source (release `redscript-v1.0.5` of this repo), checks its sha256, and puts `scc` and
+   `libscc_lib.so` in the game's `engine/tools`. They sit beside the Windows `scc.exe`, if you have one, and do not
+   replace it. To use your own build instead: `make redscript-linux` (needs Rust and libclang: `clang-devel` on
+   Fedora, `libclang-dev` on Debian and Ubuntu), then
+   `patchwire setup install-redscript --from dist/redscript-v1.0.5-linux-x86_64.zip`.
+4. Every mod starts off. Turn on the ones you want (`patchwire mods enable <name>`) and run `patchwire build`, then `patchwire launch`, or start the game from Steam.
 
 ## Where things are
 
