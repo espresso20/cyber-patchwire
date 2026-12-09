@@ -258,7 +258,8 @@
     });
     if (!r.problems || !r.problems.length) kids.push(h("div", { class: "lines", text: (r.output || []).slice(-40).join("\n") }));
     const err = (r.error || "") + " " + (r.output || []).join(" ");
-    if (/scc|redscript|compiler/i.test(err)) kids.unshift(h("div", { class: "why fail" }, h("b", { text: "How to fix" }), "The script compiler is missing or did not run. Open Setup, choose redscript compiler, and Install redscript. Then build again."));
+    if (/red4ext\/plugins\//.test(r.error || "")) kids.unshift(h("div", { class: "why fail" }, h("b", { text: "A framework is broken, not your mods" }), "Script mods all compile together, so one framework whose scripts do not compile stops every build. Remove it on the Frameworks screen, then build again."));
+    else if (/scc not found|could not run scc|no such file.*scc/i.test(err)) kids.unshift(h("div", { class: "why fail" }, h("b", { text: "How to fix" }), "The script compiler is missing or did not run. Open Setup, choose redscript compiler, and Install redscript. Then build again."));
     kids.push(h("p", { class: "hint", text: "This is saved in errors.log: Logs, Activity." }));
     return info(title, kids);
   }

@@ -823,11 +823,14 @@ func failureText(res build.Result, output []string) string {
 		text = fmt.Sprintf("The build failed with %s.", plural(*res.Errors, "error"))
 	}
 	var detail []string
+	for _, f := range res.FrameworkFaults {
+		detail = append(detail, f.Sentence)
+	}
 	for _, pr := range res.Problems {
 		detail = append(detail, pr.Sentence)
 	}
 	for _, l := range output {
-		if len(res.Problems) > 0 {
+		if len(res.Problems) > 0 || len(res.FrameworkFaults) > 0 {
 			break
 		}
 		if strings.Contains(l, "ERROR") || strings.Contains(strings.ToLower(l), "error") {

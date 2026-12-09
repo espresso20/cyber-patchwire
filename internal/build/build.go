@@ -61,6 +61,8 @@ type Result struct {
 	Attributed map[string][]string
 	// Problems are the compiler errors that name a mod, as sentences.
 	Problems []Problem
+	// FrameworkFaults are frameworks whose own scripts failed to compile.
+	FrameworkFaults []FrameworkFault
 	// Conflicts are the script conflicts found before the compile.
 	Conflicts []scriptscan.Conflict
 	Enabled   []string
@@ -308,13 +310,19 @@ func run(p config.Paths, opts Options) (Result, error) {
 		found := attribute(out.Output, p.OwnedScripts, names)
 		result.Attributed = found
 		result.Problems = Explain(out.Output, p.OwnedScripts, scripted)
+		result.FrameworkFaults = FrameworkFaults(out.Output)
 		if out.TimedOut {
 			notify(fmt.Sprintf("scc timed out after %d s.", config.BuildTimeoutSeconds))
 		} else {
 			notify(fmt.Sprintf("scc exited with code %d.", out.ExitCode))
 		}
+		for _, f := range result.FrameworkFaults {
+			notify(f.Sentence)
+		}
 		printProblems(result.Problems, notify)
-		printAttribution(found, notify)
+		if len(found) > 0 || len(result.FrameworkFaults) == 0 {
+			printAttribution(found, notify)
+		}
 		if err := RestoreStock(p, st); err != nil {
 			result.Notes = append(result.Notes, "Stock cache could not be restored: "+err.Error())
 			notify(result.Notes[len(result.Notes)-1])
@@ -576,7 +584,20 @@ func attribute(output, ownedPath string, enabled []string) map[string][]string {
 		want[n] = true
 	}
 	found := map[string][]string{}
+	// scc lists every file it compiles under "Compiling N files:", which
+	// names every mod: those lines are not errors.
+	inList := false
 	for _, line := range strings.Split(output, "\n") {
+		if strings.Contains(line, "Compiling ") && strings.HasSuffix(strings.TrimSpace(line), "files:") {
+			inList = true
+			continue
+		}
+		if inList {
+			if !strings.HasPrefix(strings.TrimSpace(line), "[") {
+				continue
+			}
+			inList = false
+		}
 		seen := map[string]bool{}
 		var names []string
 		for _, m := range pattern.FindAllStringSubmatch(line, -1) {
