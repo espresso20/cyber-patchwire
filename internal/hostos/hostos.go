@@ -98,3 +98,12 @@ func OpenURL(url string) error { return Run(URLArgv(url)) }
 
 // GameRunning reports whether the game process exists.
 func GameRunning() bool { return Run(GameRunningArgv()) == nil }
+
+// SteamRunningArgv asks pgrep for the Steam client: steam_osx on macOS, steam
+// on Linux.
+func SteamRunningArgv() []string {
+	if config.Host != config.Linux {
+		return []string{"pgrep", "-x", "steam_osx"}
+	}
+	return []string{"pgrep", "-x", "steam"}
+}

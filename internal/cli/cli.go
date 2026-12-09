@@ -19,6 +19,7 @@ import (
 	"github.com/espresso20/cyber-patchwire/internal/build"
 	"github.com/espresso20/cyber-patchwire/internal/config"
 	"github.com/espresso20/cyber-patchwire/internal/doctor"
+	"github.com/espresso20/cyber-patchwire/internal/frameworks"
 	"github.com/espresso20/cyber-patchwire/internal/game"
 	"github.com/espresso20/cyber-patchwire/internal/hostos"
 	"github.com/espresso20/cyber-patchwire/internal/importer"
@@ -61,6 +62,11 @@ type App struct {
 	// Latest reads the newest redscript release for setup game-update. Nil
 	// means GitHub.
 	Latest setup.LatestFetcher
+	// GameRunning says whether the game runs, before a framework install or
+	// remove. Nil means a real process check.
+	GameRunning func() bool
+	// Frameworks finds and downloads framework releases. Nil means GitHub.
+	Frameworks frameworks.Source
 	// Release is the redscript release to install. Zero means the pinned
 	// setup.PinnedRelease().
 	Release setup.Release
@@ -131,7 +137,7 @@ func (a *App) root() *cobra.Command {
 		SilenceErrors: true,
 	}
 	root.PersistentFlags().BoolVar(&a.noColor, "no-color", false, "plain output: no colour, ASCII borders (also NO_COLOR)")
-	root.AddCommand(a.statusCmd(), a.modsCmd(), a.buildCmd(), a.launchCmd(), a.resetCmd(), a.doctorCmd(), a.setupCmd(), a.addCmd(), a.savesCmd(), a.logsCmd(), a.profileCmd(), a.nexusCmd(), a.storageCmd(), a.versionCmd(), a.compatCmd(), a.gameCmd())
+	root.AddCommand(a.statusCmd(), a.modsCmd(), a.buildCmd(), a.launchCmd(), a.resetCmd(), a.doctorCmd(), a.setupCmd(), a.addCmd(), a.savesCmd(), a.logsCmd(), a.profileCmd(), a.nexusCmd(), a.storageCmd(), a.versionCmd(), a.compatCmd(), a.gameCmd(), a.frameworksCmd())
 	return root
 }
 

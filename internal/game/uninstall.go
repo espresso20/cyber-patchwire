@@ -11,6 +11,7 @@ import (
 	"github.com/espresso20/cyber-patchwire/internal/actionlog"
 	"github.com/espresso20/cyber-patchwire/internal/build"
 	"github.com/espresso20/cyber-patchwire/internal/config"
+	"github.com/espresso20/cyber-patchwire/internal/gamefiles"
 	"github.com/espresso20/cyber-patchwire/internal/hostos"
 	"github.com/espresso20/cyber-patchwire/internal/modarchive"
 	"github.com/espresso20/cyber-patchwire/internal/state"
@@ -80,6 +81,11 @@ func Uninstall(p config.Paths, opts UninstallOptions) error {
 		done(p.OwnedScripts)
 	}
 	gone, err := modarchive.RemoveOwned(p, notify)
+	touched = append(touched, gone...)
+	if err != nil {
+		return fail(err)
+	}
+	gone, err = gamefiles.RemoveOwned(p, notify)
 	touched = append(touched, gone...)
 	if err != nil {
 		return fail(err)
@@ -200,6 +206,9 @@ func UninstallPreview(p config.Paths) []string {
 	}
 	if owned := modarchive.Owned(p); len(owned) > 0 {
 		lines = append(lines, "Delete the archive files PatchWire placed in "+p.ArchiveDir+": "+strings.Join(owned, ", ")+".")
+	}
+	if owned := gamefiles.Owned(p); len(owned) > 0 {
+		lines = append(lines, "Delete the framework mod files PatchWire placed in the game: "+strings.Join(owned, ", ")+".")
 	}
 	if isFile(p.ScriptCacheBK) {
 		lines = append(lines, "Delete "+p.ScriptCacheBK+".")

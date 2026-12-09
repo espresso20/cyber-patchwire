@@ -15,6 +15,8 @@ import (
 
 	"github.com/espresso20/cyber-patchwire/internal/actionlog"
 	"github.com/espresso20/cyber-patchwire/internal/config"
+	"github.com/espresso20/cyber-patchwire/internal/frameworks"
+	"github.com/espresso20/cyber-patchwire/internal/gamefiles"
 	"github.com/espresso20/cyber-patchwire/internal/importer"
 	"github.com/espresso20/cyber-patchwire/internal/modarchive"
 	"github.com/espresso20/cyber-patchwire/internal/mods"
@@ -182,6 +184,9 @@ func run(p config.Paths, opts Options) (Result, error) {
 	for _, w := range set.warnings {
 		notify(w)
 	}
+	for _, w := range frameworkWarnings(p, set.enabled) {
+		notify(w)
+	}
 	enabled, scripted, names, signature := set.enabled, set.scripted, set.names, set.signature
 
 	currentCache, err := sha256OrEmpty(p.ScriptCache)
@@ -238,6 +243,13 @@ func run(p config.Paths, opts Options) (Result, error) {
 	}
 	if archivesChanged {
 		touched = append(touched, p.ArchiveDir, p.ArchiveLedger)
+	}
+	filesChanged, err := gamefiles.Deploy(p, enabled, notify)
+	if err != nil {
+		return Result{}, err
+	}
+	if filesChanged {
+		touched = append(touched, p.GameDir)
 	}
 
 	result := Result{Status: "ok", Enabled: names, Conflicts: report.Conflicts}
@@ -377,8 +389,29 @@ func discoverMods(p config.Paths, zeroMods bool) (modSet, error) {
 		for _, a := range m.Archives {
 			set.signature["archive:"+strings.ToLower(a.Name)] = a.SHA256
 		}
+		// Framework files likewise, under their own prefix.
+		for _, f := range m.GameFiles {
+			set.signature["file:"+strings.ToLower(f.Rel)] = f.SHA256
+		}
 	}
 	return set, nil
+}
+
+// frameworkWarnings says which enabled mods need a framework that is not in
+// the game. The build goes on: the mod's files are placed, and it starts
+// working once the framework is installed.
+func frameworkWarnings(p config.Paths, enabled []mods.Mod) []string {
+	var out []string
+	for _, m := range enabled {
+		if len(m.Requires) == 0 {
+			continue
+		}
+		if missing := frameworks.Missing(p, m.Requires); len(missing) > 0 {
+			out = append(out, fmt.Sprintf("'%s' needs %s, which the game does not have yet. Run: patchwire frameworks install %s",
+				m.Name, strings.Join(missing, ", "), strings.Join(missing, " ")))
+		}
+	}
+	return out
 }
 
 // WouldRebuild reports whether the next build would not be skipped, using the

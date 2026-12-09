@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/espresso20/cyber-patchwire/internal/config"
+	"github.com/espresso20/cyber-patchwire/internal/gamefiles"
 	"github.com/espresso20/cyber-patchwire/internal/mods"
 	"github.com/espresso20/cyber-patchwire/internal/storage"
 )
@@ -63,7 +64,17 @@ func (im *Importer) toMod(m Manifest) (mods.Mod, error) {
 	dir := im.dir(m.Slug)
 	var reds []string
 	var archives []mods.Archive
+	var gameFiles []mods.GameFile
 	for _, f := range m.Files {
+		if gamefiles.Allowed(f.Dest) {
+			src := filepath.Join(dir, filepath.FromSlash(f.Path))
+			info, err := os.Stat(src)
+			if err != nil || info.Size() != f.Size {
+				return mods.Mod{}, fmt.Errorf("the stored file %s is missing or changed", f.Path)
+			}
+			gameFiles = append(gameFiles, mods.GameFile{Rel: f.Dest, Path: src, SHA256: f.SHA256})
+			continue
+		}
 		if strings.EqualFold(path.Ext(f.Path), ".archive") {
 			src := filepath.Join(dir, filepath.FromSlash(f.Path))
 			info, err := os.Stat(src)
@@ -81,8 +92,8 @@ func (im *Importer) toMod(m Manifest) (mods.Mod, error) {
 		}
 		reds = append(reds, f.Path[len(redsRoot)+1:])
 	}
-	if len(reds) == 0 && len(archives) == 0 {
-		return mods.Mod{}, errors.New("no .reds or .archive files are stored")
+	if len(reds) == 0 && len(archives) == 0 && len(gameFiles) == 0 {
+		return mods.Mod{}, errors.New("no .reds, .archive or framework files are stored")
 	}
 	title := m.Name
 	if title == "" {
@@ -92,6 +103,8 @@ func (im *Importer) toMod(m Manifest) (mods.Mod, error) {
 	if err != nil {
 		return mods.Mod{}, err
 	}
+	mod.GameFiles = gameFiles
+	mod.Requires = m.Requires
 	meta := &mods.DownloadMeta{
 		Version: m.Version, NexusID: m.NexusID, Kind: string(m.Kind), Source: m.Source,
 		InstalledAt: m.InstalledAt, Files: make([]mods.DownloadFile, 0, len(m.Files)),
