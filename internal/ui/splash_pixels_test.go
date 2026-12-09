@@ -136,7 +136,7 @@ func TestIterm2Image(t *testing.T) {
 
 func TestImageSplashScreen(t *testing.T) {
 	s := ImageSplashScreen(120, 40)
-	if !strings.Contains(s, "\x1b]1337;File=inline=1;size=") || !strings.Contains(s, splashTagline) || !strings.Contains(s, "width=112;") {
+	if !strings.Contains(s, "\x1b]1337;File=inline=1;size=") || !strings.Contains(s, splashTagline()) || !strings.Contains(s, "width=112;") {
 		t.Fatalf("unexpected screen sequence start: %.120q", s)
 	}
 }

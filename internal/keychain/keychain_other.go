@@ -1,4 +1,4 @@
-//go:build !(darwin && cgo)
+//go:build !(darwin && cgo) && !linux
 
 package keychain
 
@@ -16,3 +16,6 @@ func (unsupported) Delete() error         { return errUnsupported }
 // New returns a Store that refuses everything, for builds without the macOS
 // Security framework.
 func New() Store { return unsupported{} }
+
+// Where names the place the key is kept, for help texts.
+func Where() string { return "the macOS Keychain" }

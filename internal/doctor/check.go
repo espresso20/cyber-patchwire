@@ -107,7 +107,10 @@ func Checks(p config.Paths, r Runner, steamUserdata string) ([]Check, error) {
 		add("FAIL", "dylib", "missing: "+p.Dylib)
 	}
 
-	if isFile(p.SCC) {
+	switch {
+	case p.Platform == config.Linux:
+		// Linux has no quarantine attribute.
+	case isFile(p.SCC):
 		rc, _, _ := r.Run([]string{"xattr", "-p", quarantineAttr, p.SCC}, 0)
 		if rc == 0 {
 			add("FAIL", "quarantine", fmt.Sprintf(
@@ -116,7 +119,7 @@ func Checks(p config.Paths, r Runner, steamUserdata string) ([]Check, error) {
 		} else {
 			add("PASS", "quarantine", "not set on scc")
 		}
-	} else {
+	default:
 		add("WARN", "quarantine", "not checked, scc is missing")
 	}
 

@@ -5,13 +5,13 @@ package game
 import (
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 
 	"github.com/espresso20/cyber-patchwire/internal/actionlog"
 	"github.com/espresso20/cyber-patchwire/internal/build"
 	"github.com/espresso20/cyber-patchwire/internal/config"
+	"github.com/espresso20/cyber-patchwire/internal/hostos"
 	"github.com/espresso20/cyber-patchwire/internal/modarchive"
 	"github.com/espresso20/cyber-patchwire/internal/state"
 )
@@ -25,9 +25,9 @@ type Opener interface {
 // OpenCommand runs "open <url>".
 type OpenCommand struct{}
 
-// Open runs the macOS open command.
+// Open opens the URL: the open command on macOS, steam or xdg-open on Linux.
 func (OpenCommand) Open(url string) error {
-	return exec.Command("open", url).Run()
+	return hostos.OpenURL(url)
 }
 
 // EffectiveStock reads the stock record without writing. A backup that state

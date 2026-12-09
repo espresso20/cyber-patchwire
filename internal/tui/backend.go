@@ -218,7 +218,7 @@ func (r *Real) userdata() string {
 		return r.SteamUserdata
 	}
 	home, _ := userHome()
-	return filepath.Join(home, "Library", "Application Support", "Steam", "userdata")
+	return config.SteamUserdata(config.Host, home)
 }
 
 // Checks implements Backend.
@@ -348,7 +348,7 @@ func (r *Real) InstallRedscript(s Session) error {
 	if runner == nil {
 		runner = doctor.ExecRunner{}
 	}
-	return setup.InstallRedscript(r.P, setup.DefaultRelease, dl, runner, s.Say)
+	return setup.InstallRedscript(r.P, setup.PinnedRelease(), dl, runner, s.Say)
 }
 
 // CopyText implements Backend by piping text to pbcopy.

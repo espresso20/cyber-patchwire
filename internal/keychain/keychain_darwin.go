@@ -163,3 +163,6 @@ func (System) Delete() error {
 
 // New returns the real Keychain.
 func New() Store { return System{} }
+
+// Where names the place the key is kept, for help texts.
+func Where() string { return "the macOS Keychain" }

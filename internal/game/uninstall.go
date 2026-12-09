@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -12,6 +11,7 @@ import (
 	"github.com/espresso20/cyber-patchwire/internal/actionlog"
 	"github.com/espresso20/cyber-patchwire/internal/build"
 	"github.com/espresso20/cyber-patchwire/internal/config"
+	"github.com/espresso20/cyber-patchwire/internal/hostos"
 	"github.com/espresso20/cyber-patchwire/internal/modarchive"
 	"github.com/espresso20/cyber-patchwire/internal/state"
 )
@@ -157,10 +157,10 @@ func Uninstall(p config.Paths, opts UninstallOptions) error {
 // pgrep for real; pgrep exits 0 only when it finds a match.
 func gameRunning(runner Runner) bool {
 	if runner != nil {
-		rc, _, _ := runner.Run([]string{"pgrep", "-x", "Cyberpunk2077"}, 0)
+		rc, _, _ := runner.Run(hostos.GameRunningArgv(), 0)
 		return rc == 0
 	}
-	return exec.Command("pgrep", "-x", "Cyberpunk2077").Run() == nil
+	return hostos.GameRunning()
 }
 
 // userError is an error whose text is a sentence for the user. Its text is

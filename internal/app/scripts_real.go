@@ -1,9 +1,8 @@
 package app
 
 import (
-	"os/exec"
-
 	"github.com/espresso20/cyber-patchwire/internal/config"
+	"github.com/espresso20/cyber-patchwire/internal/hostos"
 )
 
 // ScriptEditor implements Backend.
@@ -29,7 +28,7 @@ func (r *Real) RevealPath(path string) error {
 	if r.Reveal != nil {
 		return r.Reveal(path)
 	}
-	return exec.Command("open", "-R", path).Run() //nolint:gosec // fixed command, path from the mods list
+	return hostos.Reveal(path)
 }
 
 func (u unavailable) NewMod(string, string) error    { return u.err }

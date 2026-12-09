@@ -136,7 +136,7 @@ func (a *App) saveModsFolder(dir string) error {
 // InstallRedscriptPreview says what InstallRedscript will download, for the
 // question before it, as the terminal app asks it.
 func (a *App) InstallRedscriptPreview() string {
-	r := setup.DefaultRelease
+	r := setup.PinnedRelease()
 	return fmt.Sprintf("This downloads redscript %s (%.1f MB) from github.com/jac3km4/redscript and unzips it into the game folder.",
 		r.Version, float64(r.Size)/1e6)
 }
@@ -154,7 +154,7 @@ func (a *App) InstallRedscript() (ActionResult, error) {
 	}
 	return ActionResult{
 		OK:     true,
-		Line:   "Redscript " + setup.DefaultRelease.Version + " is installed.",
+		Line:   "Redscript " + setup.PinnedRelease().Version + " is installed.",
 		Output: sess.lines(),
 	}, nil
 }

@@ -12,6 +12,7 @@ import (
 	"golang.org/x/term"
 
 	"github.com/espresso20/cyber-patchwire/internal/importer"
+	"github.com/espresso20/cyber-patchwire/internal/keychain"
 	"github.com/espresso20/cyber-patchwire/internal/nexus"
 	"github.com/espresso20/cyber-patchwire/internal/saves"
 	"github.com/espresso20/cyber-patchwire/internal/storage"
@@ -40,7 +41,7 @@ func (a *App) nexusCmd() *cobra.Command {
 	}
 	key := &cobra.Command{
 		Use:   "key",
-		Short: "store or remove your Nexus personal API key in the macOS Keychain",
+		Short: "store or remove your Nexus personal API key in " + keychain.Where(),
 		Args:  cobra.NoArgs,
 	}
 	key.AddCommand(
@@ -48,7 +49,7 @@ func (a *App) nexusCmd() *cobra.Command {
 			Use:   "set",
 			Short: "read a key from standard input, check it with Nexus Mods and store it",
 			Long: "Reads the key from standard input without showing it, so it never appears on a command line. " +
-				"The key is checked with Nexus Mods and stored in the macOS Keychain only when Nexus accepts it.",
+				"The key is checked with Nexus Mods and stored in " + keychain.Where() + " only when Nexus accepts it.",
 			Args: cobra.NoArgs,
 			RunE: func(*cobra.Command, []string) error { return a.nexusKeySet() },
 		},

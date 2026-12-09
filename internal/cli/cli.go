@@ -20,6 +20,7 @@ import (
 	"github.com/espresso20/cyber-patchwire/internal/config"
 	"github.com/espresso20/cyber-patchwire/internal/doctor"
 	"github.com/espresso20/cyber-patchwire/internal/game"
+	"github.com/espresso20/cyber-patchwire/internal/hostos"
 	"github.com/espresso20/cyber-patchwire/internal/importer"
 	"github.com/espresso20/cyber-patchwire/internal/keychain"
 	"github.com/espresso20/cyber-patchwire/internal/modarchive"
@@ -61,7 +62,7 @@ type App struct {
 	// means GitHub.
 	Latest setup.LatestFetcher
 	// Release is the redscript release to install. Zero means the pinned
-	// setup.DefaultRelease.
+	// setup.PinnedRelease().
 	Release setup.Release
 	// SavesRunning says whether the game runs, for saves restore. Nil means a
 	// real process check.
@@ -124,8 +125,8 @@ func (a *App) Run(args []string) int {
 func (a *App) root() *cobra.Command {
 	root := &cobra.Command{
 		Use:           "patchwire",
-		Short:         "Build private redscript mods into Cyberpunk 2077 (macOS)",
-		Long:          "Build private redscript mods into Cyberpunk 2077 (macOS). Run a command below.",
+		Short:         "Build private redscript mods into Cyberpunk 2077 (" + config.Host.Label() + ")",
+		Long:          "Build private redscript mods into Cyberpunk 2077 (" + config.Host.Label() + "). Run a command below.",
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}
@@ -228,7 +229,7 @@ func (a *App) doctorEnv() doctor.Env {
 	userdata := a.SteamUserdata
 	if userdata == "" {
 		home, _ := os.UserHomeDir()
-		userdata = filepath.Join(home, "Library", "Application Support", "Steam", "userdata")
+		userdata = config.SteamUserdata(config.Host, home)
 	}
 	return doctor.Env{
 		Runner:        a.Runner,
@@ -632,7 +633,7 @@ func (a *App) openEditor(path string) error {
 			return runCommand(append(fields, path))
 		}
 	}
-	return runCommand([]string{"open", "-t", path})
+	return runCommand(hostos.TextArgv(path))
 }
 
 func runCommand(argv []string) error {
