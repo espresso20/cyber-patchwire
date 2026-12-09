@@ -131,8 +131,8 @@ func (a *App) Run(args []string) int {
 func (a *App) root() *cobra.Command {
 	root := &cobra.Command{
 		Use:           "patchwire",
-		Short:         "Build private redscript mods into Cyberpunk 2077 (" + config.Host.Label() + ")",
-		Long:          "Build private redscript mods into Cyberpunk 2077 (" + config.Host.Label() + "). Run a command below.",
+		Short:         "Build private redscript mods into Cyberpunk 2077 on " + config.Host.Label(),
+		Long:          "Build private redscript mods into Cyberpunk 2077 on " + config.Host.Label() + ". Run a command below.",
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}

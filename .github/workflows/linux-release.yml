@@ -1,0 +1,62 @@
+# Builds the Linux files and attaches them to GitHub releases. It runs only
+# when started by hand (Actions > linux-release > Run workflow).
+#
+#   redscript: builds scc and libscc_lib.so from the redscript tag and
+#     publishes them as release redscript-v<version> of this repo. After the
+#     first run, pin the zip's sha256 and size in setup.LinuxRelease.
+#   cli: builds the Linux CLI for an existing vX.Y.Z release and uploads
+#     patchwire-cli-<tag>-linux-amd64.tar.gz to it.
+name: linux-release
+
+on:
+  workflow_dispatch:
+    inputs:
+      what:
+        description: "redscript or cli"
+        required: true
+        default: cli
+        type: choice
+        options: [cli, redscript]
+      version:
+        description: "cli: the release tag (v1.2.3). redscript: the redscript version (1.0.5)."
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  redscript:
+    if: inputs.what == 'redscript'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libclang-dev zip
+      - run: sh tools/redscript-linux.sh "${{ inputs.version }}" dist
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ inputs.version }}
+        run: |
+          zip="dist/redscript-v$V-linux-x86_64.zip"
+          sum=$(sha256sum "$zip" | cut -d' ' -f1)
+          size=$(stat -c %s "$zip")
+          gh release create "redscript-v$V" "$zip" --title "redscript $V for Linux" \
+            --notes "scc and libscc_lib.so built from jac3km4/redscript v$V for PatchWire on Linux. sha256 $sum, $size bytes."
+          echo "Pin in setup.LinuxRelease: SHA256 $sum, Size $size" >> "$GITHUB_STEP_SUMMARY"
+
+  cli:
+    if: inputs.what == 'cli'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.version }}
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26"
+      - run: make release-linux
+      - name: Upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ inputs.version }}" dist/patchwire-cli-${{ inputs.version }}-linux-amd64.tar.gz

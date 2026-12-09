@@ -21,7 +21,7 @@ WAILS ?= $(shell command -v wails || echo $(HOME)/go/bin/wails)
 APP_DIR := cmd/patchwire-app
 APP := $(APP_DIR)/build/bin/PatchWire.app
 
-.PHONY: build test lint fmt fmt-check run check app app-dev release publish
+.PHONY: build test lint fmt fmt-check run check app app-dev release publish redscript-linux release-linux
 
 build:
 	$(GO) build -ldflags "$(LDFLAGS)" -o $(BIN) ./cmd/patchwire
@@ -115,3 +115,27 @@ release:
 # only after you answer y. See tools/publish.sh.
 publish:
 	@sh tools/publish.sh $(DIST)
+
+# --- Linux -----------------------------------------------------------------
+# PatchWire runs on Linux too, for the Windows game under Steam's Proton
+# (docs/LINUX.md). `make build` and `make check` work there as they are.
+
+# The redscript version the Linux build installs (setup.LinuxRelease).
+REDSCRIPT_VERSION ?= 1.0.5
+
+# redscript-linux builds scc and libscc_lib.so from the redscript tag and zips
+# them into dist/. Needs Rust and libclang.
+redscript-linux:
+	sh tools/redscript-linux.sh $(REDSCRIPT_VERSION) $(DIST)
+
+LINUX_TAR := $(DIST)/patchwire-cli-$(VERSION)-linux-amd64.tar.gz
+
+# release-linux builds the Linux CLI (static, amd64) and packs it into dist/.
+# Like release, it wants HEAD on a clean vX.Y.Z tag.
+release-linux:
+	@sh tools/release-guard.sh "$(VERSION)" $(APP_DIR)/wails.json
+	mkdir -p $(DIST)
+	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 $(GO) build -trimpath -ldflags "$(LDFLAGS)" -o $(DIST)/linux/patchwire ./cmd/patchwire
+	tar -C $(DIST)/linux -czf $(LINUX_TAR) patchwire
+	rm -rf $(DIST)/linux
+	sha256sum $(LINUX_TAR)
