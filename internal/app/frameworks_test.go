@@ -123,6 +123,13 @@ func TestFrameworkListNeeded(t *testing.T) {
 
 func TestInstallFrameworksNoNamesInstallsWhatModsNeed(t *testing.T) {
 	h := newFrameworkApp(t)
+	reg := frameworks.PrefixUserReg(h.p)
+	if err := os.MkdirAll(filepath.Dir(reg), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(reg, []byte("WINE REGISTRY Version 2\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	res, err := h.a.InstallFrameworks(nil)
 	if err != nil {
 		t.Fatal(err)
@@ -130,7 +137,7 @@ func TestInstallFrameworksNoNamesInstallsWhatModsNeed(t *testing.T) {
 	if got := strings.Join(h.src.fetched, ","); got != "red4ext,redscript,codeware" {
 		t.Fatalf("installed %s", got)
 	}
-	if !res.OK || len(res.Output) != 3 || !strings.HasPrefix(res.Output[2], "Installed Codeware 1.0") {
+	if !res.OK || len(res.Output) != 4 || !strings.HasPrefix(res.Output[2], "Installed Codeware 1.0") || !strings.Contains(res.Output[3], "winmm.dll") {
 		t.Fatalf("result = %+v", res)
 	}
 	if _, err := os.Stat(filepath.Join(h.p.GameDir, "red4ext", "plugins", "Codeware", "Codeware.dll")); err != nil {
@@ -140,8 +147,8 @@ func TestInstallFrameworksNoNamesInstallsWhatModsNeed(t *testing.T) {
 	if f := byName(list)["codeware"]; !f.Installed || !f.Managed || f.Version != "1.0" {
 		t.Errorf("codeware = %+v", f)
 	}
-	// RED4ext is in the game with no override: a loader problem.
-	if p := h.a.FrameworkProblems(); len(p) != 1 || !strings.Contains(p[0], "RED4ext will not start") {
+	// The install set RED4ext's override in the prefix: no loader problem.
+	if p := h.a.FrameworkProblems(); len(p) != 0 {
 		t.Errorf("problems = %v", p)
 	}
 

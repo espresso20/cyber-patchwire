@@ -134,14 +134,14 @@ window.PW_EXPLAIN = {
     },
     "steam launch options": {
       what: "Checks the game's Steam launch options for -skipStartScreen, which skips the 'press any key' screen. It is optional.",
-      ok: "-skipStartScreen is set.",
+      ok: "-skipStartScreen is set, so the game skips the start screen.",
       warn: "The option is not set. In Steam: the game's page > gear > Properties > Launch Options. Add -skipStartScreen at the end. If it still warns, restart Steam so it saves the setting.",
-      info: "PatchWire could not find Steam's settings file to check. Set the option by hand: the game's page > gear > Properties > Launch Options."
+      info: "Nothing is wrong: this is optional. To skip the start screen, open Mods and turn on Skip start screen under Game launch. PatchWire sets it in Steam for you."
     },
     "frameworks": {
       what: "Linux only. Checks that frameworks (helper tools some mods need, such as Cyber Engine Tweaks or RED4ext) are installed and can start under Proton.",
       ok: "The frameworks listed are installed and set to start.",
-      warn: "A mod needs a framework that is missing, or Proton blocks one. Install missing ones in Frameworks. If one 'will not start', put the WINEDLLOVERRIDES text shown at the start of the game's Steam Launch Options. -skipStartScreen goes after %command%.",
+      warn: "A mod needs a framework that is missing, or Proton blocks one. Install missing ones in Frameworks. If one 'will not start', open Frameworks and press Fix with the game closed: it tells Proton to load the game's own DLLs.",
       info: "No frameworks are installed, and none of your mods need one."
     }
   },

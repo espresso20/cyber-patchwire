@@ -70,7 +70,22 @@ func (a *App) frameworksCmd() *cobra.Command {
 		Args:  cobra.NoArgs,
 		RunE:  func(*cobra.Command, []string) error { return a.frameworksCheck() },
 	}
-	c.AddCommand(install, update, remove, check)
+	fix := &cobra.Command{
+		Use:   "fix",
+		Short: "tell Proton to load the game's own DLLs, so Cyber Engine Tweaks and RED4ext start",
+		Long: "Sets native DLL overrides for version.dll (Cyber Engine Tweaks) and winmm.dll (RED4ext) in the game's " +
+			"Proton prefix (user.reg, backed up first), so no launch option is needed. The game must be closed. " +
+			"install does this by itself.",
+		Args: cobra.NoArgs,
+		RunE: func(*cobra.Command, []string) error {
+			if err := a.frameworksGuard(); err != nil {
+				return err
+			}
+			a.fixLoaders()
+			return a.frameworksCheck()
+		},
+	}
+	c.AddCommand(install, update, remove, check, fix)
 	return c
 }
 
@@ -183,7 +198,20 @@ func (a *App) frameworksInstall(names []string, yes, update bool) error {
 			return fmt.Errorf("%s: %w", f.Title, err)
 		}
 	}
+	a.fixLoaders()
 	return a.frameworksCheck()
+}
+
+// fixLoaders sets the prefix DLL overrides the installed frameworks need.
+func (a *App) fixLoaders() {
+	fixed, err := frameworks.FixLoaders(a.Paths)
+	if err != nil {
+		a.say("WARN could not set Proton's DLL overrides: " + err.Error())
+		return
+	}
+	for _, d := range fixed {
+		a.say("Proton now loads the game's own " + d + ".dll.")
+	}
 }
 
 // withNeeds adds the frameworks names need, in install order.

@@ -217,6 +217,7 @@ func (a *App) installFrameworks(sess *session, env FrameworkEnv, want []string, 
 			output = append(output, sw.last)
 		}
 	}
+	output = append(output, fixLoaderLines(env.Paths)...)
 	line := fmt.Sprintf("%s %d frameworks.", verb, len(want))
 	if len(want) == 1 {
 		f, _ := frameworks.Find(want[0])

@@ -1061,6 +1061,13 @@ body.handheld { zoom: var(--pad-zoom, 1); }
             <button class="switch" id="st-nude" type="button" role="switch" aria-checked="false" aria-labelledby="st-nude-l" aria-describedby="st-nude-h" disabled></button>
           </div>
           <p id="st-nude-h">The same option as Settings &gt; Gameplay in the game's main menu. Change it while the game is closed; the game overwrites this file when it quits.</p>
+          <div id="st-skip-row" hidden>
+            <div class="st-row">
+              <label for="st-skip" id="st-skip-l">Skip start screen</label>
+              <button class="switch" id="st-skip" type="button" role="switch" aria-checked="false" aria-labelledby="st-skip-l" aria-describedby="st-skip-h"></button>
+            </div>
+            <p id="st-skip-h">Goes straight to the main menu, past the 'press any key' screen. PatchWire sets the -skipStartScreen launch option in Steam. Steam saves launch options only when it closes, so with Steam running this restarts Steam.</p>
+          </div>
           <div class="sv-msg" id="st-gmsg" role="status"></div>
         </section>
         <section class="card cut st-card" aria-labelledby="st-h-nexus">
@@ -1318,6 +1325,8 @@ const api = (function () {
     checkNexusMod: function (idOrURL) { return go().CheckNexusMod(idOrURL); }, // { modId, name, url, files: [{ name, version, category, sizeKb, uploaded, state, kind, reasons }], hidden }
     gameOptions: function () { return go().GameOptions(); }, // { censorNudity, unavailable }
     setCensorNudity: function (censored) { return go().SetCensorNudity(censored); },
+    launchOptions: function () { return go().LaunchOptions(); }, // { available, skipStartScreen, options, steamRunning }
+    setSkipStartScreen: function (on) { return go().SetSkipStartScreen(on); },
     saveNexusKey: function (key) { return go().SaveNexusKey(key); }, // resolves to { name, premium }, never the key
     removeNexusKey: function () { return go().RemoveNexusKey(); },
     setNexusAutoCheck: function (on) { return go().SetNexusAutoCheck(on); },
@@ -3538,6 +3547,7 @@ if (!NO_DOM) {
       try { drawSelfUpdate(await api.selfUpdateInfo()); } catch (e) { suSay(msgOf(e), "bad", "su-cmsg"); }
     } catch (e) { stSay("st-nmsg", msgOf(e), "bad"); }
     try { drawGameOptions(await api.gameOptions()); } catch (e) { stSay("st-gmsg", msgOf(e), "bad"); }
+    try { drawLaunch(await api.launchOptions()); } catch (e) { $("st-skip-row").hidden = true; }
     try { drawCompat(await api.compatList()); } catch (e) { stSay("st-cpmsg", msgOf(e), "bad"); }
     try { drawStorage(await api.storageInfo()); } catch (e) { stSay("st-smsg", msgOf(e), "bad"); }
   }
@@ -3553,6 +3563,19 @@ if (!NO_DOM) {
     stSay("st-gmsg", "", "");
     try { await api.setCensorNudity(want); stSay("st-gmsg", want ? "Nudity is censored." : "Nudity is not censored.", "ok"); }
     catch (e) { sw.setAttribute("aria-checked", String(!want)); stSay("st-gmsg", msgOf(e), "bad"); }
+  });
+  function drawLaunch(l) {
+    st.launch = l;
+    $("st-skip-row").hidden = !l.available;
+    $("st-skip").setAttribute("aria-checked", String(!!l.skipStartScreen));
+  }
+  $("st-skip").addEventListener("click", async function () {
+    const l = st.launch || {}, want = !l.skipStartScreen;
+    if (l.steamRunning && !window.confirm("Steam must restart to save this. Steam closes for a few seconds" + (document.body.classList.contains("handheld") ? ", and PatchWire with it." : ".") + " Go ahead?")) return;
+    stSay("st-gmsg", "", "");
+    try { const r = await api.setSkipStartScreen(want); stSay("st-gmsg", r.line, "ok"); }
+    catch (e) { stSay("st-gmsg", msgOf(e), "bad"); }
+    try { drawLaunch(await api.launchOptions()); } catch (e) { /* shown above */ }
   });
   function drawCompat(info) {
     $("st-compat").setAttribute("aria-checked", String(!!info.enabled));

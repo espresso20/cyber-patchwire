@@ -66,6 +66,19 @@ The controller layout has these screens (LB/RB to switch): Mods, Add mods
 your Nexus key) and Help. Setup steps and Doctor checks explain why they show
 what they show.
 
+Skip start screen is a switch in Mods (Game launch) rather than a Setup step:
+PatchWire adds or removes `-skipStartScreen` in the game's Steam launch
+options, keeping anything else there. Steam writes its settings back when it
+closes, so with Steam running the change closes and restarts Steam (Game Mode
+brings it back by itself). From a terminal:
+`patchwire launch-options --skip-start-screen on --close-steam`.
+
+Cyber Engine Tweaks and RED4ext need Proton to load the game's own
+`version.dll` and `winmm.dll`. Installing them sets a native-first DLL
+override in the game's Proton prefix (`user.reg`, backed up first), so no
+`WINEDLLOVERRIDES` launch option is needed. `patchwire frameworks fix`, or
+Fix on the Frameworks screen, does it for frameworks installed another way.
+
 Every failure the app meets (builds, actions, script errors) is appended to
 `~/.local/share/patchwire/logs/errors.log`, listed in Logs under Activity.
 

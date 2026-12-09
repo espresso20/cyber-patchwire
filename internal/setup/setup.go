@@ -65,10 +65,13 @@ func Steps(p config.Paths, _ doctor.Runner, steamUserdata string) []Step {
 		versionStep(p),
 		redscriptStep(p),
 		stockStep(p),
-		launchOptionStep(steamUserdata),
-		modsStep(p),
-		buildStep(p),
 	}
+	// On Linux, Skip start screen is a switch on the Mods screen that sets the
+	// option itself, so it is not a step.
+	if p.Platform != config.Linux {
+		steps = append(steps, launchOptionStep(steamUserdata))
+	}
+	steps = append(steps, modsStep(p), buildStep(p))
 	if g := gameUpdateStep(p); g != nil {
 		steps = append([]Step{*g}, steps...)
 	}

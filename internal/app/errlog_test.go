@@ -20,7 +20,7 @@ func TestLogErrorAppendsAndRotates(t *testing.T) {
 	if !strings.Contains(string(data), "| build\n    scc missing\n    second line\n") {
 		t.Fatalf("log = %q", data)
 	}
-	if err := os.WriteFile(a.ErrorLogPath, make([]byte, errLogMax+1), 0o644); err != nil {
+	if err := os.WriteFile(a.ErrorLogPath, make([]byte, 1<<20+1), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if err := a.LogError("ui", "after"); err != nil {

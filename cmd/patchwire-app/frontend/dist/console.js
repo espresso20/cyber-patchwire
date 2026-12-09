@@ -289,7 +289,10 @@
   /* --- Mods --- */
   const modsScreen = {
     id: "mods", title: "Mods", note: "X turns a mod on or off. Build to apply.",
-    load: async function () { data.mods = await go().ListMods(); },
+    load: async function () {
+      data.mods = await go().ListMods();
+      try { data.launch = await go().LaunchOptions(); } catch (e) { data.launch = null; }
+    },
     list: function () {
       const mods = data.mods || [];
       const groups = [["Built in", mods.filter(function (m) { return !m.downloaded && !m.player_made; })],
@@ -302,6 +305,10 @@
         g[1].forEach(function (m) { rows.push(modRow(m)); });
       });
       if (!rows.length) rows.push({ section: "No mods found" });
+      if (data.launch && data.launch.available) {
+        rows.push({ section: "Game launch" });
+        rows.push(skipRow(data.launch));
+      }
       return rows;
     }
   };
@@ -317,6 +324,41 @@
       hints: [["a", "Settings"], ["x", m.enabled ? "Turn off" : "Turn on"]],
       panel: function () { return modPanel(m); }
     };
+  }
+
+  // Skip start screen is a Steam launch option, shown as a mod. Steam keeps
+  // the setting, so changing it while Steam runs restarts Steam.
+  function skipRow(l) {
+    return {
+      key: "launch:skip", title: "Skip start screen",
+      sub: "Goes straight to the main menu, past the 'press any key' screen.",
+      pill: l.skipStartScreen ? pill("On", "on") : pill("Off", "off"),
+      cls: l.skipStartScreen ? "" : "dim",
+      x: function () { toggleSkip(l); },
+      hints: [["a", "About"], ["x", l.skipStartScreen ? "Turn off" : "Turn on"]],
+      panel: function () {
+        const body = [h("h2", { text: "Skip start screen" }), h("div", { class: "meta", text: "Steam launch option · " + (l.skipStartScreen ? "On" : "Off") })];
+        body.push.apply(body, para(["Skips the 'press any key' screen, so the game goes straight to the main menu. The intro videos before it still play.",
+          "This is not a script: it is the -skipStartScreen launch option, which PatchWire sets in Steam for you. It takes effect at once; no build needed."]));
+        body.push(h("div", { class: "why warn" }, h("b", { text: "Steam restarts" }), "Steam only saves launch options when it closes. So changing this closes Steam for a few seconds, which also closes PatchWire. Open PatchWire again from your library afterwards."));
+        body.push(h("p", { class: "hint", text: "Launch options now: " + (l.options || "(none)") }));
+        return { body: body, items: [] };
+      }
+    };
+  }
+
+  async function toggleSkip(l) {
+    const on = !l.skipStartScreen;
+    if (l.steamRunning) {
+      const ok = await confirm((on ? "Turn on" : "Turn off") + " Skip start screen?",
+        "Steam must restart to save this. Steam and PatchWire close for a few seconds; open PatchWire again from your library.", { yes: "Restart Steam" });
+      if (!ok) return;
+    }
+    try {
+      const r = await go().SetSkipStartScreen(on);
+      toast(r.line);
+    } catch (e) { toast(msgOf(e), true); }
+    await refresh();
   }
 
   async function toggleMod(m) {
@@ -801,7 +843,8 @@
         a: function () { return installFw([], missing.map(function (f) { return f.title; }).join(", ")); },
         panel: function () { return { body: [h("h2", { text: "Install what your mods need" })].concat(para(["Downloads " + missing.map(function (f) { return f.title; }).join(", ") + " from their official GitHub releases, checks each download, and puts it in the game folder. Close the game first."])), items: [] }; } });
       (data.fwProblems || []).forEach(function (t, i) {
-        rows.push({ key: "fwp" + i, title: "Game setup needed", sub: t, pill: pill("Fix", "fail"), hints: [["a", "How"]], panel: loaderPanel });
+        rows.push({ key: "fwp" + i, title: "Can't start yet", sub: t, pill: pill("Fix", "fail"), hints: [["a", "Fix"]], panel: loaderPanel,
+          a: function () { return guarded("Fixing", function () { return go().FixFrameworkLoaders(); }); } });
       });
       if (fw.some(function (f) { return f.installed && f.managed; })) rows.push({ key: "fwup", title: "Update all", sub: "Moves every framework PatchWire installed to its latest release.", hints: [["a", "Update"]],
         a: function () { return guarded("Updating", function () { return go().UpdateFrameworks(); }); } });
@@ -816,12 +859,10 @@
   };
 
   function loaderPanel() {
-    const opt = 'WINEDLLOVERRIDES="winmm,version=n,b" %command%';
     return { body: [h("h2", { text: "Let the game load frameworks" })].concat(
       para(data.fwProblems || []),
-      [h("div", { class: "why" }, h("b", { text: "Why" }), "Cyber Engine Tweaks and RED4ext load through two Windows files (version.dll and winmm.dll). Proton uses its own copies unless told to use the game's, so the frameworks never start."),
-        h("p", { text: "Add this to Cyberpunk 2077's launch options in Steam (the game's page, the gear, Properties, Launch Options). Keep anything already there, such as -skipStartScreen, after %command%:" }),
-        h("div", { class: "code", text: opt })]), items: [] };
+      [h("div", { class: "why" }, h("b", { text: "Why" }), "Cyber Engine Tweaks and RED4ext load through two Windows files the game folder holds (version.dll and winmm.dll). Proton uses its own copies unless told to use the game's, so the frameworks never start."),
+        h("div", { class: "why" }, h("b", { text: "The fix" }), "A tells Proton, in the game's own Proton settings, to load the game's copies first. No Steam launch option is needed, and nothing else changes. Close the game first.")]), items: [] };
   }
 
   function fwPanel(f) {
@@ -854,12 +895,13 @@
     ["Controls", [CONTROLS_TEXT()]],
     ["Getting started", ["1. Setup: work down the list until every step says Done. The redscript compiler step installs the Linux compiler PatchWire builds with.",
       "2. Mods: every mod starts off. Pick one, press X to turn it on, and A to tune its settings.",
-      "3. Press Y to build, then Menu to launch. Building puts your chosen mods into the game."]],
+      "3. Press Y to build, then Menu to launch. Building puts your chosen mods into the game.",
+      "Skip start screen (Mods, Game launch) skips the 'press any key' screen. Changing it restarts Steam."]],
     ["Adding mods from Nexus", ["Download the mod with Manual download into your downloads folder (easiest in Desktop Mode with a browser).",
       "Open Add mods: archives PatchWire can install say Ready. A installs. New mods start off; turn them on in Mods and build.",
       "Some mods need frameworks such as Cyber Engine Tweaks or RED4ext. PatchWire says so, and Frameworks installs them."]],
     ["Frameworks", ["Frameworks are loaders that bigger mods build on. Frameworks installs, updates and removes them from their official releases.",
-      "Cyber Engine Tweaks and RED4ext also need one launch option in Steam; Frameworks shows it when it is missing."]],
+      "Cyber Engine Tweaks and RED4ext need Proton to load the game's own DLLs. Installing them sets that up; if Frameworks says one can't start, press Fix there."]],
     ["Builds and launching", ["A build compiles the script mods that are on and copies archive mods into the game. Y builds; Menu builds if needed and launches.",
       "If a build fails, the message says why, and the details stay in errors.log: Logs, Activity."]],
     ["Your saves", ["PatchWire backs up your saves before each build (Saves, Back up before each build). Restore puts a backup back; your current saves are backed up first, so it can be undone."]],

@@ -3,18 +3,10 @@ package app
 import (
 	"errors"
 	"fmt"
-	"os"
-	"path/filepath"
 	"strings"
-	"sync"
-	"time"
+
+	"github.com/espresso20/cyber-patchwire/internal/logview"
 )
-
-// errLogMax is the size at which errors.log is moved to errors.log.1, so the
-// file never grows without end.
-const errLogMax = 1 << 20
-
-var errLogMu sync.Mutex
 
 // LogError appends a problem the page met to errors.log (ErrorLogPath):
 // failed builds, failed actions and script errors. It is the file to read
@@ -24,23 +16,7 @@ func (a *App) LogError(where, message string) error {
 	if a.ErrorLogPath == "" {
 		return errors.New("no error log: PatchWire's data folder was not found")
 	}
-	errLogMu.Lock()
-	defer errLogMu.Unlock()
-	if err := os.MkdirAll(filepath.Dir(a.ErrorLogPath), 0o755); err != nil {
-		return err
-	}
-	if st, err := os.Stat(a.ErrorLogPath); err == nil && st.Size() > errLogMax {
-		_ = os.Rename(a.ErrorLogPath, a.ErrorLogPath+".1")
-	}
-	f, err := os.OpenFile(a.ErrorLogPath, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = f.Close() }()
-	body := strings.TrimRight(strings.ReplaceAll(message, "\r\n", "\n"), "\n")
-	body = strings.ReplaceAll(body, "\n", "\n    ")
-	_, err = fmt.Fprintf(f, "%s | %s\n    %s\n", time.Now().Format(time.RFC3339), strings.TrimSpace(where), body)
-	return err
+	return logview.AppendError(a.ErrorLogPath, where, message)
 }
 
 // logFailure records a failed build or launch with its problems and the end

@@ -243,6 +243,15 @@ func Checks(p config.Paths, r Runner, steamUserdata string) ([]Check, error) {
 	}
 
 	status, detail := LaunchOptionsCheck(steamUserdata)
+	if p.Platform == config.Linux {
+		// Optional, and a switch on the Mods screen: a note, not a warning.
+		switch status {
+		case "PASS":
+			detail = "Skip start screen is on"
+		case "WARN":
+			status, detail = "INFO", "Skip start screen is off. Turn it on in Mods, or run: patchwire launch-options --skip-start-screen on --close-steam"
+		}
+	}
 	add(status, "steam launch options", detail)
 	if frameworks.Supported(p) {
 		out = append(out, frameworksCheck(p, cat.Enabled(), LaunchOptions(steamUserdata)))
