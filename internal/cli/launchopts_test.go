@@ -21,26 +21,26 @@ func TestLaunchOptionsCommand(t *testing.T) {
 	var out bytes.Buffer
 	running := []string{"1"}
 	a := &App{Out: &out, Err: &out, SteamUserdata: ud, SteamPIDs: func() []string { return running }, GameRunning: func() bool { return false }}
-	if err := a.launchOptions("on", false, false); err == nil || !strings.Contains(err.Error(), "close Steam first") {
+	if err := a.launchOptions(map[string]string{steam.SkipStartScreen: "on"}, false, false); err == nil || !strings.Contains(err.Error(), "close Steam first") {
 		t.Fatalf("steam running: %v", err)
 	}
 	running = nil
-	if err := a.launchOptions("on", false, false); err != nil {
+	if err := a.launchOptions(map[string]string{steam.SkipStartScreen: "on"}, false, false); err != nil {
 		t.Fatal(err)
 	}
 	if o, _ := steam.ReadLaunchOptions(cfg); o != "-skipStartScreen" {
 		t.Fatalf("on: %q", o)
 	}
-	if err := a.launchOptions("on", false, false); err != nil || !strings.Contains(out.String(), "Already on") {
+	if err := a.launchOptions(map[string]string{steam.SkipStartScreen: "on"}, false, false); err != nil || !strings.Contains(out.String(), "Already set") {
 		t.Fatalf("again: %v %s", err, out.String())
 	}
-	if err := a.launchOptions("off", false, false); err != nil {
+	if err := a.launchOptions(map[string]string{steam.SkipStartScreen: "off", steam.LauncherSkip: "on"}, false, false); err != nil {
 		t.Fatal(err)
 	}
-	if o, _ := steam.ReadLaunchOptions(cfg); o != "" {
-		t.Fatalf("off: %q", o)
+	if o, _ := steam.ReadLaunchOptions(cfg); o != "--launcher-skip" {
+		t.Fatalf("off and launcher on: %q", o)
 	}
-	if err := a.launchOptions("maybe", false, false); err == nil {
+	if err := a.launchOptions(map[string]string{steam.LauncherSkip: "maybe"}, false, false); err == nil {
 		t.Fatal("bad value")
 	}
 }

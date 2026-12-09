@@ -1067,6 +1067,11 @@ body.handheld { zoom: var(--pad-zoom, 1); }
               <button class="switch" id="st-skip" type="button" role="switch" aria-checked="false" aria-labelledby="st-skip-l" aria-describedby="st-skip-h"></button>
             </div>
             <p id="st-skip-h">Goes straight to the main menu, past the 'press any key' screen. PatchWire sets the -skipStartScreen launch option in Steam. Steam saves launch options only when it closes, so with Steam running this restarts Steam.</p>
+            <div class="st-row">
+              <label for="st-launcher" id="st-launcher-l">Skip launcher</label>
+              <button class="switch" id="st-launcher" type="button" role="switch" aria-checked="false" aria-labelledby="st-launcher-l" aria-describedby="st-launcher-h"></button>
+            </div>
+            <p id="st-launcher-h">Starts the game without CD Projekt's launcher window (the --launcher-skip launch option). Like the switch above, it restarts Steam when Steam is running.</p>
           </div>
           <div class="sv-msg" id="st-gmsg" role="status"></div>
         </section>
@@ -3568,15 +3573,18 @@ if (!NO_DOM) {
     st.launch = l;
     $("st-skip-row").hidden = !l.available;
     $("st-skip").setAttribute("aria-checked", String(!!l.skipStartScreen));
+    $("st-launcher").setAttribute("aria-checked", String(!!l.skipLauncher));
   }
-  $("st-skip").addEventListener("click", async function () {
-    const l = st.launch || {}, want = !l.skipStartScreen;
+  $("st-launcher").addEventListener("click", function () { launchSwitch("skipLauncher", function (on) { return go().SetSkipLauncher(on); }); });
+  $("st-skip").addEventListener("click", function () { launchSwitch("skipStartScreen", function (on) { return api.setSkipStartScreen(on); }); });
+  async function launchSwitch(key, set) {
+    const l = st.launch || {}, want = !l[key];
     if (l.steamRunning && !window.confirm("Steam must restart to save this. Steam closes for a few seconds" + (document.body.classList.contains("handheld") ? ", and PatchWire with it." : ".") + " Go ahead?")) return;
     stSay("st-gmsg", "", "");
-    try { const r = await api.setSkipStartScreen(want); stSay("st-gmsg", r.line, "ok"); }
+    try { const r = await set(want); stSay("st-gmsg", r.line, "ok"); }
     catch (e) { stSay("st-gmsg", msgOf(e), "bad"); }
     try { drawLaunch(await api.launchOptions()); } catch (e) { /* shown above */ }
-  });
+  }
   function drawCompat(info) {
     $("st-compat").setAttribute("aria-checked", String(!!info.enabled));
     $("st-compat-last").textContent = "List dated " + info.updated + " \u00b7 " + (info.checked ? "last downloaded " + agoText(info.checked) : "not downloaded yet, using the list built into this version");

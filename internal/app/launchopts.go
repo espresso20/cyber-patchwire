@@ -23,6 +23,8 @@ type LaunchState struct {
 	Available       bool   `json:"available"`
 	Reason          string `json:"reason,omitempty"`
 	SkipStartScreen bool   `json:"skipStartScreen"`
+	// SkipLauncher is --launcher-skip: no CD Projekt launcher window.
+	SkipLauncher bool `json:"skipLauncher"`
 	// Options are the launch options as Steam shows them, "" for none.
 	Options string `json:"options"`
 	// SteamRunning means a change closes and restarts Steam.
@@ -71,11 +73,11 @@ func (a *App) LaunchOptions() LaunchState {
 		if err != nil {
 			return LaunchState{Reason: "Could not read Steam's settings: " + err.Error()}
 		}
-		st.Options = opts
-		st.SkipStartScreen = steam.HasFlag(opts, steam.SkipStartScreen)
-		if st.SkipStartScreen {
-			break
+		if opts != "" || st.Options == "" {
+			st.Options = opts
 		}
+		st.SkipStartScreen = st.SkipStartScreen || steam.HasFlag(opts, steam.SkipStartScreen)
+		st.SkipLauncher = st.SkipLauncher || steam.HasFlag(opts, steam.LauncherSkip)
 	}
 	return st
 }
@@ -85,6 +87,16 @@ func (a *App) LaunchOptions() LaunchState {
 // starts a helper (patchwire launch-options) outside Steam that closes Steam,
 // writes, and starts Steam again when Game Mode does not.
 func (a *App) SetSkipStartScreen(on bool) (LaunchChange, error) {
+	return a.setLaunchFlag(steam.SkipStartScreen, "--skip-start-screen", "Skip start screen", on)
+}
+
+// SetSkipLauncher adds or removes --launcher-skip, as SetSkipStartScreen
+// does for its option.
+func (a *App) SetSkipLauncher(on bool) (LaunchChange, error) {
+	return a.setLaunchFlag(steam.LauncherSkip, "--skip-launcher", "Skip launcher", on)
+}
+
+func (a *App) setLaunchFlag(flag, cliFlag, name string, on bool) (LaunchChange, error) {
 	files, err := a.launchConfigs()
 	if err != nil {
 		return LaunchChange{}, err
@@ -99,17 +111,17 @@ func (a *App) SetSkipStartScreen(on bool) (LaunchChange, error) {
 			if err != nil {
 				return LaunchChange{}, err
 			}
-			if err := steam.WriteLaunchOptions(f, steam.WithFlag(cur, steam.SkipStartScreen, on)); err != nil {
+			if err := steam.WriteLaunchOptions(f, steam.WithFlag(cur, flag, on)); err != nil {
 				return LaunchChange{}, err
 			}
 		}
-		return LaunchChange{Done: true, Line: "Skip start screen is " + word + "."}, nil
+		return LaunchChange{Done: true, Line: name + " is " + word + "."}, nil
 	}
 	cli, err := patchwireCLI()
 	if err != nil {
 		return LaunchChange{}, err
 	}
-	argv := []string{cli, "launch-options", "--skip-start-screen=" + word, "--close-steam", "--restart-steam"}
+	argv := []string{cli, "launch-options", cliFlag + "=" + word, "--close-steam", "--restart-steam"}
 	if a.ErrorLogPath != "" {
 		argv = append(argv, "--error-log", a.ErrorLogPath)
 	}

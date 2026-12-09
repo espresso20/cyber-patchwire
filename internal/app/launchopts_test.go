@@ -42,8 +42,17 @@ func TestSkipStartScreenWritesWithSteamClosed(t *testing.T) {
 	if got, _ := steam.ReadLaunchOptions(cfg); got != "%command% --launcher-skip -skipStartScreen" {
 		t.Fatalf("options = %q", got)
 	}
-	if !h.a.LaunchOptions().SkipStartScreen {
-		t.Fatal("not on")
+	if st := h.a.LaunchOptions(); !st.SkipStartScreen || !st.SkipLauncher {
+		t.Fatalf("after start screen: %+v", st)
+	}
+	if _, err := h.a.SetSkipLauncher(false); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := steam.ReadLaunchOptions(cfg); got != "%command% -skipStartScreen" {
+		t.Fatalf("options = %q", got)
+	}
+	if h.a.LaunchOptions().SkipLauncher {
+		t.Fatal("launcher still on")
 	}
 }
 

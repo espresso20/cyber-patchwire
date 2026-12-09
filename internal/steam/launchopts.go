@@ -12,6 +12,10 @@ import (
 // key" screen.
 const SkipStartScreen = "-skipStartScreen"
 
+// LauncherSkip is the launch option that starts the game without CD
+// Projekt's launcher window (REDprelauncher).
+const LauncherSkip = "--launcher-skip"
+
 // HasFlag reports whether the launch options pass flag to the game: as a
 // word after %command%, or anywhere when there is no %command%.
 func HasFlag(options, flag string) bool {

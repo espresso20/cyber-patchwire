@@ -309,6 +309,7 @@
       if (data.launch && data.launch.available) {
         rows.push({ section: "Game launch" });
         rows.push(skipRow(data.launch));
+        rows.push(launcherRow(data.launch));
       }
       return rows;
     }
@@ -348,15 +349,37 @@
     };
   }
 
-  async function toggleSkip(l) {
-    const on = !l.skipStartScreen;
+  function launcherRow(l) {
+    return {
+      key: "launch:launcher", title: "Skip launcher",
+      sub: "Starts the game directly, without CD Projekt's launcher window.",
+      pill: l.skipLauncher ? pill("On", "on") : pill("Off", "off"),
+      cls: l.skipLauncher ? "" : "dim",
+      x: function () { toggleLaunch("Skip launcher", !l.skipLauncher, l, function (on) { return go().SetSkipLauncher(on); }); },
+      hints: [["a", "About"], ["x", l.skipLauncher ? "Turn off" : "Turn on"]],
+      panel: function () {
+        const body = [h("h2", { text: "Skip launcher" }), h("div", { class: "meta", text: "Steam launch option · " + (l.skipLauncher ? "On" : "Off") })];
+        body.push.apply(body, para(["Every launch through Steam first opens CD Projekt's launcher (REDlauncher), where you press Play. With this on, the game starts directly.",
+          "It is the --launcher-skip launch option, which PatchWire sets in Steam for you. The launcher also shows CD Projekt news and handles their account link; neither is needed to play."]));
+        body.push(h("div", { class: "why warn" }, h("b", { text: "Steam restarts" }), "Steam only saves launch options when it closes. So changing this closes Steam for a few seconds, which also closes PatchWire. Open PatchWire again from your library afterwards."));
+        body.push(h("p", { class: "hint", text: "Launch options now: " + (l.options || "(none)") }));
+        return { body: body, items: [] };
+      }
+    };
+  }
+
+  function toggleSkip(l) {
+    return toggleLaunch("Skip start screen", !l.skipStartScreen, l, function (on) { return go().SetSkipStartScreen(on); });
+  }
+
+  async function toggleLaunch(name, on, l, set) {
     if (l.steamRunning) {
-      const ok = await confirm((on ? "Turn on" : "Turn off") + " Skip start screen?",
+      const ok = await confirm((on ? "Turn on " : "Turn off ") + name + "?",
         "Steam must restart to save this. Steam and PatchWire close for a few seconds; open PatchWire again from your library.", { yes: "Restart Steam" });
       if (!ok) return;
     }
     try {
-      const r = await go().SetSkipStartScreen(on);
+      const r = await set(on);
       toast(r.line);
     } catch (e) { toast(msgOf(e), true); }
     await refresh();
