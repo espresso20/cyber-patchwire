@@ -280,28 +280,72 @@
     };
   }
 
+  // Buttons the app reads from Linux input devices (see internal/gamepad):
+  // WebKitGTK gives the Gamepad API nothing in gamescope, so on Linux this is
+  // the controller.
+  // Each press acts at once, and directions and bumpers repeat on a timer:
+  // not on animation frames, which WebKit slows for a window it thinks is in
+  // the background.
+  const ACTIONS = {
+    up: dirFn("up"), down: dirFn("down"), left: dirFn("left"), right: dirFn("right"),
+    a: press, b: back, x: toggleMod,
+    y: function () { clickId("btn-build"); },
+    start: function () { clickId("btn-launch"); },
+    view: tabs,
+    lb: function () { screen(-1); }, rb: function () { screen(1); }
+  };
+  const REPEATS = { up: 1, down: 1, left: 1, right: 1, lb: 1, rb: 1 };
+  const timers = {};
+  let scrollTimer = null, nativeScroll = 0;
+  let nativeSeen = false;
+  function release(b) { if (timers[b]) { clearTimeout(timers[b]); delete timers[b]; } }
+  function onNative(e) {
+    if (!e || !e.b) return;
+    if (!nativeSeen) { nativeSeen = true; if (!handheld) enableLayout(); }
+    if (e.b === "scroll") {
+      nativeScroll = e.v || 0;
+      if (nativeScroll && !scrollTimer) {
+        scrollTimer = setInterval(function () {
+          if (!nativeScroll) { clearInterval(scrollTimer); scrollTimer = null; return; }
+          scrollStick(nativeScroll * 22);
+        }, 16);
+      }
+      return;
+    }
+    const fn = ACTIONS[e.b];
+    if (!fn) return;
+    release(e.b);
+    if (!e.d) return;
+    fn();
+    if (REPEATS[e.b]) {
+      const again = function () { fn(); timers[e.b] = setTimeout(again, REPEAT_RATE); };
+      timers[e.b] = setTimeout(again, REPEAT_DELAY);
+    }
+  }
+  if (window.runtime && window.runtime.EventsOn) window.runtime.EventsOn("pad", onNative);
+
   function poll(now) {
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     let gp = null;
     for (let i = 0; i < pads.length; i++) if (pads[i] && pads[i].connected) { gp = pads[i]; break; }
-    if (gp && document.hasFocus()) {
-      if (!handheld) enableLayout(); // a pad in use: switch to the console layout
-      const ax = gp.axes[0] || 0, ay = gp.axes[1] || 0;
-      edge("up", pressed(gp, B.UP) || ay < -DEAD, now, true, dirFn("up"));
-      edge("down", pressed(gp, B.DOWN) || ay > DEAD, now, true, dirFn("down"));
-      edge("left", pressed(gp, B.LEFT) || ax < -DEAD, now, true, dirFn("left"));
-      edge("right", pressed(gp, B.RIGHT) || ax > DEAD, now, true, dirFn("right"));
-      edge("a", pressed(gp, B.A), now, false, press);
-      edge("b", pressed(gp, B.B), now, false, back);
-      edge("x", pressed(gp, B.X), now, false, toggleMod);
-      edge("y", pressed(gp, B.Y), now, false, function () { clickId("btn-build"); });
-      edge("start", pressed(gp, B.START), now, false, function () { clickId("btn-launch"); });
-      edge("view", pressed(gp, B.VIEW), now, false, tabs);
-      edge("lb", pressed(gp, B.LB), now, true, function () { screen(-1); });
-      edge("rb", pressed(gp, B.RB), now, true, function () { screen(1); });
-      const ry = gp.axes[3] || 0;
-      if (Math.abs(ry) > 0.2) scrollStick(ry * 22);
-    }
+    if (gp && !document.hasFocus()) gp = null; // the browser pad only counts for the window in front
+    if (gp && !handheld) enableLayout(); // a pad in use: switch to the console layout
+    const p = function (i) { return !!gp && pressed(gp, i); };
+    const ax = gp ? gp.axes[0] || 0 : 0, ay = gp ? gp.axes[1] || 0 : 0;
+    edge("up", p(B.UP) || ay < -DEAD, now, true, dirFn("up"));
+    edge("down", p(B.DOWN) || ay > DEAD, now, true, dirFn("down"));
+    edge("left", p(B.LEFT) || ax < -DEAD, now, true, dirFn("left"));
+    edge("right", p(B.RIGHT) || ax > DEAD, now, true, dirFn("right"));
+    edge("a", p(B.A), now, false, press);
+    edge("b", p(B.B), now, false, back);
+    edge("x", p(B.X), now, false, toggleMod);
+    edge("y", p(B.Y), now, false, function () { clickId("btn-build"); });
+    edge("start", p(B.START), now, false, function () { clickId("btn-launch"); });
+    edge("view", p(B.VIEW), now, false, tabs);
+    edge("lb", p(B.LB), now, true, function () { screen(-1); });
+    edge("rb", p(B.RB), now, true, function () { screen(1); });
+    const ry = gp ? gp.axes[3] || 0 : 0;
+    if (Math.abs(ry) > 0.2) scrollStick(ry * 22);
     requestAnimationFrame(poll);
   }
 
@@ -362,7 +406,7 @@
       if (isHandheld) enableLayout();
       requestAnimationFrame(poll);
     },
-    // For tests.
-    _move: move, _press: press, _back: back, _screen: screen
+    // For tests: feed an event as the app would.
+    _move: move, _press: press, _back: back, _screen: screen, _native: onNative
   };
 })();

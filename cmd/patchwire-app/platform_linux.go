@@ -3,10 +3,14 @@
 package main
 
 import (
+	"context"
 	_ "embed"
 	"os"
 	"strconv"
+	"sync/atomic"
+	"time"
 
+	"github.com/espresso20/cyber-patchwire/internal/gamepad"
 	"github.com/espresso20/cyber-patchwire/internal/hostos"
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/linux"
@@ -49,4 +53,24 @@ func platformOptions(o *options.App) {
 		ProgramName:      "patchwire",
 		WebviewGpuPolicy: linux.WebviewGpuPolicyOnDemand,
 	}
+}
+
+// platformStart reads the controllers and passes their buttons to the page
+// as "pad" events (see pad.js). While Cyberpunk 2077 runs they are dropped, so
+// buttons pressed in the game never act on PatchWire behind it.
+func platformStart(ctx context.Context, emit func(string, ...any)) {
+	var game atomic.Bool
+	go func() {
+		t := time.NewTicker(2 * time.Second)
+		defer t.Stop()
+		for {
+			game.Store(hostos.GameRunning())
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+			}
+		}
+	}()
+	go gamepad.Watch(ctx, func(e gamepad.Event) { emit("pad", e) }, game.Load)
 }

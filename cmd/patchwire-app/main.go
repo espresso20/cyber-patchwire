@@ -55,6 +55,7 @@ func run() error {
 		DragAndDrop: &options.DragAndDrop{EnableFileDrop: true},
 		OnStartup: func(ctx context.Context) {
 			a.Emit = func(event string, data ...any) { runtime.EventsEmit(ctx, event, data...) }
+			platformStart(ctx, a.Emit)
 			// The update helper waits for this process to exit before it swaps the app.
 			a.Quit = func() { runtime.Quit(ctx) }
 			a.PickDir = func() (string, error) {

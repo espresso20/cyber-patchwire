@@ -2,8 +2,14 @@
 
 package main
 
-import "github.com/wailsapp/wails/v2/pkg/options"
+import (
+	"context"
+
+	"github.com/wailsapp/wails/v2/pkg/options"
+)
 
 func platformSetup() {}
 
 func platformOptions(*options.App) {}
+
+func platformStart(context.Context, func(string, ...any)) {}
