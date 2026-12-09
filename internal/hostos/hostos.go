@@ -117,4 +117,14 @@ func GameModeSession() bool {
 }
 
 // SteamRunning reports whether the Steam client runs.
-func SteamRunning() bool { return Run(SteamRunningArgv()) == nil }
+func SteamRunning() bool { return len(SteamPIDs()) > 0 }
+
+// SteamPIDs lists the Steam client's process ids.
+func SteamPIDs() []string {
+	argv := SteamRunningArgv()
+	out, err := exec.Command(argv[0], argv[1:]...).Output() //nolint:gosec // fixed pgrep arguments
+	if err != nil {
+		return nil
+	}
+	return strings.Fields(string(out))
+}

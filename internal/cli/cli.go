@@ -65,9 +65,9 @@ type App struct {
 	// GameRunning says whether the game runs, before a framework install or
 	// remove. Nil means a real process check.
 	GameRunning func() bool
-	// SteamRunning says whether Steam runs, before add-to-steam. Nil means a
-	// real process check.
-	SteamRunning func() bool
+	// SteamPIDs lists Steam's processes, for add-to-steam. Nil means a real
+	// process check.
+	SteamPIDs func() []string
 	// Frameworks finds and downloads framework releases. Nil means GitHub.
 	Frameworks frameworks.Source
 	// Release is the redscript release to install. Zero means the pinned

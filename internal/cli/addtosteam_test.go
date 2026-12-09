@@ -25,12 +25,12 @@ func TestAddToSteamWritesShortcutArtAndMenuEntry(t *testing.T) {
 	_ = os.MkdirAll(filepath.Dir(app), 0o755)
 	_ = os.WriteFile(app, []byte("#!/bin/sh\n"), 0o755)
 	var out, errb bytes.Buffer
-	running := true
-	a := &App{Out: &out, Err: &errb, Home: home, SteamUserdata: ud, SteamRunning: func() bool { return running }}
+	running := []string{"100"}
+	a := &App{Out: &out, Err: &errb, Home: home, SteamUserdata: ud, SteamPIDs: func() []string { return running }}
 	if err := a.addToSteam(app, false); err == nil || !strings.Contains(err.Error(), "close Steam first") {
 		t.Fatalf("with Steam running: %v", err)
 	}
-	running = false
+	running = nil
 	if err := a.addToSteam(app, false); err != nil {
 		t.Fatal(err)
 	}
@@ -66,3 +66,20 @@ func TestAddToSteamWritesShortcutArtAndMenuEntry(t *testing.T) {
 }
 
 func itoa(v uint32) string { return strconv.FormatUint(uint64(v), 10) }
+
+func TestWaitGoneIgnoresARestartedSteam(t *testing.T) {
+	calls := 0
+	pids := func() []string {
+		calls++
+		if calls < 3 {
+			return []string{"100", "101"}
+		}
+		return []string{"200"} // Game Mode started a new Steam
+	}
+	if !waitGone([]string{"100", "101"}, pids, 5e9) {
+		t.Fatal("waitGone gave up")
+	}
+	if waitGone([]string{"7"}, func() []string { return []string{"7"} }, 0) {
+		t.Fatal("waitGone returned true for a live process")
+	}
+}

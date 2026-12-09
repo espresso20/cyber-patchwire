@@ -80,23 +80,22 @@ func (a *App) addToSteam(appFlag string, closeSteam bool) error {
 	if len(users) == 0 {
 		return fmt.Errorf("no Steam account found in %s. Start Steam and sign in once, then run this again", userdata)
 	}
-	running := a.SteamRunning
-	if running == nil {
-		running = hostos.SteamRunning
+	pids := a.SteamPIDs
+	if pids == nil {
+		pids = hostos.SteamPIDs
 	}
-	if running() {
+	if before := pids(); len(before) > 0 {
 		if !closeSteam {
 			return errors.New("close Steam first: it is running, and it would overwrite the change when it closes. " +
 				"Exit Steam (Steam menu > Exit in Desktop Mode) and run this again, or run: patchwire add-to-steam --close-steam")
 		}
 		a.say("Closing Steam...")
 		_ = exec.Command("steam", "-shutdown").Start()
-		deadline := time.Now().Add(60 * time.Second)
-		for running() {
-			if time.Now().After(deadline) {
-				return errors.New("steam did not close within a minute. Close it yourself, then run this again")
-			}
-			time.Sleep(time.Second)
+		// Game Mode starts Steam again within seconds, so wait for these
+		// processes to end, not for Steam to be gone, and write at once: the
+		// new Steam reads the list as it starts.
+		if !waitGone(before, pids, 90*time.Second) {
+			return errors.New("steam did not close within 90 seconds. Close it yourself, then run this again")
 		}
 	}
 	icon := filepath.Join(home, ".local", "share", "icons", "hicolor", "256x256", "apps", "patchwire.png")
@@ -131,4 +130,26 @@ func writeDesktopEntry(home, app, icon string) error {
 	body := "[Desktop Entry]\nType=Application\nName=PatchWire\nComment=Mod manager for Cyberpunk 2077\n" +
 		"Exec=" + strconv.Quote(app) + "\nIcon=" + icon + "\nTerminal=false\nCategories=Game;Utility;\nStartupWMClass=patchwire\n"
 	return os.WriteFile(filepath.Join(dir, "patchwire.desktop"), []byte(body), 0o644)
+}
+
+// waitGone waits until none of the processes in before is listed.
+func waitGone(before []string, pids func() []string, limit time.Duration) bool {
+	deadline := time.Now().Add(limit)
+	for {
+		now := map[string]bool{}
+		for _, p := range pids() {
+			now[p] = true
+		}
+		alive := false
+		for _, p := range before {
+			alive = alive || now[p]
+		}
+		if !alive {
+			return true
+		}
+		if time.Now().After(deadline) {
+			return false
+		}
+		time.Sleep(150 * time.Millisecond)
+	}
 }
