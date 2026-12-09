@@ -338,6 +338,10 @@ func run(p config.Paths, opts Options) (Result, error) {
 		return result, nil
 	}
 
+	if err := alignForProton(p); err != nil {
+		return Result{}, err
+	}
+	touched = append(touched, p.ScriptCache+".ts")
 	sha, err := Sha256File(p.ScriptCache)
 	if err != nil {
 		return Result{}, err
