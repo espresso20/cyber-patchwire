@@ -3,6 +3,7 @@
 package main
 
 import (
+	_ "embed"
 	"os"
 	"strconv"
 
@@ -10,6 +11,11 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/linux"
 )
+
+// icon is the window icon.
+//
+//go:embed linux/patchwire.png
+var icon []byte
 
 // gameMode reports whether the app runs inside a gamescope session: Game Mode
 // on Bazzite, SteamOS and the Steam Deck.

@@ -22,11 +22,6 @@ import (
 //go:embed all:frontend/dist
 var assets embed.FS
 
-// icon is the window icon on Linux.
-//
-//go:embed linux/patchwire.png
-var icon []byte
-
 func main() {
 	if err := run(); err != nil {
 		fmt.Fprintln(os.Stderr, "Error: "+err.Error())
