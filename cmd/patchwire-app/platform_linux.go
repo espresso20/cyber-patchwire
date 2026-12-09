@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	_ "embed"
+	"net/http"
 	"os"
 	"strconv"
 	"sync/atomic"
@@ -48,6 +49,9 @@ func platformOptions(o *options.App) {
 	if gameMode() {
 		o.WindowStartState = options.Fullscreen
 	}
+	if consoleUI() {
+		o.AssetServer.Middleware = consolePage
+	}
 	o.Linux = &linux.Options{
 		Icon:             icon,
 		ProgramName:      "patchwire",
@@ -73,4 +77,31 @@ func platformStart(ctx context.Context, emit func(string, ...any)) {
 		}
 	}()
 	go gamepad.Watch(ctx, func(e gamepad.Event) { emit("pad", e) }, game.Load)
+}
+
+// consoleUI says whether the app opens the controller interface
+// (console.html) rather than the desktop one: in Game Mode, or when
+// PATCHWIRE_UI is console. PATCHWIRE_UI=desktop keeps the desktop one.
+func consoleUI() bool {
+	switch os.Getenv("PATCHWIRE_UI") {
+	case "console":
+		return true
+	case "desktop":
+		return false
+	}
+	return gameMode()
+}
+
+// consolePage serves console.html for the start page. index.html?desktop
+// (the Desktop layout row in its settings) still opens the desktop page.
+func consolePage(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if (r.URL.Path == "/" || r.URL.Path == "/index.html") && !r.URL.Query().Has("desktop") {
+			r2 := r.Clone(r.Context())
+			r2.URL.Path = "/console.html"
+			next.ServeHTTP(w, r2)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }

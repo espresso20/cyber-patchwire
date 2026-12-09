@@ -301,6 +301,9 @@
   function release(b) { if (timers[b]) { clearTimeout(timers[b]); delete timers[b]; } }
   function onNative(e) {
     if (!e || !e.b) return;
+    // The app's own controller reader is Linux only: there a controller gets
+    // the controller interface, unless the desktop layout was asked for.
+    if (!nativeSeen && !/[?&]desktop\b/.test(location.search)) { location.href = "console.html"; return; }
     if (!nativeSeen) { nativeSeen = true; if (!handheld) enableLayout(); }
     if (e.b === "scroll") {
       nativeScroll = e.v || 0;

@@ -214,7 +214,7 @@ func UninstallPreview(p config.Paths) []string {
 		lines = append(lines, "Delete "+p.ScriptCacheBK+".")
 	}
 	if isFile(p.SCC) || isFile(p.Dylib) {
-		lines = append(lines, "Delete scc and libscc_lib.dylib in "+filepath.Dir(p.SCC)+".")
+		lines = append(lines, "Delete scc and "+filepath.Base(p.Dylib)+" in "+filepath.Dir(p.SCC)+".")
 	}
 	if isFile(p.OverrideArchive) {
 		lines = append(lines, "Delete "+p.OverrideArchive+".")

@@ -1,0 +1,810 @@
+/* PatchWire controller interface: the page Game Mode opens (console.html).
+ *
+ * Every screen is a list on the left and a panel on the right. The focus is
+ * always on one row, so a controller can reach everything and skips nothing:
+ *   Up/Down   move through the rows          A / Right  open the row, or do it
+ *   B / Left  back to the list               X          the row's second action
+ *   Y         build                          Start      launch the game
+ *   LB/RB     previous / next screen         right stick scroll the panel
+ * Left and Right change a value on a slider or a choice. Dangerous actions
+ * ask for A to be held. The same Go bindings serve this page and the desktop
+ * page (index.html); input comes from the app's own controller reader (the
+ * "pad" event), the keyboard, the browser Gamepad API and touch.
+ */
+(function () {
+  "use strict";
+
+  /* ---------- helpers ---------- */
+
+  const $ = function (id) { return document.getElementById(id); };
+  function h(tag, attrs) {
+    const el = document.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (k) {
+      const v = attrs[k];
+      if (v === null || v === undefined || v === false) return;
+      if (k === "text") el.textContent = v;
+      else if (k === "class") el.className = v;
+      else if (k.slice(0, 2) === "on") el.addEventListener(k.slice(2), v);
+      else el.setAttribute(k, v === true ? "" : v);
+    });
+    for (let i = 2; i < arguments.length; i++) {
+      const c = arguments[i];
+      if (c === null || c === undefined || c === false) continue;
+      if (Array.isArray(c)) c.forEach(function (x) { if (x) el.appendChild(typeof x === "string" ? document.createTextNode(x) : x); });
+      else el.appendChild(typeof c === "string" ? document.createTextNode(c) : c);
+    }
+    return el;
+  }
+  function go() {
+    const app = window.go && window.go.app && window.go.app.App;
+    if (!app) throw new Error("This page runs inside the PatchWire app.");
+    return app;
+  }
+  function msgOf(e) { return e && e.message ? e.message : String(e); }
+  function bytes(n) {
+    if (!n) return "0 B";
+    const u = ["B", "KB", "MB", "GB"]; let i = 0;
+    while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
+    return (i ? n.toFixed(1) : n) + " " + u[i];
+  }
+  function when(iso) {
+    if (!iso) return "";
+    const d = new Date(iso);
+    if (isNaN(d)) return iso;
+    return d.toLocaleDateString(undefined, { month: "short", day: "numeric" }) + " " + d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  }
+  function formatValue(s, v) {
+    if (typeof v === "boolean") return v ? "On" : "Off";
+    if (s.type === "int") return String(Math.trunc(v)) + (s.unit || "");
+    let t = Number(v).toFixed(2).replace(/0+$/, "");
+    if (t.endsWith(".")) t += "0";
+    return t + (s.unit || "");
+  }
+  function summaryOf(m) {
+    const first = m.settings && m.settings[0];
+    if (!first) return m.summary || "";
+    return (m.summary || "").split("{value}").join(formatValue(first, m.values[first.key]));
+  }
+  function para(lines) { return (lines || []).filter(Boolean).map(function (t) { return h("p", { text: t }); }); }
+
+  /* ---------- layout scale: 1280 CSS pixels wide ---------- */
+
+  function fit() {
+    const z = Math.max(0.75, Math.min(3, window.innerWidth / 1280));
+    document.documentElement.style.setProperty("--zoom", String(z));
+  }
+  window.addEventListener("resize", fit);
+  fit();
+
+  /* ---------- state ---------- */
+
+  const ui = {
+    screen: 0,
+    pane: "list", // list, panel or read (scrolling a panel with no rows)
+    li: 0, // focused list row
+    pi: 0, // focused panel row
+    rows: [], // list rows of the screen
+    items: [], // rows in the panel
+    modal: null, // open dialog: { onBtn(btn, down) }
+    busy: false,
+    status: null
+  };
+
+  /* ---------- dialogs ---------- */
+
+  function close() { if (ui.modal) { ui.modal.el.remove(); ui.modal = null; } render(); }
+
+  // confirm shows a question. With hold set, A must be held for a second:
+  // for actions that change or delete files.
+  function confirm(title, body, opts) {
+    opts = opts || {};
+    return new Promise(function (resolve) {
+      const bar = h("i");
+      const dlg = h("div", { class: "dlg" + (opts.hold ? " danger" : "") },
+        h("h2", { text: title }),
+        h("div", { class: "body" }, typeof body === "string" ? para([body]) : body),
+        opts.hold ? h("div", { class: "hold" }, bar) : null,
+        h("div", { class: "acts" },
+          h("span", { class: "h" }, h("i", { class: "g a", text: "A" }), h("span", { text: opts.hold ? "Hold to " + (opts.yes || "confirm") : (opts.yes || "Confirm") })),
+          h("span", { class: "h" }, h("i", { class: "g b", text: "B" }), h("span", { text: opts.no || "Cancel" }))));
+      const el = h("div", { class: "veil" }, dlg);
+      document.body.appendChild(el);
+      let start = 0, raf = 0;
+      function done(v) { cancelAnimationFrame(raf); close(); resolve(v); }
+      function tick() {
+        const p = Math.min(1, (performance.now() - start) / 1000);
+        bar.style.width = (p * 100) + "%";
+        if (p >= 1) { done(true); return; }
+        raf = requestAnimationFrame(tick);
+      }
+      const body0 = dlg.querySelector(".body");
+      ui.modal = {
+        el: el,
+        onBtn: function (b, down) {
+          if (b === "a") {
+            if (!opts.hold) { if (down) done(true); return; }
+            if (down) { start = performance.now(); raf = requestAnimationFrame(tick); } else { cancelAnimationFrame(raf); bar.style.width = "0"; }
+          } else if (b === "b" && down) done(false);
+          else if ((b === "up" || b === "down") && down) body0.scrollTop += b === "down" ? 80 : -80;
+          else if (b === "scroll") body0.scrollTop += down * 22;
+        }
+      };
+      el.addEventListener("click", function (e) { if (e.target === el) done(false); });
+    });
+  }
+
+  function info(title, body) { return confirm(title, body, { yes: "OK", no: "Close" }); }
+
+  // pick asks for one of several options; resolves to its value or null.
+  function pick(title, options, note) {
+    return new Promise(function (resolve) {
+      let i = 0;
+      const list = h("div", { class: "body" });
+      function draw() {
+        list.textContent = "";
+        if (note) list.appendChild(h("p", { text: note }));
+        options.forEach(function (o, k) {
+          const r = h("div", { class: "row" + (k === i ? " sel" : ""), onclick: function () { i = k; done(o.value); } },
+            h("div", { class: "tx" }, h("div", { class: "t", text: o.title }), o.sub ? h("div", { class: "s", text: o.sub }) : null));
+          list.appendChild(r);
+        });
+        const sel = list.querySelector(".row.sel");
+        if (sel) sel.scrollIntoView({ block: "nearest" });
+      }
+      const el = h("div", { class: "veil" }, h("div", { class: "dlg" }, h("h2", { text: title }), list,
+        h("div", { class: "acts" },
+          h("span", { class: "h" }, h("i", { class: "g a", text: "A" }), h("span", { text: "Choose" })),
+          h("span", { class: "h" }, h("i", { class: "g b", text: "B" }), h("span", { text: "Cancel" })))));
+      document.body.appendChild(el);
+      function done(v) { close(); resolve(v); }
+      ui.modal = {
+        el: el,
+        onBtn: function (b, down) {
+          if (!down) return;
+          if (b === "up") { i = Math.max(0, i - 1); draw(); } else if (b === "down") { i = Math.min(options.length - 1, i + 1); draw(); } else if (b === "a" && options.length) done(options[i].value);
+          else if (b === "b") done(null);
+        }
+      };
+      draw();
+    });
+  }
+
+  // busy shows a spinner while the promise runs; input waits.
+  function busy(text, p) {
+    const el = h("div", { class: "veil" }, h("div", { class: "busy" }, h("div", { class: "spin" }), h("div", { text: text })));
+    document.body.appendChild(el);
+    ui.busy = true;
+    return Promise.resolve(p).finally(function () { ui.busy = false; el.remove(); });
+  }
+
+  let toastTimer = 0;
+  function toast(text, bad) {
+    const old = document.querySelector(".toast"); if (old) old.remove();
+    const el = h("div", { class: "toast" + (bad ? " bad" : ""), text: text });
+    document.body.appendChild(el);
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.remove(); }, bad ? 6000 : 3500);
+  }
+
+  // act runs a call that changes something: a spinner, then a toast or the
+  // error, then fresh data.
+  async function act(text, fn, ok) {
+    try {
+      const r = await busy(text, fn());
+      if (r && r.ok === false) await info("Did not work", [].concat(para([r.line]), r.output && r.output.length ? h("div", { class: "lines", text: r.output.join("\n") }) : []));
+      else toast(ok || (r && r.line) || "Done.");
+      return r;
+    } catch (e) {
+      toast(msgOf(e), true);
+      return null;
+    } finally {
+      await refresh();
+    }
+  }
+
+  /* ---------- build and launch ---------- */
+
+  function showBuild(r, title) {
+    if (r.ok) { toast(r.line || (r.skipped ? "Nothing changed since the last build." : "Build OK.")); return Promise.resolve(); }
+    const kids = para([r.error]);
+    (r.problems || []).slice(0, 12).forEach(function (p) {
+      kids.push(h("p", {}, h("b", { text: (p.mod ? p.mod + ": " : "") + (p.title || p.kind || "") + " " }), p.sentence || p.raw || ""));
+    });
+    if (!r.problems || !r.problems.length) kids.push(h("div", { class: "lines", text: (r.output || []).slice(-40).join("\n") }));
+    return info(title, kids);
+  }
+
+  async function build() {
+    try { const r = await busy("Building", go().Build()); await showBuild(r, "Build failed"); } catch (e) { toast(msgOf(e), true); }
+    await refresh();
+  }
+
+  async function launch() {
+    if (!(await confirm("Launch Cyberpunk 2077?", "PatchWire builds your mods first if anything changed, then starts the game through Steam.", { yes: "Launch" }))) return;
+    try {
+      const r = await busy("Launching", go().Launch());
+      if (r.ok) toast(r.line || "Starting the game."); else await showBuild(r, "Not launched");
+    } catch (e) { toast(msgOf(e), true); }
+    await refresh();
+  }
+
+  /* ---------- screens ---------- */
+  // A screen has load() for its data, list() for its rows, and its rows have
+  // panel() for the right side. A row: { title, sub, value, pill, slider,
+  // cls, a, x, adjust(dir), hints, panel }.
+
+  function pill(text, cls) { return { text: text, cls: cls }; }
+
+  const data = {};
+
+  /* --- Mods --- */
+  const modsScreen = {
+    id: "mods", title: "Mods", note: "X turns a mod on or off. Build to apply.",
+    load: async function () { data.mods = await go().ListMods(); },
+    list: function () {
+      const mods = data.mods || [];
+      const groups = [["Built in", mods.filter(function (m) { return !m.downloaded && !m.player_made; })],
+        ["Downloaded", mods.filter(function (m) { return m.downloaded; })],
+        ["Your scripts", mods.filter(function (m) { return m.player_made; })]];
+      const rows = [];
+      groups.forEach(function (g) {
+        if (!g[1].length) return;
+        rows.push({ section: g[0] });
+        g[1].forEach(function (m) { rows.push(modRow(m)); });
+      });
+      if (!rows.length) rows.push({ section: "No mods found" });
+      return rows;
+    }
+  };
+
+  function modRow(m) {
+    return {
+      key: "mod:" + m.id,
+      title: m.title,
+      sub: summaryOf(m),
+      pill: m.enabled ? pill("On", "on") : pill("Off", "off"),
+      cls: m.enabled ? "" : "dim",
+      x: function () { toggleMod(m); },
+      hints: [["a", "Settings"], ["x", m.enabled ? "Turn off" : "Turn on"]],
+      panel: function () { return modPanel(m); }
+    };
+  }
+
+  async function toggleMod(m) {
+    try { await go().SetEnabled(m.id, !m.enabled); m.enabled = !m.enabled; toast(m.title + (m.enabled ? " on." : " off.") + " Build to apply."); } catch (e) { toast(msgOf(e), true); }
+    await refresh();
+  }
+
+  function modPanel(m) {
+    const body = [h("h2", { text: m.title }), h("div", { class: "meta", text: (m.downloaded ? "Downloaded" : m.player_made ? "Your script" : "Built in") + (m.download && m.download.version ? " · v" + m.download.version : "") })];
+    body.push.apply(body, para(m.about && m.about.length ? m.about : [m.summary]));
+    (m.warnings || []).forEach(function (w) { body.push(h("p", { class: "hint", text: "⚠ " + w })); });
+    const items = [{
+      title: m.enabled ? "Turn off" : "Turn on", pill: m.enabled ? pill("On", "on") : pill("Off", "off"),
+      a: function () { toggleMod(m); }, hints: [["a", m.enabled ? "Turn off" : "Turn on"]]
+    }];
+    (m.settings || []).forEach(function (s) { items.push(settingItem(m, s)); });
+    if (m.downloaded) {
+      items.push({
+        title: "Remove this mod", cls: "danger", hints: [["a", "Remove"]],
+        a: async function () {
+          if (!(await confirm("Remove " + m.title + "?", "Its files leave PatchWire and the game folder. Your saves are not touched.", { hold: true, yes: "remove" }))) return;
+          await act("Removing", function () { return go().RemoveDownload(m.id); }, "Removed " + m.title + ".");
+          ui.pane = "list";
+        }
+      });
+    }
+    return { body: body, items: items };
+  }
+
+  function settingItem(m, s) {
+    const v = m.values[s.key];
+    if (s.type === "bool") {
+      return {
+        title: s.label, sub: s.help, pill: v ? pill("On", "on") : pill("Off", "off"),
+        a: function () { setValue(m, s, !v); }, y: function () { resetValue(m, s); },
+        hints: [["a", "Change"], ["y", "Default"]]
+      };
+    }
+    const min = s.min !== undefined && s.min !== null ? s.min : 0;
+    const max = s.max !== undefined && s.max !== null ? s.max : Math.max(1, v * 2);
+    return {
+      title: s.label, sub: s.help, value: formatValue(s, v), slider: (v - min) / (max - min || 1),
+      adjust: function (d) {
+        const step = s.step || (s.type === "int" ? 1 : 0.05);
+        let nv = Math.round((v + d * step) / step) * step;
+        nv = Math.min(max, Math.max(min, Number(nv.toFixed(6))));
+        if (nv !== v) setValue(m, s, nv);
+      },
+      y: function () { resetValue(m, s); },
+      hints: [["dp", "◀ ▶", "Change"], ["y", "Default"]]
+    };
+  }
+
+  async function setValue(m, s, v) {
+    try { const r = await go().SetValue(m.id, s.key, v); m.values[s.key] = r && r.value !== undefined ? r.value : v; } catch (e) { toast(msgOf(e), true); }
+    render();
+    refreshStatus();
+  }
+  async function resetValue(m, s) {
+    try { const r = await go().ResetValue(m.id, s.key); m.values[s.key] = r && r.value !== undefined ? r.value : s.default; } catch (e) { toast(msgOf(e), true); }
+    render();
+  }
+
+  /* --- Setup --- */
+  const STEP = { done: "Done", needed: "Needed", blocked: "Blocked", unknown: "?" };
+  const setupScreen = {
+    id: "setup", title: "Setup", note: "What is left between a fresh install and a modded game.",
+    badge: function () { return (data.steps || []).filter(function (s) { return s.state !== "done"; }).length; },
+    load: async function () { data.steps = await go().SetupSteps(); },
+    list: function () {
+      return (data.steps || []).map(function (s, i) {
+        return {
+          key: "step:" + s.key, title: (i + 1) + ". " + s.title, sub: s.detail, pill: pill(STEP[s.state] || s.state, s.state),
+          hints: [["a", "Open"]], panel: function () { return stepPanel(s); }
+        };
+      });
+    }
+  };
+
+  function stepPanel(s) {
+    const body = [h("h2", { text: s.title }), h("div", { class: "meta", text: STEP[s.state] || s.state })];
+    body.push.apply(body, para([s.detail, s.what]));
+    if (s.todo && s.todo.length) body.push(h("ol", {}, s.todo.map(function (t) { return h("li", { text: t }); })));
+    if (s.copy) body.push(h("p", {}, "Steam launch options: ", h("b", { class: "mono", text: s.copy })), h("p", { class: "hint", text: "In Game Mode: the game's page, the gear, Properties, Launch Options." }));
+    const items = [];
+    if (s.action === "build") items.push({ title: "Build now", a: build, hints: [["a", "Build"]] });
+    if (s.action === "find_game") {
+      items.push({
+        title: "Find the game", sub: "Looks in every Steam library.", hints: [["a", "Search"]],
+        a: async function () {
+          const found = await busy("Looking for the game", go().FindGames());
+          if (!found || !found.length) { toast("The game was not found in any Steam library.", true); return; }
+          const dir = await pick("Choose the game", found.map(function (g) { return { title: g.source + (g.version ? " · " + g.version : ""), sub: g.path, value: g.path }; }));
+          if (dir) await act("Saving", function () { return go().SetGameDir(dir); });
+        }
+      });
+    }
+    if (s.action === "install_redscript") {
+      items.push({
+        title: "Install redscript", sub: "Downloads the checked build and puts it in the game folder.", hints: [["a", "Install"]],
+        a: async function () {
+          let lines = [];
+          try { lines = await go().InstallRedscriptPreview(); } catch (e) { lines = []; }
+          if (await confirm("Install redscript?", para(Array.isArray(lines) ? lines : [String(lines)]), { yes: "Install" })) await act("Installing redscript", function () { return go().InstallRedscript(); });
+        }
+      });
+    }
+    if (s.key === "game_update") {
+      items.push({ title: "Refresh the stock backup", sub: "After a game update: keeps the new game's own scripts.", hints: [["a", "Refresh"]],
+        a: function () { return act("Refreshing", function () { return go().RefreshStock(); }); } });
+      items.push({ title: "Launch without mods", sub: "Plays the updated game with no mods until they are fixed.", hints: [["a", "Launch"]],
+        a: function () { return act("Launching", function () { return go().LaunchWithoutMods(); }); } });
+    }
+    return { body: body, items: items };
+  }
+
+  /* --- Doctor --- */
+  const CHECK = { ok: "OK", warn: "Warn", fail: "Fail", info: "Info" };
+  const doctorScreen = {
+    id: "doctor", title: "Doctor", note: "Checks that find why mods or the game do not work.",
+    badge: function () { return (data.checks || []).filter(function (c) { return c.state === "warn" || c.state === "fail"; }).length; },
+    load: async function () { data.checks = await go().DoctorChecks(); },
+    list: function () {
+      const rows = [{ section: "Checks" }];
+      (data.checks || []).forEach(function (c, i) {
+        rows.push({ key: "check:" + i + c.title, title: c.title, sub: c.detail, pill: pill(CHECK[c.state] || c.state, c.state), hints: [["a", "Details"]],
+          panel: function () {
+            const body = [h("h2", { text: c.title }), h("div", { class: "meta", text: CHECK[c.state] || c.state })];
+            body.push.apply(body, para([c.detail].concat(c.extra || [])));
+            if (c.files && c.files.length) body.push(h("div", { class: "lines", text: c.files.map(function (f) { return f.name + "  " + f.path; }).join("\n") }));
+            return { body: body, items: [] };
+          } });
+      });
+      rows.push({ section: "Repair" });
+      rows.push({ key: "reset", title: "Reset to stock", sub: "Puts the game's original scripts back. Mods and settings stay in PatchWire.", cls: "danger", hints: [["a", "Reset"]],
+        a: async function () {
+          let lines = [];
+          try { lines = await go().ResetPreview(); } catch (e) { lines = []; }
+          if (await confirm("Reset to stock?", [h("p", { text: "This puts back:" }), h("div", { class: "lines", text: (lines || []).join("\n") })], { hold: true, yes: "reset" })) await act("Resetting", function () { return go().Reset(); });
+        },
+        panel: function () { return { body: [h("h2", { text: "Reset to stock" })].concat(para(["Puts the game's original scripts back from the backup, and takes PatchWire's built mods out of the game. Your mods and their settings stay in PatchWire: build again to put them back."])), items: [] }; } });
+      rows.push({ key: "uninstall", title: "Uninstall everything", sub: "Removes everything PatchWire put in the game folder.", cls: "danger", hints: [["a", "Uninstall"]],
+        a: async function () {
+          if (await confirm("Uninstall everything?", "Removes every file PatchWire put in the game folder and restores the stock scripts. Your mods, settings and save backups stay in PatchWire's own folder.", { hold: true, yes: "uninstall" })) await act("Uninstalling", function () { return go().Uninstall(); });
+        },
+        panel: function () { return { body: [h("h2", { text: "Uninstall everything" })].concat(para(["Removes every file PatchWire put in the game folder and puts the stock scripts back. PatchWire's own folder, with your mods, settings and save backups, stays."])), items: [] }; } });
+      return rows;
+    }
+  };
+
+  /* --- Saves --- */
+  const REASON = { manual: "Manual", "pre-build": "Before a build", "pre-restore": "Before a restore", "game-update": "Game update" };
+  const savesScreen = {
+    id: "saves", title: "Saves", note: "Backups of your saved games.",
+    load: async function () {
+      const r = await Promise.all([go().SavesInfo(), go().ListBackups()]);
+      data.saves = r[0]; data.backups = r[1] || [];
+    },
+    list: function () {
+      const sv = data.saves || {};
+      const rows = [{ section: (sv.count || 0) + " saves · " + bytes(sv.sizeBytes) }];
+      rows.push({ key: "bbb", title: "Back up before each build", pill: sv.backupBeforeBuild ? pill("On", "on") : pill("Off", "off"), hints: [["a", "Change"]],
+        a: async function () { try { await go().SetBackupBeforeBuild(!sv.backupBeforeBuild); } catch (e) { toast(msgOf(e), true); } await refresh(); },
+        panel: function () { return { body: [h("h2", { text: "Back up before each build" })].concat(para(["Copies your saves before every build, so a broken mod can never cost you a save. Old automatic backups are pruned."])), items: [] }; } });
+      rows.push({ key: "now", title: "Back up now", hints: [["a", "Back up"]],
+        a: function () { return act("Backing up", function () { return go().BackupNow(""); }, "Saves backed up."); },
+        panel: function () { return { body: [h("h2", { text: "Back up now" })].concat(para(["Copies every save to PatchWire's backup folder."])), items: [] }; } });
+      rows.push({ section: "Backups" });
+      const backups = data.backups || [];
+      if (!backups.length) rows.push({ section: data.backups ? "No backups yet" : "Reading..." });
+      backups.forEach(function (b) {
+        rows.push({ key: "bk:" + b.id, title: when(b.created), sub: (REASON[b.reason] || b.reason) + (b.label ? " · " + b.label : "") + " · " + b.saveCount + " saves · " + bytes(b.zipBytes || b.sizeBytes),
+          hints: [["a", "Open"]], panel: function () { return backupPanel(b); } });
+      });
+      return rows;
+    }
+  };
+
+  function backupPanel(b) {
+    const body = [h("h2", { text: when(b.created) }), h("div", { class: "meta", text: (REASON[b.reason] || b.reason) + " · " + b.saveCount + " saves · " + bytes(b.zipBytes || b.sizeBytes) })];
+    body.push.apply(body, para(["Restoring backs up your current saves first, so it can be undone."]));
+    return {
+      body: body,
+      items: [
+        { title: "Restore all saves", hints: [["a", "Restore"]],
+          a: async function () {
+            if (await confirm("Restore this backup?", "Your saves are replaced by the " + b.saveCount + " in this backup. The current ones are backed up first.", { hold: true, yes: "restore" }))
+              await act("Restoring", function () { return go().RestoreBackup(b.id); }, "Saves restored.");
+          } },
+        { title: "Restore one save", hints: [["a", "Choose"]],
+          a: async function () {
+            const list = await busy("Reading the backup", go().ListBackupSaves(b.id));
+            const name = await pick("Restore one save", (list || []).map(function (s) {
+              return { title: (s.questLabel || s.name), sub: s.kind + " · level " + Math.round(s.level || 0) + " · " + when(s.timestamp), value: s.name };
+            }));
+            if (name && await confirm("Restore " + name + "?", "This save is replaced by the copy in the backup. The current one is backed up first.", { hold: true, yes: "restore" }))
+              await act("Restoring", function () { return go().RestoreOneSave(b.id, name); }, "Save restored.");
+          } },
+        { title: "Delete this backup", cls: "danger", hints: [["a", "Delete"]],
+          a: async function () {
+            if (await confirm("Delete this backup?", "It cannot be undone.", { hold: true, yes: "delete" })) { await act("Deleting", function () { return go().DeleteBackup(b.id); }, "Backup deleted."); ui.pane = "list"; }
+          } }
+      ]
+    };
+  }
+
+  /* --- Logs --- */
+  const logsScreen = {
+    id: "logs", title: "Logs", note: "Open a log, then scroll it with the D-pad.",
+    load: async function () { data.logs = await go().LogSources(); },
+    list: function () {
+      const rows = [];
+      (data.logs || []).forEach(function (src) {
+        rows.push({ section: src.title });
+        if (!src.files || !src.files.length) { rows.push({ key: "nolog:" + src.id, title: "Nothing here yet", sub: src.dir, cls: "dim", panel: function () { return { body: [h("h2", { text: src.title }), h("p", { text: "No files in " + src.dir + " yet." })], items: [] }; } }); return; }
+        src.files.slice(0, 8).forEach(function (f) {
+          rows.push({ key: "log:" + src.id + f.name, title: f.name, sub: when(f.modified) + " · " + bytes(f.size), hints: [["a", "Read"]], read: true,
+            panel: function () { return logPanel(src, f); } });
+        });
+      });
+      return rows;
+    }
+  };
+
+  const logCache = {};
+  function logPanel(src, f) {
+    const k = src.id + "/" + f.name;
+    const body = [h("h2", { text: src.title }), h("div", { class: "meta", text: f.name })];
+    const r = logCache[k];
+    if (!r) {
+      body.push(h("p", { class: "hint", text: "Reading..." }));
+      go().ReadLog(src.id, f.name, 400).then(function (x) { logCache[k] = x; render(); }).catch(function (e) { logCache[k] = { error: msgOf(e) }; render(); });
+    } else if (r.error) body.push(h("p", { text: r.error }));
+    else {
+      (r.facts || []).forEach(function (x) { body.push(h("p", {}, h("b", { text: x.label + ": " }), x.value)); });
+      const pre = h("div", { class: "lines" });
+      (r.lines || []).forEach(function (l) { pre.appendChild(h("div", { class: l.level || "", text: l.text })); });
+      if (r.cut) body.push(h("p", { class: "hint", text: "The last " + (r.lines || []).length + " of " + r.total + " lines." }));
+      body.push(pre);
+    }
+    return { body: body, items: [] };
+  }
+
+  /* --- Settings --- */
+  const settingsScreen = {
+    id: "settings", title: "Settings", note: "",
+    load: async function () {
+      const r = await Promise.all([go().SettingsInfo(), go().GameOptions().catch(function () { return null; }), go().StorageInfo(), go().Platform()]);
+      data.settings = r[0]; data.gameOpts = r[1]; data.storage = r[2]; data.platform = r[3];
+    },
+    list: function () {
+      const st = data.settings || {}, go2 = data.gameOpts, sto = data.storage || { rows: [] };
+      const rows = [{ section: "Game" }];
+      if (go2 && !go2.unavailable) {
+        rows.push({ key: "censor", title: "Censor nudity", pill: go2.censorNudity ? pill("On", "on") : pill("Off", "off"), hints: [["a", "Change"]],
+          a: async function () { try { await go().SetCensorNudity(!go2.censorNudity); } catch (e) { toast(msgOf(e), true); } await refresh(); },
+          panel: function () { return { body: [h("h2", { text: "Censor nudity" })].concat(para(["The game's own setting, changed in its settings file. Close the game first."])), items: [] }; } });
+      }
+      rows.push({ key: "bbb2", title: "Back up saves before each build", pill: st.backupBeforeBuild ? pill("On", "on") : pill("Off", "off"), hints: [["a", "Change"]],
+        a: async function () { try { await go().SetBackupBeforeBuild(!st.backupBeforeBuild); } catch (e) { toast(msgOf(e), true); } await refresh(); } });
+      rows.push({ section: "Nexus Mods" });
+      rows.push({ key: "nexus", title: st.hasKey ? "Account: " + (st.account ? st.account.name : "connected") : "No Nexus key", sub: st.hasKey ? "Update checks work." : "Add the key in the desktop layout (Desktop Mode).", cls: st.hasKey ? "" : "dim" });
+      if (st.hasKey) {
+        rows.push({ key: "auto", title: "Check for mod updates", pill: st.autoCheck ? pill("On", "on") : pill("Off", "off"), hints: [["a", "Change"], ["x", "Check now"]],
+          a: async function () { try { await go().SetNexusAutoCheck(!st.autoCheck); } catch (e) { toast(msgOf(e), true); } await refresh(); },
+          x: function () { return act("Checking Nexus", function () { return go().CheckModUpdates(); }, "Checked."); } });
+      }
+      rows.push({ section: "Storage" });
+      sto.rows.forEach(function (r) { rows.push({ key: "sto:" + r.id, title: r.title, sub: r.dir, value: bytes(r.bytes), cls: r.exists ? "" : "dim" }); });
+      if (sto.oldLogCount) {
+        rows.push({ key: "oldlogs", title: "Delete old build logs", sub: sto.oldLogCount + " logs older than " + sto.oldLogDays + " days · " + bytes(sto.oldLogBytes), hints: [["a", "Delete"]],
+          a: async function () { if (await confirm("Delete old build logs?", sto.oldLogCount + " logs, " + bytes(sto.oldLogBytes) + ".", { yes: "Delete" })) await act("Deleting", function () { return go().DeleteOldBuildLogs(); }, "Deleted."); } });
+      }
+      rows.push({ section: "PatchWire" });
+      rows.push({ key: "desk", title: "Desktop layout", sub: "The full layout, for a mouse and keyboard.", hints: [["a", "Switch"]],
+        a: function () { location.href = "index.html?desktop"; } });
+      rows.push({ key: "about", title: "PatchWire " + (st.version || ""), sub: (data.platform ? data.platform.name : "") + " · fan-made, not affiliated with CD PROJEKT RED", cls: "dim",
+        panel: function () { return { body: [h("h2", { text: "Controls" }), h("div", { class: "lines", text: CONTROLS })], items: [] }; } });
+      return rows;
+    }
+  };
+
+  const CONTROLS = [
+    "D-pad / left stick   move", "A / Right            open, select", "B / Left             back",
+    "X                    mod on or off", "Y                    build", "Menu (Start)         launch the game",
+    "LB / RB              screens", "Right stick          scroll", "Steam + X            keyboard"
+  ].join("\n");
+
+  const SCREENS = [modsScreen, setupScreen, doctorScreen, savesScreen, logsScreen, settingsScreen];
+
+  /* ---------- rendering ---------- */
+
+  function focusable(rows) { return rows.map(function (r, i) { return r.section ? -1 : i; }).filter(function (i) { return i >= 0; }); }
+
+  function rowEl(r, sel, cur, onclick) {
+    if (r.section) return h("div", { class: "sec", text: r.section });
+    const right = [];
+    if (r.slider !== undefined) right.push(h("div", { class: "slider" }, h("i", { style: "width:" + Math.round(Math.max(0, Math.min(1, r.slider)) * 100) + "%" })));
+    if (r.value) right.push(h("div", { class: "v", text: r.value }));
+    if (r.pill) right.push(h("span", { class: "pill " + r.pill.cls, text: r.pill.text }));
+    return h("div", { class: "row" + (r.cls ? " " + r.cls : "") + (sel ? " sel" : "") + (cur ? " cur" : ""), onclick: onclick },
+      h("div", { class: "tx" }, h("div", { class: "t", text: r.title }), r.sub ? h("div", { class: "s", text: r.sub }) : null), right);
+  }
+
+  function hintEl(k) {
+    if (k[0] === "dp") return h("span", { class: "h" }, h("i", { class: "g dp", text: k[1] }), h("span", { text: k[2] }));
+    return h("span", { class: "h" }, h("i", { class: "g " + k[0], text: k[0].toUpperCase() }), h("span", { text: k[1] }));
+  }
+
+  function clampFocus() {
+    const f = focusable(ui.rows);
+    if (!f.length) { ui.li = -1; return; }
+    if (f.indexOf(ui.li) < 0) ui.li = f.find(function (i) { return i >= ui.li; }) !== undefined ? f.find(function (i) { return i >= ui.li; }) : f[f.length - 1];
+  }
+
+  function render() {
+    const scr = SCREENS[ui.screen];
+    // tabs
+    const tabs = $("tabs"); tabs.textContent = "";
+    SCREENS.forEach(function (s, i) {
+      const n = s.badge ? s.badge() : 0;
+      tabs.appendChild(h("span", { class: "tab" + (i === ui.screen ? " on" : ""), onclick: function () { switchTo(i); } }, s.title, n ? h("span", { class: "n", text: String(n) }) : null));
+    });
+    // list
+    try { ui.rows = scr.list(); } catch (e) { ui.rows = [{ section: "Could not show this screen: " + msgOf(e) }]; }
+    clampFocus();
+    const list = $("list"); list.textContent = "";
+    list.appendChild(h("div", { class: "head" }, h("h1", { text: scr.title }), h("span", { text: scr.note })));
+    ui.rows.forEach(function (r, i) {
+      list.appendChild(rowEl(r, ui.pane === "list" && i === ui.li, ui.pane !== "list" && i === ui.li, function () {
+        if (r.section) return;
+        if (ui.li === i && ui.pane === "list") press("a"); else { ui.li = i; ui.pane = "list"; render(); }
+      }));
+    });
+    // panel
+    const row = ui.rows[ui.li];
+    const side = $("side"); side.textContent = "";
+    ui.items = [];
+    if (row && row.panel) {
+      let p;
+      try { p = row.panel(); } catch (e) { p = { body: [h("p", { text: msgOf(e) })], items: [] }; }
+      ui.items = p.items || [];
+      if (ui.pi >= ui.items.length) ui.pi = Math.max(0, ui.items.length - 1);
+      const box = h("div", { class: "panel" + (ui.pane !== "list" ? " in" : "") }, p.body);
+      if (ui.items.length) {
+        const wrap = h("div", { class: "items" });
+        ui.items.forEach(function (it, i) {
+          wrap.appendChild(rowEl(it, ui.pane === "panel" && i === ui.pi, false, function () {
+            if (ui.pane === "panel" && ui.pi === i) press("a"); else { ui.pane = "panel"; ui.pi = i; render(); }
+          }));
+        });
+        box.appendChild(wrap);
+      }
+      side.appendChild(box);
+    }
+    if (ui.pane === "panel" && !ui.items.length) ui.pane = "read";
+    // keep the focus in view
+    const sel = (ui.pane === "panel" ? side : list).querySelector(".row.sel");
+    if (sel) sel.scrollIntoView({ block: "nearest" });
+    if (ui.pane === "list") side.scrollTop = 0;
+    // hints
+    const hints = $("hints"); hints.textContent = "";
+    const focused = ui.pane === "panel" ? ui.items[ui.pi] : ui.pane === "list" ? row : null;
+    let hs = focused && focused.hints ? focused.hints.slice() : [];
+    if (ui.pane === "list" && row && row.panel && !row.a && !hs.some(function (x) { return x[0] === "a"; })) hs.unshift(["a", "Open"]);
+    if (ui.pane === "read") hs = [["dp", "▲ ▼", "Scroll"]];
+    if (ui.pane !== "list") hs.push(["b", "Back"]);
+    if (!hs.some(function (x) { return x[0] === "y"; })) hs.push(["y", "Build"]);
+    hs.push(["start", "Launch"]);
+    hs.forEach(function (k) { hints.appendChild(k[0] === "start" ? h("span", { class: "h" }, h("i", { class: "g", text: "☰" }), h("span", { text: "Launch" })) : hintEl(k)); });
+    renderChips();
+  }
+
+  function renderChips() {
+    const c = $("chips"); c.textContent = "";
+    const s = ui.status;
+    if (!s) return;
+    const bs = { ok: ["Built", "ok"], pending: ["Build pending", "warn"], failed: ["Build failed", "bad"], never: ["Not built", "warn"] }[s.buildState] || [s.buildState, ""];
+    c.append(h("span", {}, "Game ", h("b", { text: s.game || "?" })), h("span", {}, "Mods ", h("b", { text: s.modsOn + "/" + s.modsTotal })), h("span", { class: bs[1], text: bs[0] }));
+  }
+
+  /* ---------- data ---------- */
+
+  async function refreshStatus() {
+    try { ui.status = await go().Status(); } catch (e) { /* shown elsewhere */ }
+    renderChips();
+  }
+
+  async function refresh() {
+    const scr = SCREENS[ui.screen];
+    try { await scr.load(); } catch (e) { toast(msgOf(e), true); }
+    await refreshStatus();
+    render();
+  }
+
+  async function switchTo(i) {
+    ui.screen = (i + SCREENS.length) % SCREENS.length;
+    ui.pane = "list"; ui.li = 0; ui.pi = 0;
+    render();
+    await refresh();
+  }
+
+  /* ---------- input ---------- */
+
+  function moveList(d) {
+    const f = focusable(ui.rows);
+    if (!f.length) return;
+    let k = f.indexOf(ui.li);
+    k = Math.max(0, Math.min(f.length - 1, k + d));
+    if (f[k] !== ui.li) { ui.li = f[k]; ui.pi = 0; render(); }
+  }
+
+  function enterPanel() {
+    const row = ui.rows[ui.li];
+    if (!row || !row.panel) return false;
+    ui.pane = ui.items.length ? "panel" : "read";
+    ui.pi = 0;
+    render();
+    return true;
+  }
+
+  function scrollSide(px) { $("side").scrollTop += px; }
+
+  // press handles one button press; held directions repeat through it.
+  function press(b) {
+    if (ui.busy) return;
+    const row = ui.rows[ui.li];
+    const item = ui.pane === "panel" ? ui.items[ui.pi] : null;
+    switch (b) {
+      case "up": case "down": {
+        const d = b === "down" ? 1 : -1;
+        if (ui.pane === "list") moveList(d);
+        else if (ui.pane === "read") scrollSide(d * 90);
+        else { const n = Math.max(0, Math.min(ui.items.length - 1, ui.pi + d)); if (n !== ui.pi) { ui.pi = n; render(); } else if (d > 0) scrollSide(90); }
+        return;
+      }
+      case "right":
+        if (item && item.adjust) { item.adjust(1); return; }
+        if (ui.pane === "list") enterPanel();
+        return;
+      case "left":
+        if (item && item.adjust) { item.adjust(-1); return; }
+        if (ui.pane !== "list") { ui.pane = "list"; render(); }
+        return;
+      case "a":
+        if (ui.pane === "list") { if (row && row.a) row.a(); else enterPanel(); } else if (item && item.a) item.a();
+        return;
+      case "b":
+        if (ui.pane !== "list") { ui.pane = "list"; render(); }
+        return;
+      case "x": {
+        const t = item && item.x ? item : row;
+        if (t && t.x) t.x();
+        return;
+      }
+      case "y":
+        if (item && item.y) item.y(); else if (ui.pane === "list" && row && row.y) row.y(); else build();
+        return;
+      case "start": launch(); return;
+      case "lb": switchTo(ui.screen - 1); return;
+      case "rb": switchTo(ui.screen + 1); return;
+      case "view": refresh(); return;
+    }
+  }
+
+  // Button state from every source goes through here: presses act at once,
+  // directions and bumpers repeat while held.
+  const REPEAT = { up: 1, down: 1, left: 1, right: 1, lb: 1, rb: 1 };
+  const timers = {};
+  let scrollV = 0, scrollTimer = 0;
+  function btn(b, down) {
+    if (b === "scroll") {
+      scrollV = down;
+      if (scrollV && !scrollTimer) scrollTimer = setInterval(function () {
+        if (!scrollV) { clearInterval(scrollTimer); scrollTimer = 0; return; }
+        if (ui.modal) ui.modal.onBtn("scroll", scrollV); else scrollSide(scrollV * 24);
+      }, 16);
+      return;
+    }
+    if (timers[b]) { clearTimeout(timers[b]); delete timers[b]; }
+    if (ui.modal) { ui.modal.onBtn(b, down); return; }
+    if (!down) return;
+    press(b);
+    if (REPEAT[b]) {
+      const again = function () { if (!ui.modal) press(b); timers[b] = setTimeout(again, 110); };
+      timers[b] = setTimeout(again, 380);
+    }
+  }
+
+  // The app's controller reader (internal/gamepad).
+  if (window.runtime && window.runtime.EventsOn) {
+    window.runtime.EventsOn("pad", function (e) { if (e && e.b) btn(e.b, e.b === "scroll" ? (e.v || 0) : !!e.d); });
+    window.runtime.EventsOn("mods:changed", function () { if (SCREENS[ui.screen] === modsScreen) refresh(); });
+  }
+
+  // Keyboard, for a desktop or a keyboard cover.
+  const KEYS = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right", Enter: "a", " ": "a", Escape: "b", Backspace: "b",
+    x: "x", y: "y", PageUp: "lb", PageDown: "rb", l: "start", F5: "view" };
+  document.addEventListener("keydown", function (e) {
+    const b = KEYS[e.key]; if (!b) return;
+    e.preventDefault();
+    if (e.repeat) return;
+    btn(b, true);
+  });
+  document.addEventListener("keyup", function (e) { const b = KEYS[e.key]; if (b) btn(b, false); });
+
+  // The browser Gamepad API: macOS and windows that have the focus.
+  const GP = [["a", 0], ["b", 1], ["x", 2], ["y", 3], ["lb", 4], ["rb", 5], ["view", 8], ["start", 9], ["up", 12], ["down", 13], ["left", 14], ["right", 15]];
+  const gpState = {};
+  function poll() {
+    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    let gp = null;
+    for (let i = 0; i < pads.length; i++) if (pads[i] && pads[i].connected) { gp = pads[i]; break; }
+    if (gp) {
+      const ax = gp.axes[0] || 0, ay = gp.axes[1] || 0;
+      GP.forEach(function (m) {
+        let d = !!(gp.buttons[m[1]] && (gp.buttons[m[1]].pressed || gp.buttons[m[1]].value > 0.5));
+        if (m[0] === "up") d = d || ay < -0.5; if (m[0] === "down") d = d || ay > 0.5;
+        if (m[0] === "left") d = d || ax < -0.5; if (m[0] === "right") d = d || ax > 0.5;
+        if (d !== !!gpState[m[0]]) { gpState[m[0]] = d; btn(m[0], d); }
+      });
+      const ry = Math.abs(gp.axes[3] || 0) > 0.2 ? gp.axes[3] : 0;
+      if ((ry !== 0) !== (gpState.scroll !== 0 && gpState.scroll !== undefined)) { gpState.scroll = ry; btn("scroll", ry); }
+    }
+    requestAnimationFrame(poll);
+  }
+  requestAnimationFrame(poll);
+
+  /* ---------- start ---------- */
+
+  window.addEventListener("error", function (e) { toast(e.message || "Something went wrong.", true); });
+  window.addEventListener("unhandledrejection", function (e) { toast(msgOf(e.reason), true); });
+
+  render();
+  refresh();
+  // Badges for the other screens.
+  Promise.all([setupScreen.load().catch(function () {}), doctorScreen.load().catch(function () {})]).then(render);
+
+  window.PW_CONSOLE = { press: press, btn: btn }; // for tests
+})();

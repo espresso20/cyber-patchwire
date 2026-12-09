@@ -36,24 +36,29 @@ make install-linux STEAM_FLAGS=--close-steam   # builds both programs, copies th
 desktop's application menu. Steam must be closed while it writes the shortcut list (`--close-steam` closes it; in
 Game Mode Steam then starts again on its own). Run it again after moving the app: it updates the entry.
 
-Opened from Game Mode, the app takes a controller layout at 1280x720: screen tabs on top, a button bar at the bottom.
+Opened from Game Mode, the app shows its controller interface (`console.html`): every screen is a list on the left
+and a panel on the right, and the focus is always on one row, so nothing can be skipped.
 
 | Button | Does |
 | --- | --- |
-| D-pad, left stick | move between items |
-| A | select; on a mod, go to its settings |
-| B | back; from a setting, back to the mod list |
-| X | turn the selected mod on or off |
-| Y | build |
-| Start (Menu) | launch the game |
+| D-pad, left stick | move through the rows |
+| A, Right | open a row (its settings, actions or details), or do it |
+| B, Left | back to the list |
+| Left, Right on a slider or setting | change the value |
+| X | turn the mod on or off |
+| Y | build (on a setting: back to its default) |
+| Menu (Start) | launch the game, after a confirmation |
 | LB, RB | previous, next screen |
-| View | jump to the screen tabs |
-| Right stick | scroll |
-| Steam + X | on-screen keyboard, in a text box |
+| Right stick | scroll the panel |
+| Steam + X | on-screen keyboard |
 
-In Desktop Mode the app opens as a normal window; pressing a controller button switches it to the controller layout.
-Arrow keys, Enter, Escape, Page Up and Page Down work the same way with a keyboard. `PATCHWIRE_UI_SCALE=2` doubles the
-window's scale on a desktop where it looks small.
+Actions that change or delete files (reset, uninstall, restore, delete) ask you to hold A for a second. The app
+reads the controller from Linux input devices itself, and ignores it while Cyberpunk 2077 runs. Touch works too: tap a
+row to select it, tap it again to open it.
+
+In Desktop Mode the app opens the desktop layout; pressing a controller button switches to the controller interface.
+Settings, Desktop layout goes back. `PATCHWIRE_UI=console` or `PATCHWIRE_UI=desktop` picks one at start, and
+`PATCHWIRE_UI_SCALE=2` doubles the window's scale on a desktop where it looks small.
 
 ## Where things are
 

@@ -185,7 +185,7 @@ func Reset(p config.Paths, opts ResetOptions) error {
 	}
 
 	if isFile(p.SCC) || isFile(p.Dylib) {
-		if opts.Confirm(fmt.Sprintf("Also delete scc and libscc_lib.dylib from %s? [y/N] ", filepath.Dir(p.SCC))) {
+		if opts.Confirm(fmt.Sprintf("Also delete scc and %s from %s? [y/N] ", filepath.Base(p.Dylib), filepath.Dir(p.SCC))) {
 			for _, path := range []string{p.SCC, p.Dylib} {
 				if isFile(path) {
 					if err := os.Remove(path); err != nil {
@@ -196,7 +196,7 @@ func Reset(p config.Paths, opts ResetOptions) error {
 				}
 			}
 		} else {
-			notify("Kept scc and libscc_lib.dylib.")
+			notify("Kept scc and " + filepath.Base(p.Dylib) + ".")
 		}
 	}
 

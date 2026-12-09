@@ -269,7 +269,7 @@ func (r *Real) ResetPreview() []string {
 	}
 	return append(lines,
 		"Delete "+p.ScriptCacheBK+" if it exists.",
-		"Ask before deleting scc and libscc_lib.dylib in "+filepath.Dir(p.SCC)+".",
+		"Ask before deleting scc and "+filepath.Base(p.Dylib)+" in "+filepath.Dir(p.SCC)+".",
 		"Repo mods and downloaded mods are not changed.",
 	)
 }
