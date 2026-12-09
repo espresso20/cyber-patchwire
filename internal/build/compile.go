@@ -5,7 +5,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
+	"os"
 	"os/exec"
+	"path/filepath"
+	"sort"
+	"strings"
 	"time"
 )
 
@@ -32,7 +37,11 @@ func (ExecCompiler) Compile(scc, scriptsRoot string, timeout time.Duration) (Com
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	var stdout, stderr bytes.Buffer
-	cmd := exec.CommandContext(ctx, scc, "-compile", scriptsRoot)
+	args := []string{"-compile", scriptsRoot}
+	for _, dir := range PluginScriptDirs(filepath.Dir(filepath.Dir(scriptsRoot))) {
+		args = append(args, "-compile", dir)
+	}
+	cmd := exec.CommandContext(ctx, scc, args...) //nolint:gosec // scc from the game folder, our own arguments
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
 	err := cmd.Run()
@@ -49,4 +58,37 @@ func (ExecCompiler) Compile(scc, scriptsRoot string, timeout time.Duration) (Com
 		return CompileOutput{Output: output, ExitCode: exitErr.ExitCode()}, nil
 	}
 	return CompileOutput{}, fmt.Errorf("run scc: %w", err)
+}
+
+// PluginScriptDirs lists the RED4ext plugin folders under gameDir that hold
+// redscript files, such as red4ext/plugins/Codeware. RED4ext hands these to
+// the game's own compiler at launch; PatchWire's build passes them to scc as
+// well, so mods that use Codeware or Mod Settings compile. The macOS game has
+// no red4ext folder, so there it is empty.
+func PluginScriptDirs(gameDir string) []string {
+	plugins := filepath.Join(gameDir, "red4ext", "plugins")
+	entries, err := os.ReadDir(plugins)
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for _, e := range entries {
+		if !e.IsDir() {
+			continue
+		}
+		dir := filepath.Join(plugins, e.Name())
+		found := false
+		_ = filepath.WalkDir(dir, func(_ string, d fs.DirEntry, err error) error {
+			if err == nil && !d.IsDir() && strings.EqualFold(filepath.Ext(d.Name()), ".reds") {
+				found = true
+				return filepath.SkipAll
+			}
+			return nil
+		})
+		if found {
+			out = append(out, dir)
+		}
+	}
+	sort.Strings(out)
+	return out
 }
