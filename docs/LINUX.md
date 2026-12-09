@@ -60,6 +60,15 @@ In Desktop Mode the app opens the desktop layout; pressing a controller button s
 Settings, Desktop layout goes back. `PATCHWIRE_UI=console` or `PATCHWIRE_UI=desktop` picks one at start, and
 `PATCHWIRE_UI_SCALE=2` doubles the window's scale on a desktop where it looks small.
 
+The controller layout has these screens (LB/RB to switch): Mods, Add mods
+(install archives from your downloads folder), Profiles, Setup, Doctor
+(including Find the broken mod), Frameworks, Saves, Logs, Settings (including
+your Nexus key) and Help. Setup steps and Doctor checks explain why they show
+what they show.
+
+Every failure the app meets (builds, actions, script errors) is appended to
+`~/.local/share/patchwire/logs/errors.log`, listed in Logs under Activity.
+
 ## Where things are
 
 | What | Where |

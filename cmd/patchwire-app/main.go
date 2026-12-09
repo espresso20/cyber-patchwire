@@ -7,11 +7,13 @@ import (
 	"embed"
 	"fmt"
 	"os"
+	"path/filepath"
 
 	"github.com/espresso20/cyber-patchwire/internal/app"
 	"github.com/espresso20/cyber-patchwire/internal/boot"
 	"github.com/espresso20/cyber-patchwire/internal/config"
 	"github.com/espresso20/cyber-patchwire/internal/keychain"
+	"github.com/espresso20/cyber-patchwire/internal/logview"
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
@@ -41,6 +43,7 @@ func run() error {
 		be.Keys = keychain.New()
 		be.CompatOnline = true
 		a = app.New(be)
+		a.ErrorLogPath = filepath.Join(filepath.Dir(paths.ToolLog), logview.ErrorLog)
 	}
 	opts := &options.App{
 		Title:            "PatchWire",

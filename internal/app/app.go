@@ -168,6 +168,9 @@ type Backend interface {
 	// WatchMods calls onChange after the player's mod folders change. It
 	// returns a stop function. Nil and no error means no watch.
 	WatchMods(onChange func()) (func(), error)
+	// FrameworkEnv is what the frameworks calls work on: the paths, the
+	// release source, the game-running check and Steam's userdata folder.
+	FrameworkEnv() (FrameworkEnv, error)
 }
 
 // App is what the window talks to.
@@ -176,6 +179,10 @@ type App struct {
 
 	// Emit sends an event to the page. Wails sets it at startup. It may be nil.
 	Emit func(event string, data ...any)
+
+	// ErrorLogPath is errors.log in the logs folder, where LogError writes.
+	// Empty when the data folder is unknown.
+	ErrorLogPath string
 
 	// mu serialises everything that writes, so a slider tick cannot land in
 	// the middle of a build.
@@ -739,9 +746,14 @@ func (a *App) Build() (BuildResult, error) {
 		return refused, nil
 	}
 	if err != nil {
+		a.logFailure("build", err.Error(), nil)
 		return BuildResult{}, err
 	}
-	return a.describe(res, sess), nil
+	out := a.describe(res, sess)
+	if !out.OK {
+		a.logFailure("build", out.Error, &out)
+	}
+	return out, nil
 }
 
 // Launch builds when something changed, then starts the game through Steam.
@@ -756,6 +768,7 @@ func (a *App) Launch() (BuildResult, error) {
 		return refused, nil
 	}
 	if err != nil {
+		a.logFailure("launch", err.Error(), nil)
 		return BuildResult{}, err
 	}
 	out := a.describe(lr.Build, sess)

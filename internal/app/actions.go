@@ -107,6 +107,19 @@ func (a *App) PickModsFolder() (string, error) {
 	return dir, nil
 }
 
+// UseDownloadsFolder saves the user's Downloads folder as the mods folder,
+// for screens with no folder chooser (the controller interface).
+func (a *App) UseDownloadsFolder() (string, error) {
+	dir := importer.DefaultDownloads()
+	if st, err := os.Stat(dir); err != nil || !st.IsDir() {
+		return "", userError("There is no Downloads folder at " + dir + ".")
+	}
+	if err := a.saveModsFolder(dir); err != nil {
+		return "", err
+	}
+	return dir, nil
+}
+
 // CreateModsFolder makes ~/Downloads/Cyberpunk Mods, saves it as the mods
 // folder and returns it.
 func (a *App) CreateModsFolder() (string, error) {

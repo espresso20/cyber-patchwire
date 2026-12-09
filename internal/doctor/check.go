@@ -85,7 +85,11 @@ func Checks(p config.Paths, r Runner, steamUserdata string) ([]Check, error) {
 		add("FAIL", "game version", fmt.Sprintf(
 			"Cyberpunk updated to %s (was %s). Builds are paused. Open Setup, Game update.", pend.New, pend.Old))
 	case version == "":
-		add("WARN", "game version", "could not read CFBundleShortVersionString from Info.plist")
+		if p.Platform == config.Linux {
+			add("WARN", "game version", "could not read the version from Cyberpunk2077.exe")
+		} else {
+			add("WARN", "game version", "could not read CFBundleShortVersionString from Info.plist")
+		}
 	case stockVersion == "":
 		add("WARN", "game version", version+", no stock version recorded")
 	case version != stockVersion:
@@ -380,7 +384,7 @@ func unplacedFiles(p config.Paths) ([]unplaced, error) {
 		}
 	}
 	for _, name := range modarchive.Unplaced(p) {
-		out = append(out, unplaced{label: "archive/Mac/mod/" + name, path: filepath.Join(p.ArchiveDir, name)})
+		out = append(out, unplaced{label: archiveLabel(p) + name, path: filepath.Join(p.ArchiveDir, name)})
 	}
 	return out, nil
 }
@@ -626,4 +630,13 @@ func frameworksCheck(p config.Paths, enabled []mods.Mod, launchOptions string) C
 		return Check{Status: "PASS", Label: "frameworks", Detail: strings.Join(have, ", ")}
 	}
 	return Check{Status: "WARN", Label: "frameworks", Detail: problems[0], Extra: problems[1:]}
+}
+
+// archiveLabel is the archive mod folder as the game names it, with a
+// trailing slash: archive/Mac/mod/ on macOS, archive/pc/mod/ on Linux.
+func archiveLabel(p config.Paths) string {
+	if r, err := filepath.Rel(p.GameDir, p.ArchiveDir); err == nil && !strings.HasPrefix(r, "..") {
+		return filepath.ToSlash(r) + "/"
+	}
+	return "archive/Mac/mod/"
 }

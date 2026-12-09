@@ -34,12 +34,12 @@ h1, h2, h3, p { margin: 0; }
 
 /* top bar */
 .top { display: flex; align-items: center; gap: 16px; padding: 12px 24px; background: #0D0E19; border-bottom: 1px solid var(--line); }
-.top img { height: 30px; }
+.top img { height: 24px; }
 .tabs { flex: 1; display: flex; justify-content: center; align-items: center; gap: 4px; }
-.tab { font: 700 15px var(--display); letter-spacing: .14em; text-transform: uppercase; color: var(--dim); padding: 8px 14px; position: relative; }
+.tab { font: 700 14px var(--display); letter-spacing: .08em; text-transform: uppercase; color: var(--dim); padding: 7px 10px; position: relative; white-space: nowrap; }
 .tab.on { color: var(--ink, #0B0B12); background: var(--cyan); clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
 .tab .n { font: 600 11px var(--mono); background: var(--amber); color: #111; padding: 0 5px; margin-left: 6px; vertical-align: 2px; }
-.chips { display: flex; gap: 18px; font: 500 13px var(--mono); color: var(--dim); }
+.chips { display: flex; gap: 16px; font: 500 13px var(--mono); color: var(--dim); text-transform: none; letter-spacing: 0; }
 .chips b { color: var(--text); font-weight: 500; }
 .chips .ok { color: var(--ok); } .chips .warn { color: var(--amber); } .chips .bad { color: var(--red); }
 
@@ -113,6 +113,12 @@ h1, h2, h3, p { margin: 0; }
 .toast { position: fixed; left: 50%; bottom: 80px; transform: translateX(-50%); zoom: var(--zoom); background: var(--panel-2); border: 2px solid var(--ok);
   padding: 12px 22px; font-size: 16px; max-width: 900px; z-index: 85; }
 .toast.bad { border-color: var(--red); }
+.why { border-left: 3px solid var(--cyan); padding: 2px 0 2px 14px; margin: 14px 0; }
+.why b { display: block; font: 700 12px var(--display); letter-spacing: .2em; text-transform: uppercase; color: var(--cyan); margin-bottom: 4px; }
+.why.warn { border-color: var(--amber); } .why.warn b { color: var(--amber); }
+.why.fail { border-color: var(--red); } .why.fail b { color: var(--red); }
+.field { width: 100%; font: 400 20px var(--mono); padding: 12px 14px; background: #07070D; color: var(--text); border: 2px solid var(--yellow); margin: 6px 0 4px; user-select: text; -webkit-user-select: text; }
+.code { font: 500 15px var(--mono); background: #07070D; border: 1px solid var(--line-2); padding: 10px 12px; margin: 8px 0 12px; color: var(--yellow); word-break: break-all; user-select: text; -webkit-user-select: text; }
 </style>
 </head>
 <body>
@@ -120,14 +126,14 @@ h1, h2, h3, p { margin: 0; }
   <header class="top">
     <img src="logo.png" alt="PatchWire">
     <nav class="tabs" id="tabs"></nav>
-    <div class="chips" id="chips"></div>
   </header>
   <main class="screen">
     <div class="col" id="list"></div>
     <div class="col" id="side"></div>
   </main>
-  <footer class="bar"><div class="l" id="hints"></div><div class="r"><span class="h"><i class="g lb">LB</i><i class="g rb">RB</i><span>Screens</span></span></div></footer>
+  <footer class="bar"><div class="l" id="hints"></div><div class="r"><div class="chips" id="chips"></div><span class="h"><i class="g lb">LB</i><i class="g rb">RB</i></span></div></footer>
 </div>
+<script src="explain.js"></script>
 <script src="console.js"></script>
 </body>
 </html>

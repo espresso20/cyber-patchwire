@@ -23,7 +23,10 @@ import (
 
 // The four sources, as the page and the CLI name them.
 const (
-	Activity  = "activity"
+	Activity = "activity"
+	// ErrorLog is the app's record of failed actions (app.LogError), kept
+	// beside the activity log and listed with it.
+	ErrorLog  = "errors.log"
 	Builds    = "builds"
 	Redscript = "redscript"
 	Crashes   = "crashes"
@@ -118,7 +121,7 @@ func dirOf(p config.Paths, id string) (string, bool) {
 func matches(p config.Paths, id, name string) bool {
 	switch id {
 	case Activity:
-		return name == filepath.Base(p.ToolLog)
+		return name == filepath.Base(p.ToolLog) || name == ErrorLog
 	case Builds:
 		return strings.HasPrefix(name, "build-") && strings.HasSuffix(name, ".log")
 	case Redscript:

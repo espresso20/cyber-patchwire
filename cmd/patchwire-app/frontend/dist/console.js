@@ -135,6 +135,44 @@
 
   function info(title, body) { return confirm(title, body, { yes: "OK", no: "Close" }); }
 
+  // ask reads a line of text. On a handheld, Steam + X opens the keyboard.
+  function ask(title, note, value, opts) {
+    opts = opts || {};
+    return new Promise(function (resolve) {
+      const input = h("input", { class: "field", type: opts.secret ? "password" : "text", value: value || "", spellcheck: "false", autocomplete: "off" });
+      const el = h("div", { class: "veil" }, h("div", { class: "dlg" }, h("h2", { text: title }),
+        h("div", { class: "body" }, note ? h("p", { text: note }) : null, input, h("p", { class: "hint", text: "Steam + X opens the on-screen keyboard. Enter or A saves." })),
+        h("div", { class: "acts" },
+          h("span", { class: "h" }, h("i", { class: "g a", text: "A" }), h("span", { text: opts.yes || "Save" })),
+          h("span", { class: "h" }, h("i", { class: "g b", text: "B" }), h("span", { text: "Cancel" })))));
+      document.body.appendChild(el);
+      function done(v) { close(); resolve(v); }
+      input.addEventListener("keydown", function (e) {
+        if (e.key === "Enter") { e.preventDefault(); done(input.value.trim()); }
+        else if (e.key === "Escape") { e.preventDefault(); done(null); }
+        e.stopPropagation();
+      });
+      ui.modal = { el: el, onBtn: function (b, down) { if (!down) return; if (b === "a") done(input.value.trim()); else if (b === "b") done(null); } };
+      setTimeout(function () { input.focus(); input.select(); }, 30);
+    });
+  }
+
+  // why shows the plain-language explanation for a setup step or a doctor
+  // check (explain.js), for its state.
+  function explainFor(kind, key, state) {
+    const ex = window.PW_EXPLAIN || {};
+    let e = (ex[kind] || {})[key];
+    if (!e && kind === "checks") {
+      (ex.patterns || []).some(function (p) { if (new RegExp(p[0]).test(key)) { e = (ex.checks || {})[p[1]]; return true; } return false; });
+    }
+    if (!e) return [];
+    const out = [];
+    if (e.what) out.push(h("div", { class: "why" }, h("b", { text: "What this is" }), e.what));
+    const st = e[state];
+    if (st) out.push(h("div", { class: "why " + (state === "fail" || state === "blocked" ? "fail" : state === "warn" || state === "needed" ? "warn" : "") }, h("b", { text: state === "ok" || state === "done" ? "All good" : "Why you see this" }), st));
+    return out;
+  }
+
   // pick asks for one of several options; resolves to its value or null.
   function pick(title, options, note) {
     return new Promise(function (resolve) {
@@ -177,8 +215,15 @@
     return Promise.resolve(p).finally(function () { ui.busy = false; el.remove(); });
   }
 
+  // logErr keeps a failure in errors.log (Logs, Activity), so it can be read
+  // after the message is gone.
+  function logErr(where, text) {
+    try { go().LogError(where, String(text)).catch(function () {}); } catch (e) { /* not in the app */ }
+  }
+
   let toastTimer = 0;
   function toast(text, bad) {
+    if (bad) logErr(SCREENS[ui.screen] ? SCREENS[ui.screen].title : "PatchWire", text);
     const old = document.querySelector(".toast"); if (old) old.remove();
     const el = h("div", { class: "toast" + (bad ? " bad" : ""), text: text });
     document.body.appendChild(el);
@@ -191,6 +236,7 @@
   async function act(text, fn, ok) {
     try {
       const r = await busy(text, fn());
+      if (r && r.ok === false) logErr(text, [r.line].concat(r.output || []).join("\n"));
       if (r && r.ok === false) await info("Did not work", [].concat(para([r.line]), r.output && r.output.length ? h("div", { class: "lines", text: r.output.join("\n") }) : []));
       else toast(ok || (r && r.line) || "Done.");
       return r;
@@ -211,6 +257,9 @@
       kids.push(h("p", {}, h("b", { text: (p.mod ? p.mod + ": " : "") + (p.title || p.kind || "") + " " }), p.sentence || p.raw || ""));
     });
     if (!r.problems || !r.problems.length) kids.push(h("div", { class: "lines", text: (r.output || []).slice(-40).join("\n") }));
+    const err = (r.error || "") + " " + (r.output || []).join(" ");
+    if (/scc|redscript|compiler/i.test(err)) kids.unshift(h("div", { class: "why fail" }, h("b", { text: "How to fix" }), "The script compiler is missing or did not run. Open Setup, choose redscript compiler, and Install redscript. Then build again."));
+    kids.push(h("p", { class: "hint", text: "This is saved in errors.log: Logs, Activity." }));
     return info(title, kids);
   }
 
@@ -279,11 +328,20 @@
     const body = [h("h2", { text: m.title }), h("div", { class: "meta", text: (m.downloaded ? "Downloaded" : m.player_made ? "Your script" : "Built in") + (m.download && m.download.version ? " · v" + m.download.version : "") })];
     body.push.apply(body, para(m.about && m.about.length ? m.about : [m.summary]));
     (m.warnings || []).forEach(function (w) { body.push(h("p", { class: "hint", text: "⚠ " + w })); });
+    if (m.update) body.push(h("div", { class: "why warn" }, h("b", { text: "Update on Nexus" }), "Version " + m.update.version + " is out. Download it from Nexus Mods (mod " + m.update.nexusId + ") into your downloads folder, then install it from Add mods."));
+    if (m.note) body.push(h("div", { class: "why" }, h("b", { text: "Your note" }), m.note));
     const items = [{
       title: m.enabled ? "Turn off" : "Turn on", pill: m.enabled ? pill("On", "on") : pill("Off", "off"),
       a: function () { toggleMod(m); }, hints: [["a", m.enabled ? "Turn off" : "Turn on"]]
     }];
     (m.settings || []).forEach(function (s) { items.push(settingItem(m, s)); });
+    items.push({ title: m.note ? "Edit note" : "Add a note", sub: m.note || "", hints: [["a", "Edit"]],
+      a: async function () {
+        const t = await ask("Note for " + m.title, "Up to 500 characters. PatchWire keeps it; the mod is not changed.", m.note || "");
+        if (t === null) return;
+        try { m.note = await go().SetModNote(m.id, t); toast("Note saved."); } catch (e) { toast(msgOf(e), true); }
+        render();
+      } });
     if (m.downloaded) {
       items.push({
         title: "Remove this mod", cls: "danger", hints: [["a", "Remove"]],
@@ -349,7 +407,9 @@
 
   function stepPanel(s) {
     const body = [h("h2", { text: s.title }), h("div", { class: "meta", text: STEP[s.state] || s.state })];
-    body.push.apply(body, para([s.detail, s.what]));
+    body.push.apply(body, para([s.detail]));
+    body.push.apply(body, explainFor("steps", s.key, s.state));
+    if (s.what) body.push.apply(body, para([s.what]));
     if (s.todo && s.todo.length) body.push(h("ol", {}, s.todo.map(function (t) { return h("li", { text: t }); })));
     if (s.copy) body.push(h("p", {}, "Steam launch options: ", h("b", { class: "mono", text: s.copy })), h("p", { class: "hint", text: "In Game Mode: the game's page, the gear, Properties, Launch Options." }));
     const items = [];
@@ -396,12 +456,16 @@
         rows.push({ key: "check:" + i + c.title, title: c.title, sub: c.detail, pill: pill(CHECK[c.state] || c.state, c.state), hints: [["a", "Details"]],
           panel: function () {
             const body = [h("h2", { text: c.title }), h("div", { class: "meta", text: CHECK[c.state] || c.state })];
-            body.push.apply(body, para([c.detail].concat(c.extra || [])));
+            body.push.apply(body, para([c.detail]));
+            body.push.apply(body, explainFor("checks", c.title, c.state));
+            body.push.apply(body, para(c.extra || []));
             if (c.files && c.files.length) body.push(h("div", { class: "lines", text: c.files.map(function (f) { return f.name + "  " + f.path; }).join("\n") }));
             return { body: body, items: [] };
           } });
       });
       rows.push({ section: "Repair" });
+      rows.push({ key: "bisect", title: "Find the broken mod", sub: "Switches mods off in halves until the one causing a crash is found.", hints: [["a", "Open"]],
+        panel: bisectPanel });
       rows.push({ key: "reset", title: "Reset to stock", sub: "Puts the game's original scripts back. Mods and settings stay in PatchWire.", cls: "danger", hints: [["a", "Reset"]],
         a: async function () {
           let lines = [];
@@ -529,7 +593,14 @@
       rows.push({ key: "bbb2", title: "Back up saves before each build", pill: st.backupBeforeBuild ? pill("On", "on") : pill("Off", "off"), hints: [["a", "Change"]],
         a: async function () { try { await go().SetBackupBeforeBuild(!st.backupBeforeBuild); } catch (e) { toast(msgOf(e), true); } await refresh(); } });
       rows.push({ section: "Nexus Mods" });
-      rows.push({ key: "nexus", title: st.hasKey ? "Account: " + (st.account ? st.account.name : "connected") : "No Nexus key", sub: st.hasKey ? "Update checks work." : "Add the key in the desktop layout (Desktop Mode).", cls: st.hasKey ? "" : "dim" });
+      rows.push({ key: "nexus", title: st.hasKey ? "Account: " + (st.account ? st.account.name : "connected") : "Add your Nexus key", sub: st.hasKey ? "Update checks work. A replaces the key." : "Lets PatchWire tell you when your downloaded mods have updates.", hints: [["a", st.hasKey ? "Replace" : "Add"]],
+        a: async function () {
+          const key = await ask("Nexus Mods API key", "On nexusmods.com: your account, Site preferences, API Keys (Personal API Key). Paste it here; in Desktop Mode, Ctrl+V works.", "", { secret: true });
+          if (!key) return;
+          try { const acc = await busy("Checking the key", go().SaveNexusKey(key)); toast("Signed in as " + (acc && acc.name ? acc.name : "your account") + "."); } catch (e) { toast(msgOf(e), true); }
+          await refresh();
+        },
+        panel: function () { return { body: [h("h2", { text: "Nexus Mods key" })].concat(para(["PatchWire uses your personal API key only to ask Nexus Mods which of your downloaded mods have newer versions. The key is kept in a private file in ~/.config/patchwire, readable only by you."])), items: [] }; } });
       if (st.hasKey) {
         rows.push({ key: "auto", title: "Check for mod updates", pill: st.autoCheck ? pill("On", "on") : pill("Off", "off"), hints: [["a", "Change"], ["x", "Check now"]],
           a: async function () { try { await go().SetNexusAutoCheck(!st.autoCheck); } catch (e) { toast(msgOf(e), true); } await refresh(); },
@@ -550,13 +621,273 @@
     }
   };
 
+
+  /* --- Find the broken mod (bisect) --- */
+  function bisectPanel() {
+    const b = data.bisect;
+    const body = [h("h2", { text: "Find the broken mod" })];
+    const items = [];
+    if (!b) {
+      go().BisectStatus().then(function (x) { data.bisect = x; render(); }).catch(function (e) { data.bisect = { state: "start", error: msgOf(e) }; render(); });
+      body.push(h("p", { class: "hint", text: "Reading..." }));
+      return { body: body, items: items };
+    }
+    async function step(fn, text) {
+      try { data.bisect = await busy(text, fn()); if (data.bisect.error) logErr("Find the broken mod", data.bisect.error + "\n" + (data.bisect.output || []).join("\n")); } catch (e) { toast(msgOf(e), true); }
+      await refresh();
+    }
+    if (b.notice) body.push(h("div", { class: "why" }, h("b", { text: "Note" }), b.notice));
+    if (b.error) body.push(h("div", { class: "why fail" }, h("b", { text: "The round did not build" }), b.error));
+    if (b.state === "start") {
+      body.push.apply(body, para(["Use this when the game crashes or misbehaves and you do not know which mod is to blame.",
+        "PatchWire saves your current setup, turns half of your mods off and builds. You play a little and say whether the problem is still there. After about " + (b.rounds || "a few") + " rounds it names the mod. Your setup is put back at the end."]));
+      if (b.blocked) body.push(h("div", { class: "why warn" }, h("b", { text: "Not yet" }), b.blocked));
+      else items.push({ title: "Start the search", hints: [["a", "Start"]], a: function () { return step(function () { return go().BisectStart(); }, "Setting up round 1"); } });
+    } else if (b.state === "round") {
+      body.push(h("div", { class: "meta", text: "Round " + b.round + " of about " + b.total }));
+      body.push.apply(body, para([b.allOff ? "All mods are off this round." : "These mods are on this round:"]));
+      if (!b.allOff) body.push(h("div", { class: "lines", text: (b.on || []).map(function (m) { return m.title; }).join("\n") }));
+      body.push(h("div", { class: "why" }, h("b", { text: "What to do" }), "Launch the game and try what went wrong before. Then come back and answer."));
+      if (b.error) items.push({ title: "Build this round again", hints: [["a", "Build"]], a: function () { return step(function () { return go().BisectContinue(); }, "Building"); } });
+      items.push({ title: "Launch the game to test", hints: [["a", "Launch"]], a: launch });
+      items.push({ title: "The problem is still there", hints: [["a", "Answer"]], a: function () { return step(function () { return go().BisectAnswer("broken"); }, "Next round"); } });
+      items.push({ title: "The problem is gone", hints: [["a", "Answer"]], a: function () { return step(function () { return go().BisectAnswer("works"); }, "Next round"); } });
+      items.push({ title: "I can't tell", sub: "Ends the search without a guess.", hints: [["a", "Answer"]], a: function () { return step(function () { return go().BisectAnswer("skip"); }, "Ending"); } });
+      items.push({ title: "Stop and put my mods back", cls: "danger", hints: [["a", "Stop"]], a: async function () {
+        if (await confirm("Stop the search?", "Your mods go back to how they were before the search.", { yes: "Stop" })) await step(function () { return go().BisectCancel(); }, "Putting your mods back");
+      } });
+    } else if (b.state === "result") {
+      if (b.notAMod) body.push(h("div", { class: "why warn" }, h("b", { text: "Not a mod" }), "The problem happened with every mod off, so it is not caused by a PatchWire mod. Check the game itself: Doctor checks, and Steam's Verify integrity of game files."));
+      else if (b.culprit && b.culprit.id) body.push(h("div", { class: "why fail" }, h("b", { text: "Found it" }), b.culprit.title + " is the most likely cause."));
+      else body.push.apply(body, para(["The search ended without a result."]));
+      if (b.culprit && b.culprit.id) items.push({ title: "Put my mods back, " + b.culprit.title + " off", hints: [["a", "Finish"]], a: function () { return step(function () { return go().BisectRestore(true); }, "Putting your mods back"); } });
+      items.push({ title: "Put all my mods back", hints: [["a", "Finish"]], a: function () { return step(function () { return go().BisectRestore(false); }, "Putting your mods back"); } });
+    } else {
+      body.push.apply(body, para(["State: " + b.state]));
+      items.push({ title: "Stop and put my mods back", hints: [["a", "Stop"]], a: function () { return step(function () { return go().BisectCancel(); }, "Putting your mods back"); } });
+    }
+    return { body: body, items: items };
+  }
+
+  /* --- Add mods: archives in the downloads folder --- */
+  const VERDICT = { ok: ["Ready", "ok"], update: ["Update", "warn"], installed: ["Installed", "off"], refused: ["Can't add", "fail"] };
+  const addScreen = {
+    id: "add", title: "Add mods", note: "Mod archives in your downloads folder.",
+    load: async function () {
+      data.folder = await go().ModsFolder();
+      data.downloads = data.folder ? await go().ScanDownloads(data.folder) : [];
+    },
+    list: function () {
+      const folderHelp = function () { return { body: [h("h2", { text: "Downloads folder" })].concat(para([
+        "PatchWire looks here for mod archives (.zip, .7z, .rar) you downloaded from Nexus Mods.",
+        "On a handheld: in Desktop Mode, open Nexus Mods in a browser, choose Manual download, and save to this folder. Back in Game Mode the mod shows up here."])), items: [] }; };
+      const rows = [];
+      if (!data.folder) {
+        rows.push({ section: "Choose where your downloads are" });
+        rows.push({ key: "usedl", title: "Use my Downloads folder", sub: "Where browsers save files.", hints: [["a", "Use"]], panel: folderHelp,
+          a: function () { return act("Saving", function () { return go().UseDownloadsFolder(); }, "Looking in Downloads."); } });
+        rows.push({ key: "mkdl", title: "Make a Cyberpunk Mods folder", sub: "Inside Downloads, just for mods.", hints: [["a", "Make"]], panel: folderHelp,
+          a: function () { return act("Making the folder", function () { return go().CreateModsFolder(); }, "Made Downloads/Cyberpunk Mods."); } });
+      } else {
+        rows.push({ key: "folder", title: "Folder", sub: data.folder, hints: [["a", "Change"]], panel: folderHelp,
+          a: async function () {
+            try { const d = await go().PickModsFolder(); if (d) toast("Looking in " + d + "."); } catch (e) { toast(msgOf(e), true); }
+            await refresh();
+          } });
+      }
+      const dl = data.downloads || [];
+      const order = { ok: 0, update: 1, refused: 2, installed: 3 };
+      dl.slice().sort(function (a, b) { return (order[a.verdict] || 9) - (order[b.verdict] || 9); }).forEach(function (r) {
+        const v = VERDICT[r.verdict] || [r.verdict, "info"];
+        rows.push({ key: "dl:" + r.file, title: r.name || r.filename, sub: (r.version ? "v" + r.version + " · " : "") + (r.kind || "") + " · " + bytes(r.size),
+          pill: pill(v[0], v[1]), cls: r.verdict === "installed" ? "dim" : "", hints: [["a", r.verdict === "ok" || r.verdict === "update" ? "Install" : "Details"]],
+          a: r.verdict === "ok" || r.verdict === "update" ? function () { installDownload(r); } : null,
+          panel: function () { return downloadPanel(r); } });
+      });
+      if (!dl.length && data.folder) rows.push({ section: "No mod archives in this folder yet" });
+      return rows;
+    }
+  };
+
+  function downloadPanel(r) {
+    const body = [h("h2", { text: r.name || r.filename }), h("div", { class: "meta", text: r.filename + (r.nexus_id ? " · Nexus " + r.nexus_id : "") })];
+    if (r.verdict === "refused") body.push(h("div", { class: "why fail" }, h("b", { text: "Why it can't be added" }), (r.reasons || []).join(" ")));
+    else if (r.reasons && r.reasons.length) body.push.apply(body, para(r.reasons));
+    if (r.requires && r.requires.length) body.push(h("div", { class: "why warn" }, h("b", { text: "Needs" }), r.requires.join(", ") + ". Install them from Frameworks."));
+    if (r.other_game) body.push(h("p", { class: "hint", text: "This looks like a mod for a different game." }));
+    body.push(h("p", { class: "hint", text: (r.files || []).length + " files. New mods start off: turn them on in Mods." }));
+    const items = [];
+    if (r.verdict === "ok" || r.verdict === "update") items.push({ title: r.verdict === "update" ? "Install this update" : "Install", hints: [["a", "Install"]], a: function () { installDownload(r); } });
+    return { body: body, items: items };
+  }
+
+  async function installDownload(r) {
+    try {
+      const m = await busy("Installing", go().InstallDownload(r.file));
+      toast((m && (m.name || m.title) ? (m.name || m.title) : "The mod") + " is installed and off. Turn it on in Mods, then build.");
+    } catch (e) { toast(msgOf(e), true); }
+    await refresh();
+  }
+
+  /* --- Profiles --- */
+  const profilesScreen = {
+    id: "profiles", title: "Profiles", note: "Saved sets of mods and their settings.",
+    load: async function () { data.profiles = await go().ProfilesState(); },
+    list: function () {
+      const st = data.profiles || { profiles: [] };
+      const rows = [{ section: st.active ? "Active: " + st.active + (st.edited ? " (edited)" : "") : "No profile active" }];
+      if (st.active && st.edited) rows.push({ key: "psave", title: "Save changes to " + st.active, hints: [["a", "Save"]],
+        a: function () { return act("Saving", function () { return go().SaveProfile(); }, "Saved " + st.active + "."); } });
+      rows.push({ key: "pnew", title: "Save current mods as a new profile", hints: [["a", "Name it"]],
+        a: async function () {
+          const name = await ask("New profile", "A name for the mods and settings you have now.", "");
+          if (name) await act("Saving", function () { return go().SaveProfileAs(name, ""); }, "Saved " + name + ".");
+        } });
+      if (st.canUndo) rows.push({ key: "undo", title: "Undo to the last working build", sub: "Puts back the mods of your last build that worked.", hints: [["a", "Undo"]],
+        a: async function () {
+          let plan = null;
+          try { plan = await go().PreviewUndo(); } catch (e) { toast(msgOf(e), true); return; }
+          if (await confirm("Undo to the last working build?", planBody(plan), { yes: "Undo" })) await act("Undoing", function () { return go().UndoToLastWorking(); }, "Done. Build to apply.");
+        } });
+      rows.push({ section: "Profiles" });
+      (st.profiles || []).forEach(function (p) {
+        rows.push({ key: "p:" + p.name, title: p.name, sub: p.on + " of " + p.mods + " mods on" + (p.note ? " · " + p.note : ""), pill: p.active ? pill("Active", "on") : null, hints: [["a", "Open"]],
+          panel: function () { return profilePanel(p); } });
+      });
+      if (!(st.profiles || []).length) rows.push({ section: "None saved yet" });
+      return rows;
+    }
+  };
+
+  function planBody(plan) {
+    const out = para([plan && plan.summary]);
+    const ch = (plan && plan.changes) || [];
+    if (ch.length) out.push(h("div", { class: "lines", text: ch.map(function (c) { return typeof c === "string" ? c : (c.title || c.mod || c.id || "") + (c.what ? ": " + c.what : c.change ? ": " + c.change : ""); }).join("\n") }));
+    ((plan && plan.missing) || []).forEach(function (m) { out.push(h("p", { class: "hint", text: "Missing: " + (m.title || m.id || m.name || JSON.stringify(m)) })); });
+    return out;
+  }
+
+  function profilePanel(p) {
+    const body = [h("h2", { text: p.name }), h("div", { class: "meta", text: p.on + " of " + p.mods + " mods on · saved " + when(p.updated || p.created) })];
+    if (p.note) body.push.apply(body, para([p.note]));
+    return { body: body, items: [
+      { title: "Switch to this profile", hints: [["a", "Switch"]],
+        a: async function () {
+          let plan = null;
+          try { plan = await go().PreviewProfile(p.name); } catch (e) { toast(msgOf(e), true); return; }
+          if (await confirm("Switch to " + p.name + "?", planBody(plan), { yes: "Switch" })) await act("Switching", function () { return go().ApplyProfile(p.name); }, "Switched to " + p.name + ". Build to apply.");
+        } },
+      { title: "Delete this profile", cls: "danger", hints: [["a", "Delete"]],
+        a: async function () {
+          if (await confirm("Delete " + p.name + "?", "Your mods stay as they are; only the saved profile goes.", { hold: true, yes: "delete" })) { await act("Deleting", function () { return go().DeleteProfile(p.name); }, "Deleted."); ui.pane = "list"; }
+        } }
+    ] };
+  }
+
+  /* --- Frameworks (Linux) --- */
+  const frameworksScreen = {
+    id: "frameworks", title: "Frameworks", note: "The mod loaders that bigger mods need.",
+    linuxOnly: true,
+    badge: function () { return (data.frameworks || []).filter(function (f) { return f.needed && !f.installed; }).length + (data.fwProblems || []).length; },
+    load: async function () {
+      const r = await Promise.all([go().FrameworkList(), go().FrameworkProblems()]);
+      data.frameworks = r[0] || []; data.fwProblems = r[1] || [];
+    },
+    list: function () {
+      const fw = data.frameworks || [];
+      const rows = [];
+      const missing = fw.filter(function (f) { return f.needed && !f.installed; });
+      if (missing.length) rows.push({ key: "fwneed", title: "Install what your mods need", sub: missing.map(function (f) { return f.title; }).join(", "), pill: pill(missing.length + " missing", "warn"), hints: [["a", "Install"]],
+        a: function () { return installFw([], missing.map(function (f) { return f.title; }).join(", ")); },
+        panel: function () { return { body: [h("h2", { text: "Install what your mods need" })].concat(para(["Downloads " + missing.map(function (f) { return f.title; }).join(", ") + " from their official GitHub releases, checks each download, and puts it in the game folder. Close the game first."])), items: [] }; } });
+      (data.fwProblems || []).forEach(function (t, i) {
+        rows.push({ key: "fwp" + i, title: "Game setup needed", sub: t, pill: pill("Fix", "fail"), hints: [["a", "How"]], panel: loaderPanel });
+      });
+      if (fw.some(function (f) { return f.installed && f.managed; })) rows.push({ key: "fwup", title: "Update all", sub: "Moves every framework PatchWire installed to its latest release.", hints: [["a", "Update"]],
+        a: function () { return guarded("Updating", function () { return go().UpdateFrameworks(); }); } });
+      rows.push({ section: "Frameworks" });
+      fw.forEach(function (f) {
+        const pl = f.installed ? pill(f.version ? "v" + f.version : "Installed", "on") : f.needed ? pill("Needed", "warn") : pill("Not installed", "off");
+        rows.push({ key: "fw:" + f.name, title: f.title, sub: f.about, pill: pl, cls: f.installed || f.needed ? "" : "dim", hints: [["a", "Open"]], panel: function () { return fwPanel(f); } });
+      });
+      if (!fw.length) rows.push({ section: "Frameworks are for the Linux (Proton) game." });
+      return rows;
+    }
+  };
+
+  function loaderPanel() {
+    const opt = 'WINEDLLOVERRIDES="winmm,version=n,b" %command%';
+    return { body: [h("h2", { text: "Let the game load frameworks" })].concat(
+      para(data.fwProblems || []),
+      [h("div", { class: "why" }, h("b", { text: "Why" }), "Cyber Engine Tweaks and RED4ext load through two Windows files (version.dll and winmm.dll). Proton uses its own copies unless told to use the game's, so the frameworks never start."),
+        h("p", { text: "Add this to Cyberpunk 2077's launch options in Steam (the game's page, the gear, Properties, Launch Options). Keep anything already there, such as -skipStartScreen, after %command%:" }),
+        h("div", { class: "code", text: opt })]), items: [] };
+  }
+
+  function fwPanel(f) {
+    const body = [h("h2", { text: f.title }), h("div", { class: "meta", text: f.installed ? "Installed" + (f.version ? " · v" + f.version : "") + (f.managed ? " by PatchWire" : "") : "Not installed" })];
+    body.push.apply(body, para([f.about]));
+    if (f.neededBy && f.neededBy.length) body.push(h("div", { class: "why warn" }, h("b", { text: "Needed by" }), f.neededBy.join(", ")));
+    const items = [];
+    if (!f.installed) items.push({ title: "Install " + f.title, hints: [["a", "Install"]], a: function () { return installFw([f.name], f.title); } });
+    if (f.installed && f.managed) items.push({ title: "Remove " + f.title, cls: "danger", hints: [["a", "Remove"]],
+      a: async function () {
+        if (await confirm("Remove " + f.title + "?", "Mods that need it stop working until it is installed again.", { hold: true, yes: "remove" })) await guarded("Removing", function () { return go().RemoveFramework(f.name); });
+      } });
+    if (f.installed && !f.managed) body.push(h("p", { class: "hint", text: "Installed by something other than PatchWire, so PatchWire leaves it alone." }));
+    return { body: body, items: items };
+  }
+
+  async function installFw(names, what) {
+    if (!(await confirm("Install " + what + "?", "Downloads from the official GitHub releases and checks each file. Close the game first.", { yes: "Install" }))) return;
+    await guarded("Installing " + what, function () { return go().InstallFrameworks(names); });
+  }
+
+  // guarded runs a framework action and shows what it did.
+  async function guarded(text, fn) {
+    const r = await act(text, fn);
+    if (r && r.ok !== false && r.output && r.output.length) await info("Done", h("div", { class: "lines", text: r.output.join("\n") }));
+  }
+
+  /* --- Help --- */
+  const HELP = [
+    ["Controls", [CONTROLS_TEXT()]],
+    ["Getting started", ["1. Setup: work down the list until every step says Done. The redscript compiler step installs the Linux compiler PatchWire builds with.",
+      "2. Mods: every mod starts off. Pick one, press X to turn it on, and A to tune its settings.",
+      "3. Press Y to build, then Menu to launch. Building puts your chosen mods into the game."]],
+    ["Adding mods from Nexus", ["Download the mod with Manual download into your downloads folder (easiest in Desktop Mode with a browser).",
+      "Open Add mods: archives PatchWire can install say Ready. A installs. New mods start off; turn them on in Mods and build.",
+      "Some mods need frameworks such as Cyber Engine Tweaks or RED4ext. PatchWire says so, and Frameworks installs them."]],
+    ["Frameworks", ["Frameworks are loaders that bigger mods build on. Frameworks installs, updates and removes them from their official releases.",
+      "Cyber Engine Tweaks and RED4ext also need one launch option in Steam; Frameworks shows it when it is missing."]],
+    ["Builds and launching", ["A build compiles the script mods that are on and copies archive mods into the game. Y builds; Menu builds if needed and launches.",
+      "If a build fails, the message says why, and the details stay in errors.log: Logs, Activity."]],
+    ["Your saves", ["PatchWire backs up your saves before each build (Saves, Back up before each build). Restore puts a backup back; your current saves are backed up first, so it can be undone."]],
+    ["When something breaks", ["Doctor runs every check; open one to see what it means.",
+      "Find the broken mod (in Doctor) turns mods off in halves until it finds the one causing a crash.",
+      "Reset to stock puts the game's own scripts back. Every failure is kept in errors.log, under Logs, Activity."]],
+    ["Profiles", ["A profile is a saved set of mods and settings. Save one before experimenting; switching back is one press. Undo to the last working build puts back the mods of your last good build."]]
+  ];
+  function CONTROLS_TEXT() { return ""; }
+  const helpScreen = {
+    id: "help", title: "Help", note: "How PatchWire works on a handheld.",
+    load: async function () {},
+    list: function () {
+      return HELP.map(function (pg, i) {
+        return { key: "help:" + i, title: pg[0], hints: [["a", "Read"]],
+          panel: function () { return { body: [h("h2", { text: pg[0] })].concat(i === 0 ? [h("div", { class: "lines", text: CONTROLS })] : para(pg[1])), items: [] }; } };
+      });
+    }
+  };
+
   const CONTROLS = [
     "D-pad / left stick   move", "A / Right            open, select", "B / Left             back",
     "X                    mod on or off", "Y                    build", "Menu (Start)         launch the game",
     "LB / RB              screens", "Right stick          scroll", "Steam + X            keyboard"
   ].join("\n");
 
-  const SCREENS = [modsScreen, setupScreen, doctorScreen, savesScreen, logsScreen, settingsScreen];
+  const ALL_SCREENS = [modsScreen, addScreen, profilesScreen, setupScreen, doctorScreen, frameworksScreen, savesScreen, logsScreen, settingsScreen, helpScreen];
+  let SCREENS = ALL_SCREENS.filter(function (s) { return !s.linuxOnly; });
 
   /* ---------- rendering ---------- */
 
@@ -767,12 +1098,13 @@
   const KEYS = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right", Enter: "a", " ": "a", Escape: "b", Backspace: "b",
     x: "x", y: "y", PageUp: "lb", PageDown: "rb", l: "start", F5: "view" };
   document.addEventListener("keydown", function (e) {
+    if (e.target && e.target.tagName === "INPUT") return;
     const b = KEYS[e.key]; if (!b) return;
     e.preventDefault();
     if (e.repeat) return;
     btn(b, true);
   });
-  document.addEventListener("keyup", function (e) { const b = KEYS[e.key]; if (b) btn(b, false); });
+  document.addEventListener("keyup", function (e) { if (e.target && e.target.tagName === "INPUT") return; const b = KEYS[e.key]; if (b) btn(b, false); });
 
   // The browser Gamepad API: macOS and windows that have the focus.
   const GP = [["a", 0], ["b", 1], ["x", 2], ["y", 3], ["lb", 4], ["rb", 5], ["view", 8], ["start", 9], ["up", 12], ["down", 13], ["left", 14], ["right", 15]];
@@ -803,7 +1135,15 @@
 
   render();
   refresh();
-  // Badges for the other screens.
+  // Frameworks only on Linux; badges for the other screens.
+  go().Platform().then(function (pl) {
+    if (pl && pl.linux) {
+      SCREENS = ALL_SCREENS;
+      ui.screen = SCREENS.indexOf(modsScreen);
+      frameworksScreen.load().then(render).catch(function () {});
+    }
+    render();
+  }).catch(function () {});
   Promise.all([setupScreen.load().catch(function () {}), doctorScreen.load().catch(function () {})]).then(render);
 
   window.PW_CONSOLE = { press: press, btn: btn }; // for tests
