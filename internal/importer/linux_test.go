@@ -95,3 +95,14 @@ func TestMacStillRefusesFrameworkMods(t *testing.T) {
 		t.Fatal("the Mac game accepted a RED4ext plugin")
 	}
 }
+
+func TestNewInstallsStartOff(t *testing.T) {
+	old := InstallEnabled
+	InstallEnabled = false
+	t.Cleanup(func() { InstallEnabled = old })
+	e := newEnv(t)
+	m := install(t, e, "Fresh Mod-77-1-0-1700000000.zip", files("Fresh/r6/scripts/Fresh/f.reds", goodReds)...)
+	if m.Enabled {
+		t.Fatal("a new install started on")
+	}
+}

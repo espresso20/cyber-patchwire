@@ -7,7 +7,7 @@
     "Effect on your character: your components go further, so you can craft and upgrade more often. It stacks with perks that already lower crafting costs. Crafting XP is the same as normal. Disassembling, vendor prices and recipe prices are not changed.",
     "Safe to jack out any time. Items you already crafted or upgraded keep their upgrades."
   ],
-  "enabled": true,
+  "enabled": false,
   "settings": {
     "cost_multiplier": {
       "type": "float",

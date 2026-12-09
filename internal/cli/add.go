@@ -99,11 +99,15 @@ func (a *App) addFile(file string, yes bool) error {
 	if rep.Verdict == importer.VerdictUpdate {
 		lead = "Patched up."
 	}
-	state := "on"
 	if !m.Enabled {
-		state = "still off"
+		state := "off"
+		if rep.Verdict == importer.VerdictUpdate {
+			state = "still off"
+		}
+		a.say(fmt.Sprintf("%s '%s' is installed (%s). Turn it on with patchwire mods enable %s, then run patchwire build.", lead, m.Slug, state, m.Slug))
+		return nil
 	}
-	a.say(fmt.Sprintf("%s '%s' is installed (%s). It reaches the game on the next build: run patchwire build.", lead, m.Slug, state))
+	a.say(fmt.Sprintf("%s '%s' is installed (on). It reaches the game on the next build: run patchwire build.", lead, m.Slug))
 	return nil
 }
 

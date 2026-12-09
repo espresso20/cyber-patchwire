@@ -23,6 +23,11 @@ import (
 	"github.com/espresso20/cyber-patchwire/internal/config"
 )
 
+// InstallEnabled is the switch a newly installed mod starts with: off, so the
+// player decides what goes into the game. An update keeps the installed mod's
+// switch. Tests that model install-then-build set it to true.
+var InstallEnabled = false
+
 // Verdict is what Inspect decided.
 type Verdict string
 
@@ -197,7 +202,7 @@ func (im *Importer) inspect(file string) (Report, *plan, error) {
 	rep.Requires = c.Requires
 	pl := &plan{wanted: c.Wanted, manifest: Manifest{
 		Schema: ManifestSchema, Name: rep.Name, Slug: rep.Slug, NexusID: rep.NexusID, Version: rep.Version,
-		Source: rep.Filename, SourceSHA256: sum, Kind: rep.Kind, Enabled: true, Requires: c.Requires,
+		Source: rep.Filename, SourceSHA256: sum, Kind: rep.Kind, Enabled: InstallEnabled, Requires: c.Requires,
 	}}
 	if replaces != nil {
 		pl.manifest.Enabled = replaces.Enabled
