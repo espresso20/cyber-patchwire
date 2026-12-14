@@ -482,6 +482,9 @@ func FindRepo(start string) (string, error) {
 // ResolveRepo picks the repo, in this order: PATCHWIRE_REPO (or the legacy
 // CP2077_REPO when the new name is unset) when set, the repo
 // that holds the executable (symlinks resolved), then the working directory.
+// The working directory counts only for a `go run` build or an unknown
+// executable: an installed copy run from inside a checkout must keep using
+// the player's data, not the repo's.
 func ResolveRepo(env Env, executable, cwd string) (string, error) {
 	if v, ok := envNamed(env, "PATCHWIRE_REPO", "CP2077_REPO"); ok && v != "" {
 		return v, nil
@@ -493,12 +496,23 @@ func ResolveRepo(env Env, executable, cwd string) (string, error) {
 			}
 		}
 	}
-	if cwd != "" {
+	if cwd != "" && (executable == "" || isGoRunBuild(executable)) {
 		if repo, err := FindRepo(cwd); err == nil {
 			return repo, nil
 		}
 	}
 	return "", errors.New("repo not found: run patchwire from inside the repo, or set PATCHWIRE_REPO")
+}
+
+// isGoRunBuild reports whether exe is a binary `go run` built: those live
+// under a go-build* folder in the temp directory.
+func isGoRunBuild(exe string) bool {
+	for _, part := range strings.Split(filepath.ToSlash(exe), "/") {
+		if strings.HasPrefix(part, "go-build") {
+			return true
+		}
+	}
+	return false
 }
 
 // Resolve chooses the mode, once, at startup. A repo found by ResolveRepo

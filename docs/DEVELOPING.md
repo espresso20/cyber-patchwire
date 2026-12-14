@@ -26,8 +26,10 @@ request to raw.githubusercontent.com. `patchwire compat` prints the list.
 ## Develop
 
 Clone the repo and build from it. When PatchWire finds the checkout (through
-`PATCHWIRE_REPO`, by walking up from the executable, or from the working
-directory), it runs in dev mode: mods are read from `mods/` in the repo, so
+`PATCHWIRE_REPO`, by walking up from the executable, or, for `go run`, from the
+working directory), it runs in dev mode. An installed copy (say
+`~/.local/bin/patchwire`) run from inside a checkout stays in installed mode and
+uses your real data; set `PATCHWIRE_REPO` to point it at the repo. In dev mode mods are read from `mods/` in the repo, so
 editing a mod needs no rebuild, and settings, state, logs and backups stay in
 the repo (`config/settings.json`, `state/`, `logs/`, `backups/`). `mods/` is
 also embedded into the binary (`mods/embed.go`) for installed mode; a test
