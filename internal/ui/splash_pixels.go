@@ -19,7 +19,7 @@ import (
 var logoPNG []byte
 
 // splashTagline sits under the pixel and image art.
-const splashTagline = "MOD SYSTEM FOR CYBERPUNK 2077 // macOS"
+func splashTagline() string { return "MOD SYSTEM FOR CYBERPUNK 2077 // " + platformTag() }
 
 // transparentBelow is the alpha under which a pixel counts as empty.
 const transparentBelow = 0.08
@@ -262,7 +262,7 @@ func (t Theme) pixelSplash(width, height, frame int, colors256 bool) string {
 	for i := range lines {
 		lines[i] = pad + lines[i]
 	}
-	tagPad := strings.Repeat(" ", max(0, (width-ansi.StringWidth(splashTagline))/2))
-	lines = append(lines, "", tagPad+t.Paint(Dim, splashTagline))
+	tagPad := strings.Repeat(" ", max(0, (width-ansi.StringWidth(splashTagline()))/2))
+	lines = append(lines, "", tagPad+t.Paint(Dim, splashTagline()))
 	return strings.Join(lines, "\n")
 }

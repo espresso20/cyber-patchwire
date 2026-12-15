@@ -60,6 +60,12 @@ your game and installs redscript.
 
 To build it from source, see [docs/DEVELOPING.md](docs/DEVELOPING.md).
 
+### Linux (Steam Deck, Bazzite, desktop Linux)
+
+PatchWire also runs on Linux for the Windows game played through Steam's Proton: the command line and the terminal
+app, over SSH too. On Linux it can also install mods that need Cyber Engine Tweaks, RED4ext and the other frameworks,
+and the frameworks themselves. See [docs/LINUX.md](docs/LINUX.md).
+
 ## What works on Mac
 
 The Mac game can't load DLLs, so anything that needs Cyber Engine Tweaks, RED4ext, ArchiveXL, TweakXL or Codeware won't

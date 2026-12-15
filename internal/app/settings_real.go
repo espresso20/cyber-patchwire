@@ -2,10 +2,10 @@ package app
 
 import (
 	"errors"
-	"os/exec"
 	"time"
 
 	"github.com/espresso20/cyber-patchwire/internal/config"
+	"github.com/espresso20/cyber-patchwire/internal/hostos"
 	"github.com/espresso20/cyber-patchwire/internal/nexus"
 	"github.com/espresso20/cyber-patchwire/internal/storage"
 	"github.com/espresso20/cyber-patchwire/internal/version"
@@ -59,5 +59,5 @@ func (r *Real) RevealStorage(id string) error {
 	if r.Reveal != nil {
 		return r.Reveal(dir)
 	}
-	return exec.Command("open", "-R", dir).Run() //nolint:gosec // fixed command, folder from the storage list
+	return hostos.Reveal(dir)
 }

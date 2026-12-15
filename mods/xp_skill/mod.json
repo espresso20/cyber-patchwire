@@ -7,7 +7,7 @@
     "Effect on your character: skills level up faster, so you unlock their bonuses and perks sooner.",
     "Safe to jack out any time. Skill levels you already reached stay."
   ],
-  "enabled": true,
+  "enabled": false,
   "settings": {
     "multiplier": {
       "type": "float",

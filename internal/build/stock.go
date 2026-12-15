@@ -50,9 +50,13 @@ func sha256OrEmpty(path string) (string, error) {
 	return Sha256File(path)
 }
 
-// GameVersion returns CFBundleShortVersionString from the app's Info.plist,
-// or "" when it cannot be read.
+// GameVersion returns the game's version: CFBundleShortVersionString from the
+// app's Info.plist on macOS, ProductVersion from Cyberpunk2077.exe on Linux.
+// It is "" when it cannot be read.
 func GameVersion(p config.Paths) string {
+	if p.Platform == config.Linux {
+		return ExeProductVersion(p.GameExe)
+	}
 	data, err := os.ReadFile(p.InfoPlist)
 	if err != nil {
 		return ""

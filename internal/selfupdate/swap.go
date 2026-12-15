@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
+
+	"github.com/espresso20/cyber-patchwire/internal/hostos"
 )
 
 // helperScript replaces the old app with the new one after PatchWire has quit.
@@ -146,7 +148,7 @@ func (s Swapper) reveal(path string) error {
 	if s.Reveal != nil {
 		return s.Reveal(path)
 	}
-	return exec.Command("open", "-R", path).Run() //nolint:gosec // a path PatchWire made
+	return hostos.Reveal(path)
 }
 
 // Swap starts the helper for p, or, when PatchWire cannot replace itself where

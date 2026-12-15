@@ -12,6 +12,7 @@ import (
 	"golang.org/x/term"
 
 	"github.com/espresso20/cyber-patchwire/internal/importer"
+	"github.com/espresso20/cyber-patchwire/internal/keychain"
 	"github.com/espresso20/cyber-patchwire/internal/nexus"
 	"github.com/espresso20/cyber-patchwire/internal/saves"
 	"github.com/espresso20/cyber-patchwire/internal/storage"
@@ -34,13 +35,13 @@ func (a *App) nexusSvc() (*nexus.Service, error) {
 func (a *App) nexusCmd() *cobra.Command {
 	c := &cobra.Command{
 		Use:   "nexus",
-		Short: "your Nexus Mods key and update checks",
+		Short: "find, install and update Nexus mods, and store your Nexus key",
 		Args:  cobra.NoArgs,
 		RunE:  func(*cobra.Command, []string) error { return a.nexusStatus() },
 	}
 	key := &cobra.Command{
 		Use:   "key",
-		Short: "store or remove your Nexus personal API key in the macOS Keychain",
+		Short: "store or remove your Nexus personal API key in " + keychain.Where(),
 		Args:  cobra.NoArgs,
 	}
 	key.AddCommand(
@@ -48,13 +49,13 @@ func (a *App) nexusCmd() *cobra.Command {
 			Use:   "set",
 			Short: "read a key from standard input, check it with Nexus Mods and store it",
 			Long: "Reads the key from standard input without showing it, so it never appears on a command line. " +
-				"The key is checked with Nexus Mods and stored in the macOS Keychain only when Nexus accepts it.",
+				"The key is checked with Nexus Mods and stored in " + keychain.Where() + " only when Nexus accepts it.",
 			Args: cobra.NoArgs,
 			RunE: func(*cobra.Command, []string) error { return a.nexusKeySet() },
 		},
 		&cobra.Command{
 			Use:   "remove",
-			Short: "delete the key from the Keychain",
+			Short: "delete the stored key",
 			Args:  cobra.NoArgs,
 			RunE: func(*cobra.Command, []string) error {
 				svc, err := a.nexusSvc()
@@ -64,12 +65,12 @@ func (a *App) nexusCmd() *cobra.Command {
 				if err := svc.RemoveKey(); err != nil {
 					return err
 				}
-				a.say("The Nexus key is removed from your Keychain.")
+				a.say("The Nexus key is removed from " + keychain.Where() + ".")
 				return nil
 			},
 		},
 	)
-	c.AddCommand(key, a.nexusCheckCmd(), &cobra.Command{
+	c.AddCommand(key, a.nexusCheckCmd(), a.nexusSearchCmd(), a.nexusBrowseCmd(), a.nexusInstallCmd(), &cobra.Command{
 		Use:   "status",
 		Short: "say whether a key is stored and when mods were last checked",
 		Args:  cobra.NoArgs,
@@ -154,7 +155,7 @@ func (a *App) nexusKeySet() error {
 		return err
 	}
 	a.say("Signed in as " + acct.Name + " · " + accountKind(acct))
-	a.say("The key is stored in your Keychain. It is only sent to Nexus Mods.")
+	a.say("The key is stored in " + keychain.Where() + ". It is only sent to Nexus Mods.")
 	return nil
 }
 
@@ -173,7 +174,7 @@ func (a *App) nexusStatus() error {
 	st := svc.Status()
 	switch {
 	case st.KeyError != "":
-		a.say("Key: could not read the Keychain (" + st.KeyError + ")")
+		a.say("Key: could not read " + keychain.Where() + " (" + st.KeyError + ")")
 	case !st.HasKey:
 		a.say("Key: none stored. Add one with: patchwire nexus key set")
 	case st.Account != nil:

@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/espresso20/cyber-patchwire/internal/actionlog"
+	"github.com/espresso20/cyber-patchwire/internal/gamefiles"
 	"github.com/espresso20/cyber-patchwire/internal/modarchive"
 	"github.com/espresso20/cyber-patchwire/internal/mods"
 )
@@ -43,6 +44,8 @@ type Manifest struct {
 	InstalledAt  string          `json:"installed_at"`
 	Enabled      bool            `json:"enabled"`
 	Files        []ManifestEntry `json:"files"`
+	// Requires names the frameworks the mod needs (Linux only).
+	Requires []string `json:"requires,omitempty"`
 }
 
 // problem is a store folder that could not be used.
@@ -201,8 +204,22 @@ func (im *Importer) conflict(rep Report, replaces *Manifest, existing []Manifest
 	// Archive files already in the game that PatchWire did not place. The
 	// folder is case-insensitive, so names are compared lower-cased.
 	for _, name := range modarchive.Unmanaged(im.P) {
-		if newDest[lower(path.Join(archiveTargetDir, name))] {
-			return name, fmt.Sprintf("Conflicts with %s, which is already in %s and isn't managed by PatchWire.", name, archiveTargetDir)
+		if newDest[lower(path.Join(archiveTargetDir(), name))] {
+			return name, fmt.Sprintf("Conflicts with %s, which is already in %s and isn't managed by PatchWire.", name, archiveTargetDir())
+		}
+	}
+	// Framework files already in the game that PatchWire did not place.
+	owned := map[string]bool{}
+	for _, f := range gamefiles.Owned(im.P) {
+		owned[f] = true
+	}
+	for _, f := range rep.Files {
+		if !gamefiles.Allowed(f.Dest) {
+			continue
+		}
+		abs := filepath.Join(im.P.GameDir, filepath.FromSlash(f.Dest))
+		if _, err := os.Lstat(abs); err == nil && !owned[abs] {
+			return f.Dest, fmt.Sprintf("Conflicts with %s, which is already in the game and isn't managed by PatchWire.", f.Dest)
 		}
 	}
 	// Bundled mods: every file they deploy.

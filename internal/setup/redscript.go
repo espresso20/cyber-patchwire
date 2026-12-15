@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -23,14 +24,47 @@ type Release struct {
 	URL     string
 	SHA256  string
 	Size    int64
+	// Lib is the scc shared library in the zip, under engine/tools. Empty
+	// means libscc_lib.dylib.
+	Lib string
 }
 
-// DefaultRelease is the redscript build this tool installs.
+// lib is the shared library's file name.
+func (r Release) lib() string {
+	if r.Lib == "" {
+		return "libscc_lib.dylib"
+	}
+	return r.Lib
+}
+
+// DefaultRelease is the redscript build this tool installs on macOS.
 var DefaultRelease = Release{
 	Version: "1.0.2",
 	URL:     "https://github.com/jac3km4/redscript/releases/download/v1.0.2/redscript-v1.0.2-macos.zip",
 	SHA256:  "2400719765f6002566862dacf2fcd6c9680e19ba6121488ec1a4d81815270d45",
 	Size:    1915063,
+}
+
+// LinuxRelease is the redscript build this tool installs on Linux. redscript
+// publishes no Linux build, so tools/redscript-linux.sh builds scc and
+// libscc_lib.so from the redscript tag, and the zip is published as release
+// redscript-v<version> of this repo. `setup install-redscript --from`
+// installs a local build instead.
+var LinuxRelease = Release{
+	Version: "1.0.5",
+	URL:     "https://github.com/espresso20/cyber-patchwire/releases/download/redscript-v1.0.5/redscript-v1.0.5-linux-x86_64.zip",
+	SHA256:  "7ebf15e6c091a7b9c028c2280849c51f3b4bf8e27b5e51235087a86b06410866",
+	Size:    2301844,
+	Lib:     "libscc_lib.so",
+}
+
+// PinnedRelease is the redscript build this tool installs on the platform it
+// runs on.
+func PinnedRelease() Release {
+	if config.Host == config.Linux {
+		return LinuxRelease
+	}
+	return DefaultRelease
 }
 
 // downloadTimeout bounds the whole HTTP download.
@@ -67,8 +101,12 @@ func InstallRedscript(p config.Paths, rel Release, dl Downloader, run doctor.Run
 	if run == nil {
 		run = doctor.ExecRunner{}
 	}
+	if rel.SHA256 == "" {
+		return fmt.Errorf("no checked download of redscript %s is pinned for %s yet. Build it (make redscript-linux) and run: patchwire setup install-redscript --from <folder or zip>",
+			rel.Version, p.Platform.Label())
+	}
 	stagingDir := filepath.Join(p.Repo, "staging")
-	staged := filepath.Join(stagingDir, "redscript-v"+rel.Version+"-macos.zip")
+	staged := filepath.Join(stagingDir, filepath.Base(rel.URL))
 
 	say(fmt.Sprintf("Downloading redscript %s (%.1f MB) from GitHub", rel.Version, float64(rel.Size)/1e6))
 	if err := download(dl, rel.URL, stagingDir, staged); err != nil {
@@ -80,10 +118,67 @@ func InstallRedscript(p config.Paths, rel Release, dl Downloader, run doctor.Run
 	}
 	say("Checksum OK")
 
-	files, err := zipFiles(staged)
+	files, err := zipFiles(staged, rel.lib())
 	if err != nil {
 		return err
 	}
+	if err := placeRedscript(p, files, run, say); err != nil {
+		return err
+	}
+	if err := os.Remove(staged); err != nil {
+		return fmt.Errorf("remove staged zip: %w", err)
+	}
+	return nil
+}
+
+// InstallRedscriptFrom installs scc and its shared library from a local build:
+// a folder that holds both (redscript's target/release, or an unzipped
+// release), or a zip laid out like a release (engine/tools/...). It is how a
+// Linux player installs a redscript they built themselves.
+func InstallRedscriptFrom(p config.Paths, from string, run doctor.Runner, say func(string)) error {
+	if run == nil {
+		run = doctor.ExecRunner{}
+	}
+	lib := filepath.Base(p.Dylib)
+	info, err := os.Stat(from)
+	if err != nil {
+		return err
+	}
+	var files zipPayload
+	if info.IsDir() {
+		for _, dir := range []string{from, filepath.Join(from, "engine", "tools")} {
+			scc, err1 := os.ReadFile(filepath.Join(dir, "scc"))
+			dylib, err2 := os.ReadFile(filepath.Join(dir, lib))
+			if err1 == nil && err2 == nil {
+				files = zipPayload{scc: scc, dylib: dylib}
+				break
+			}
+		}
+		if files.scc == nil {
+			return fmt.Errorf("%s holds no scc and %s (looked in the folder and in engine/tools)", from, lib)
+		}
+	} else if files, err = zipFiles(from, lib); err != nil {
+		return err
+	}
+	if err := checkNative(p.Platform, files.scc); err != nil {
+		return err
+	}
+	say("Installing scc and " + lib + " from " + from)
+	return placeRedscript(p, files, run, say)
+}
+
+// checkNative refuses an scc that will not run here: on Linux it must be an
+// ELF program (a Windows scc.exe or a macOS build is the usual mistake).
+func checkNative(pl config.Platform, scc []byte) error {
+	if pl == config.Linux && !bytes.HasPrefix(scc, []byte("\x7fELF")) {
+		return errors.New("that scc is not a Linux program. Use a Linux build of redscript (make redscript-linux)")
+	}
+	return nil
+}
+
+// placeRedscript writes scc and its library into the game when they differ
+// from what is there. On macOS it then checks the quarantine attribute.
+func placeRedscript(p config.Paths, files zipPayload, run doctor.Runner, say func(string)) error {
 	scc, dylib := files.scc, files.dylib
 	sccSame := sameBytes(p.SCC, scc)
 	dylibSame := sameBytes(p.Dylib, dylib)
@@ -103,7 +198,7 @@ func InstallRedscript(p config.Paths, rel Release, dl Downloader, run doctor.Run
 	}
 
 	var quarantined []string
-	for _, path := range []string{p.SCC, p.Dylib} {
+	for _, path := range quarantineChecked(p) {
 		code, _, _ := run.Run([]string{"xattr", "-p", "com.apple.quarantine", path}, 10*time.Second)
 		if code == 0 {
 			say("quarantine attribute set on " + path)
@@ -116,12 +211,18 @@ func InstallRedscript(p config.Paths, rel Release, dl Downloader, run doctor.Run
 	}
 
 	if !sccSame || !dylibSame {
-		say(fmt.Sprintf("Installed scc and libscc_lib.dylib into %s", filepath.Join(p.GameDir, "engine", "tools")))
-	}
-	if err := os.Remove(staged); err != nil {
-		return fmt.Errorf("remove staged zip: %w", err)
+		say(fmt.Sprintf("Installed scc and %s into %s", filepath.Base(p.Dylib), filepath.Dir(p.SCC)))
 	}
 	return nil
+}
+
+// quarantineChecked is the files whose quarantine attribute is checked: scc
+// and its library on macOS, none elsewhere.
+func quarantineChecked(p config.Paths) []string {
+	if p.Platform == config.Linux {
+		return nil
+	}
+	return []string{p.SCC, p.Dylib}
 }
 
 // download writes url into staged. A failed download leaves nothing behind.
@@ -172,10 +273,9 @@ type zipPayload struct {
 	scc, dylib []byte
 }
 
-// zipFiles reads engine/tools/scc and engine/tools/libscc_lib.dylib from the
-// zip. One leading folder is allowed. Any entry with ".." in its path is an
-// error.
-func zipFiles(path string) (zipPayload, error) {
+// zipFiles reads engine/tools/scc and engine/tools/<lib> from the zip. One
+// leading folder is allowed. Any entry with ".." in its path is an error.
+func zipFiles(path, lib string) (zipPayload, error) {
 	zr, err := zip.OpenReader(path)
 	if err != nil {
 		return zipPayload{}, fmt.Errorf("open redscript zip: %w", err)
@@ -192,7 +292,7 @@ func zipFiles(path string) (zipPayload, error) {
 		switch {
 		case matchesTool(f.Name, "scc"):
 			sccEntry = f
-		case matchesTool(f.Name, "libscc_lib.dylib"):
+		case matchesTool(f.Name, lib):
 			dylibEntry = f
 		}
 	}
@@ -201,8 +301,8 @@ func zipFiles(path string) (zipPayload, error) {
 		if len(shown) > 20 {
 			shown = shown[:20]
 		}
-		return zipPayload{}, fmt.Errorf("redscript zip does not hold engine/tools/scc and engine/tools/libscc_lib.dylib. Entries: %s",
-			strings.Join(shown, ", "))
+		return zipPayload{}, fmt.Errorf("redscript zip does not hold engine/tools/scc and engine/tools/%s. Entries: %s",
+			lib, strings.Join(shown, ", "))
 	}
 	scc, err := readEntry(sccEntry)
 	if err != nil {

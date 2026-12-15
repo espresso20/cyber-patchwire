@@ -218,7 +218,7 @@ func (r *Real) userdata() string {
 		return r.SteamUserdata
 	}
 	home, _ := userHome()
-	return filepath.Join(home, "Library", "Application Support", "Steam", "userdata")
+	return config.SteamUserdata(config.Host, home)
 }
 
 // Checks implements Backend.
@@ -269,7 +269,7 @@ func (r *Real) ResetPreview() []string {
 	}
 	return append(lines,
 		"Delete "+p.ScriptCacheBK+" if it exists.",
-		"Ask before deleting scc and libscc_lib.dylib in "+filepath.Dir(p.SCC)+".",
+		"Ask before deleting scc and "+filepath.Base(p.Dylib)+" in "+filepath.Dir(p.SCC)+".",
 		"Repo mods and downloaded mods are not changed.",
 	)
 }
@@ -348,7 +348,7 @@ func (r *Real) InstallRedscript(s Session) error {
 	if runner == nil {
 		runner = doctor.ExecRunner{}
 	}
-	return setup.InstallRedscript(r.P, setup.DefaultRelease, dl, runner, s.Say)
+	return setup.InstallRedscript(r.P, setup.PinnedRelease(), dl, runner, s.Say)
 }
 
 // CopyText implements Backend by piping text to pbcopy.

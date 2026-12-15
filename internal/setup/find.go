@@ -29,27 +29,47 @@ var applicationsDir = "/Applications"
 // gameFolderName is the game's folder name under a store or Applications.
 const gameFolderName = "Cyberpunk 2077"
 
-// DefaultSteamDir is Steam's support folder for a home directory.
+// DefaultSteamDir is Steam's support folder for a home directory:
+// ~/Library/Application Support/Steam on macOS, ~/.local/share/Steam on Linux.
 func DefaultSteamDir(home string) string {
-	return filepath.Join(home, "Library", "Application Support", "Steam")
+	return config.SteamDirs(config.Host, home)[0]
 }
 
-// SteamLibraries returns the Steam library folders for home: the default
-// Steam folder itself plus every library listed in libraryfolders.vdf.
+// SteamLibraries returns the Steam library folders for home: the Steam folder
+// itself plus every library listed in its libraryfolders.vdf. On Linux every
+// place Steam may live is read (native, ~/.steam/steam, Flathub), and each
+// library is listed once.
 func SteamLibraries(home string) ([]string, error) {
-	steamDir := DefaultSteamDir(home)
-	libs, err := steam.ReadLibraryFolders(steamDir)
-	if err != nil {
-		return nil, err
+	dirs := config.SteamDirs(config.Host, home)
+	seen := map[string]bool{}
+	var out []string
+	for i, steamDir := range dirs {
+		if i > 0 && !isDir(steamDir) {
+			continue
+		}
+		libs, err := steam.ReadLibraryFolders(steamDir)
+		if err != nil {
+			return nil, err
+		}
+		if len(libs) == 0 && i == 0 {
+			libs = []string{steamDir}
+		}
+		for _, lib := range libs {
+			key := lib
+			if r, err := filepath.EvalSymlinks(lib); err == nil {
+				key = r
+			}
+			if !seen[key] {
+				seen[key] = true
+				out = append(out, lib)
+			}
+		}
 	}
-	if len(libs) == 0 {
-		libs = []string{steamDir}
-	}
-	return libs, nil
+	return out, nil
 }
 
-// FindGames looks for the game in the Steam libraries given, then in
-// /Applications, ~/Applications and ~/GOG Games. Each folder is listed once.
+// FindGames looks for the game in the Steam libraries given, then (macOS
+// only) in /Applications, ~/Applications and ~/GOG Games. Each folder is listed once.
 func FindGames(home string, steamLibraries []string) []Candidate {
 	return FindGamesIn(home, applicationsDir, steamLibraries)
 }
@@ -61,11 +81,13 @@ func FindGamesIn(home, applications string, steamLibraries []string) []Candidate
 	for _, lib := range steamLibraries {
 		roots = append(roots, root{filepath.Join(lib, "steamapps", "common", gameFolderName), "Steam"})
 	}
-	roots = append(roots,
-		root{filepath.Join(applications, gameFolderName), "Other"},
-		root{filepath.Join(home, "Applications", gameFolderName), "Other"},
-		root{filepath.Join(home, "GOG Games", gameFolderName), "GOG"},
-	)
+	if config.Host != config.Linux {
+		roots = append(roots,
+			root{filepath.Join(applications, gameFolderName), "Other"},
+			root{filepath.Join(home, "Applications", gameFolderName), "Other"},
+			root{filepath.Join(home, "GOG Games", gameFolderName), "GOG"},
+		)
+	}
 
 	seen := map[string]bool{}
 	var out []Candidate
@@ -81,7 +103,7 @@ func FindGamesIn(home, applications string, steamLibraries []string) []Candidate
 		out = append(out, Candidate{
 			Path:    dir,
 			Source:  r.source,
-			Version: build.GameVersion(config.Paths{InfoPlist: infoPlist(dir)}),
+			Version: build.GameVersion(config.Paths{Platform: config.Host, InfoPlist: infoPlist(dir), GameExe: gameExe(dir)}),
 		})
 	}
 	return out
@@ -95,7 +117,10 @@ func ValidGameDir(dir string) error {
 		return fmt.Errorf("%s is not a folder", dir)
 	}
 	var missing []string
-	if !isFile(infoPlist(dir)) {
+	switch {
+	case config.Host == config.Linux && !isFile(gameExe(dir)):
+		missing = append(missing, "bin/x64/Cyberpunk2077.exe (the game program)")
+	case config.Host != config.Linux && !isFile(infoPlist(dir)):
 		missing = append(missing, "Cyberpunk2077.app (the game app, with Contents/Info.plist inside)")
 	}
 	if !isDir(filepath.Join(dir, "r6")) {
@@ -138,6 +163,10 @@ func SaveGameDir(repo, dir string) error {
 
 func infoPlist(dir string) string {
 	return filepath.Join(dir, "Cyberpunk2077.app", "Contents", "Info.plist")
+}
+
+func gameExe(dir string) string {
+	return filepath.Join(dir, "bin", "x64", "Cyberpunk2077.exe")
 }
 
 // writeAtomic writes data to a temp file beside path, sets mode, and renames

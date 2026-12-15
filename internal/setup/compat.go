@@ -65,7 +65,7 @@ func GitHubLatest(url string) LatestFetcher {
 // RedscriptCheck is the answer to "is my redscript right for this game?".
 // Level is ok, warn or info. Release is the page of a newer release, "".
 // CanInstall is true when the Install flow can put on the newer version,
-// which is only the pinned DefaultRelease.
+// which is only the pinned release for this platform.
 type RedscriptCheck struct {
 	Installed  string
 	Known      string // the version known to work with this game version, or ""
@@ -91,7 +91,7 @@ func CheckRedscript(gameVersion, installed string, latest LatestFetcher) Redscri
 		c.Level = "warn"
 		c.Message = fmt.Sprintf("redscript %s is available. You have %s.", c.Latest, installed)
 		c.Release = releasePage + c.Latest
-		c.CanInstall = c.Latest == DefaultRelease.Version
+		c.CanInstall = c.Latest == PinnedRelease().Version
 	case c.Latest != "" && installed == "":
 		c.Level = "info"
 		c.Message = fmt.Sprintf("PatchWire could not read your redscript version. The newest release is %s.", c.Latest)
@@ -105,7 +105,7 @@ func CheckRedscript(gameVersion, installed string, latest LatestFetcher) Redscri
 	case newer(c.Known, installed):
 		c.Level = "warn"
 		c.Message = fmt.Sprintf("Game %s is known to work with redscript %s. You have %s.", gameVersion, c.Known, installed)
-		c.CanInstall = c.Known == DefaultRelease.Version
+		c.CanInstall = c.Known == PinnedRelease().Version
 	default:
 		c.Level = "ok"
 		c.Message = "Your redscript is the newest known for this game version."

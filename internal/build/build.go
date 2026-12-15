@@ -3,6 +3,8 @@
 package build
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"io/fs"
 	"os"
@@ -15,6 +17,8 @@ import (
 
 	"github.com/espresso20/cyber-patchwire/internal/actionlog"
 	"github.com/espresso20/cyber-patchwire/internal/config"
+	"github.com/espresso20/cyber-patchwire/internal/frameworks"
+	"github.com/espresso20/cyber-patchwire/internal/gamefiles"
 	"github.com/espresso20/cyber-patchwire/internal/importer"
 	"github.com/espresso20/cyber-patchwire/internal/modarchive"
 	"github.com/espresso20/cyber-patchwire/internal/mods"
@@ -59,6 +63,8 @@ type Result struct {
 	Attributed map[string][]string
 	// Problems are the compiler errors that name a mod, as sentences.
 	Problems []Problem
+	// FrameworkFaults are frameworks whose own scripts failed to compile.
+	FrameworkFaults []FrameworkFault
 	// Conflicts are the script conflicts found before the compile.
 	Conflicts []scriptscan.Conflict
 	Enabled   []string
@@ -182,6 +188,9 @@ func run(p config.Paths, opts Options) (Result, error) {
 	for _, w := range set.warnings {
 		notify(w)
 	}
+	for _, w := range frameworkWarnings(p, set.enabled) {
+		notify(w)
+	}
 	enabled, scripted, names, signature := set.enabled, set.scripted, set.names, set.signature
 
 	currentCache, err := sha256OrEmpty(p.ScriptCache)
@@ -238,6 +247,13 @@ func run(p config.Paths, opts Options) (Result, error) {
 	}
 	if archivesChanged {
 		touched = append(touched, p.ArchiveDir, p.ArchiveLedger)
+	}
+	filesChanged, err := gamefiles.Deploy(p, enabled, notify)
+	if err != nil {
+		return Result{}, err
+	}
+	if filesChanged {
+		touched = append(touched, p.GameDir)
 	}
 
 	result := Result{Status: "ok", Enabled: names, Conflicts: report.Conflicts}
@@ -296,13 +312,19 @@ func run(p config.Paths, opts Options) (Result, error) {
 		found := attribute(out.Output, p.OwnedScripts, names)
 		result.Attributed = found
 		result.Problems = Explain(out.Output, p.OwnedScripts, scripted)
+		result.FrameworkFaults = FrameworkFaults(out.Output)
 		if out.TimedOut {
 			notify(fmt.Sprintf("scc timed out after %d s.", config.BuildTimeoutSeconds))
 		} else {
 			notify(fmt.Sprintf("scc exited with code %d.", out.ExitCode))
 		}
+		for _, f := range result.FrameworkFaults {
+			notify(f.Sentence)
+		}
 		printProblems(result.Problems, notify)
-		printAttribution(found, notify)
+		if len(found) > 0 || len(result.FrameworkFaults) == 0 {
+			printAttribution(found, notify)
+		}
 		if err := RestoreStock(p, st); err != nil {
 			result.Notes = append(result.Notes, "Stock cache could not be restored: "+err.Error())
 			notify(result.Notes[len(result.Notes)-1])
@@ -318,6 +340,10 @@ func run(p config.Paths, opts Options) (Result, error) {
 		return result, nil
 	}
 
+	if err := alignForProton(p); err != nil {
+		return Result{}, err
+	}
+	touched = append(touched, p.ScriptCache+".ts")
 	sha, err := Sha256File(p.ScriptCache)
 	if err != nil {
 		return Result{}, err
@@ -377,8 +403,59 @@ func discoverMods(p config.Paths, zeroMods bool) (modSet, error) {
 		for _, a := range m.Archives {
 			set.signature["archive:"+strings.ToLower(a.Name)] = a.SHA256
 		}
+		// Framework files likewise, under their own prefix.
+		for _, f := range m.GameFiles {
+			set.signature["file:"+strings.ToLower(f.Rel)] = f.SHA256
+		}
+	}
+	// The frameworks' own scripts compile with the mods, so adding, updating
+	// or removing a framework such as Codeware makes the build pending too.
+	for rel, sum := range pluginScripts(p.GameDir) {
+		set.signature["plugin:"+strings.ToLower(rel)] = sum
 	}
 	return set, nil
+}
+
+// pluginScripts hashes every redscript file in the RED4ext plugin folders
+// that PluginScriptDirs finds, by path relative to gameDir.
+func pluginScripts(gameDir string) map[string]string {
+	out := map[string]string{}
+	for _, dir := range PluginScriptDirs(gameDir) {
+		_ = filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() || !strings.EqualFold(filepath.Ext(d.Name()), ".reds") {
+				return nil
+			}
+			data, err := os.ReadFile(path) //nolint:gosec // a script in the game's plugin folder
+			if err != nil {
+				return nil
+			}
+			rel, err := filepath.Rel(gameDir, path)
+			if err != nil {
+				return nil
+			}
+			sum := sha256.Sum256(data)
+			out[filepath.ToSlash(rel)] = hex.EncodeToString(sum[:])
+			return nil
+		})
+	}
+	return out
+}
+
+// frameworkWarnings says which enabled mods need a framework that is not in
+// the game. The build goes on: the mod's files are placed, and it starts
+// working once the framework is installed.
+func frameworkWarnings(p config.Paths, enabled []mods.Mod) []string {
+	var out []string
+	for _, m := range enabled {
+		if len(m.Requires) == 0 {
+			continue
+		}
+		if missing := frameworks.Missing(p, m.Requires); len(missing) > 0 {
+			out = append(out, fmt.Sprintf("'%s' needs %s, which the game does not have yet. Run: patchwire frameworks install %s",
+				m.Name, strings.Join(missing, ", "), strings.Join(missing, " ")))
+		}
+	}
+	return out
 }
 
 // WouldRebuild reports whether the next build would not be skipped, using the
@@ -543,7 +620,20 @@ func attribute(output, ownedPath string, enabled []string) map[string][]string {
 		want[n] = true
 	}
 	found := map[string][]string{}
+	// scc lists every file it compiles under "Compiling N files:", which
+	// names every mod: those lines are not errors.
+	inList := false
 	for _, line := range strings.Split(output, "\n") {
+		if strings.Contains(line, "Compiling ") && strings.HasSuffix(strings.TrimSpace(line), "files:") {
+			inList = true
+			continue
+		}
+		if inList {
+			if !strings.HasPrefix(strings.TrimSpace(line), "[") {
+				continue
+			}
+			inList = false
+		}
 		seen := map[string]bool{}
 		var names []string
 		for _, m := range pattern.FindAllStringSubmatch(line, -1) {

@@ -194,16 +194,25 @@ func TestResolveRepoNeedsModsFolderForExecutable(t *testing.T) {
 	cwdRepo := makeRepo(t, filepath.Join(root, "cwd"), true)
 	exe := filepath.Join(noMods, "bin", "patchwire")
 	mustWriteFile(t, exe)
-	got, err := ResolveRepo(noEnv, exe, cwdRepo)
-	if err != nil || got != cwdRepo {
-		t.Fatalf("got %q, %v; want the working directory repo %q", got, err, cwdRepo)
+	if got, err := ResolveRepo(noEnv, exe, cwdRepo); err == nil {
+		t.Fatalf("got %q; want no repo: the executable's folder has no mods/, and an installed copy ignores the working directory", got)
 	}
 }
 
-func TestResolveRepoFallsBackToCwd(t *testing.T) {
+func TestResolveRepoInstalledCopyIgnoresCwd(t *testing.T) {
 	root := t.TempDir()
 	cwdRepo := makeRepo(t, filepath.Join(root, "cwd"), true)
-	exe := filepath.Join(root, "loose", "patchwire")
+	exe := filepath.Join(root, "home", ".local", "bin", "patchwire")
+	mustWriteFile(t, exe)
+	if got, err := ResolveRepo(noEnv, exe, cwdRepo); err == nil {
+		t.Fatalf("got %q; an installed copy run inside a checkout must not use the repo", got)
+	}
+}
+
+func TestResolveRepoFallsBackToCwdForGoRun(t *testing.T) {
+	root := t.TempDir()
+	cwdRepo := makeRepo(t, filepath.Join(root, "cwd"), true)
+	exe := filepath.Join(root, "go-build1234", "b001", "exe", "patchwire")
 	mustWriteFile(t, exe)
 	got, err := ResolveRepo(noEnv, exe, filepath.Join(cwdRepo, "sub"))
 	if err != nil || got != cwdRepo {
@@ -328,7 +337,8 @@ func TestResolveMode(t *testing.T) {
 	}{
 		{"PATCHWIRE_REPO set", envOf("PATCHWIRE_REPO", "/elsewhere"), exeOut, nowhere, Dev, "/elsewhere"},
 		{"walk-up from the executable", noEnv, exeIn, nowhere, Dev, repo},
-		{"walk-up from the working directory", noEnv, exeOut, repo, Dev, repo},
+		{"walk-up from the working directory under go run", noEnv, filepath.Join(root, "go-build1", "exe", "patchwire"), repo, Dev, repo},
+		{"an installed copy ignores the working directory", noEnv, exeOut, repo, Installed, appSupport},
 		{"nothing found", noEnv, exeOut, nowhere, Installed, appSupport},
 		{"PATCHWIRE_HOME override", envOf("PATCHWIRE_HOME", "/data/pw"), exeOut, nowhere, Installed, "/data/pw"},
 		{"PATCHWIRE_HOME with a tilde", envOf("PATCHWIRE_HOME", "~/pw"), exeOut, nowhere, Installed, filepath.Join(home, "pw")},

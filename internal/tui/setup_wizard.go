@@ -6,6 +6,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/espresso20/cyber-patchwire/internal/config"
 	"github.com/espresso20/cyber-patchwire/internal/setup"
 	"github.com/espresso20/cyber-patchwire/internal/ui"
 )
@@ -170,7 +171,7 @@ func (m *Model) startInstall() tea.Cmd {
 
 // installSize is the download size in the confirm question.
 func installSize() string {
-	return fmt.Sprintf("%.1f MB", float64(setup.DefaultRelease.Size)/1e6)
+	return fmt.Sprintf("%.1f MB", float64(setup.PinnedRelease().Size)/1e6)
 }
 
 // findGameBody lists the candidates, then the row that opens the path input.
@@ -195,7 +196,7 @@ func (m *Model) findGameBody() string {
 func (m *Model) gamePathBody() string {
 	out := []string{
 		m.th.Bold(ui.Accent, "Game folder"),
-		"Type the path to the folder that holds Cyberpunk2077.app, then press enter.",
+		gamePathPrompt(),
 		m.input.View(),
 	}
 	if m.fieldErr != "" {
@@ -208,6 +209,15 @@ func (m *Model) gamePathBody() string {
 
 // installBody is the question before the redscript download.
 func (m *Model) installBody() string {
-	q := fmt.Sprintf("Download redscript %s (%s) from GitHub and install it into the game folder?", setup.DefaultRelease.Version, installSize())
+	q := fmt.Sprintf("Download redscript %s (%s) from GitHub and install it into the game folder?", setup.PinnedRelease().Version, installSize())
 	return m.th.Bold(ui.Accent, q) + "\n" + m.th.Paint(ui.Dim, "Press y to install. Press n or esc to cancel.")
+}
+
+// gamePathPrompt asks for the game folder, naming what is in it on this
+// platform.
+func gamePathPrompt() string {
+	if config.Host == config.Linux {
+		return "Type the path to the game folder (the one that holds bin/x64/Cyberpunk2077.exe), then press enter."
+	}
+	return "Type the path to the folder that holds Cyberpunk2077.app, then press enter."
 }

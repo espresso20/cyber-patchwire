@@ -7,7 +7,7 @@
     "Effect on your character: you level up faster, so you get attribute and perk points sooner. It stacks with the gig XP mod.",
     "Safe to jack out any time. Levels you already reached stay."
   ],
-  "enabled": true,
+  "enabled": false,
   "settings": {
     "multiplier": {
       "type": "float",

@@ -65,10 +65,13 @@ func Steps(p config.Paths, _ doctor.Runner, steamUserdata string) []Step {
 		versionStep(p),
 		redscriptStep(p),
 		stockStep(p),
-		launchOptionStep(steamUserdata),
-		modsStep(p),
-		buildStep(p),
 	}
+	// On Linux, Skip start screen is a switch on the Mods screen that sets the
+	// option itself, so it is not a step.
+	if p.Platform != config.Linux {
+		steps = append(steps, launchOptionStep(steamUserdata))
+	}
+	steps = append(steps, modsStep(p), buildStep(p))
 	if g := gameUpdateStep(p); g != nil {
 		steps = append([]Step{*g}, steps...)
 	}
@@ -159,7 +162,7 @@ func Badge(t ui.Theme, s State) string {
 
 func gameStep(p config.Paths) Step {
 	s := Step{Key: "game", Title: "Game found"}
-	if isDir(p.GameDir) && isFile(p.InfoPlist) {
+	if ValidGameDir(p.GameDir) == nil {
 		s.State = Done
 		s.Detail = p.GameDir
 		return s
@@ -177,6 +180,9 @@ func versionStep(p config.Paths) Step {
 	if version == "" {
 		s.State = Unknown
 		s.Detail = "could not read CFBundleShortVersionString from Info.plist"
+		if p.Platform == config.Linux {
+			s.Detail = "could not read ProductVersion from " + p.GameExe
+		}
 		return s
 	}
 	if !isTested(version) {
@@ -218,6 +224,10 @@ func redscriptStep(p config.Paths) Step {
 	}
 	s.Todo = []string{"Download redscript 1.0.2 for macOS from github.com/jac3km4/redscript/releases, " +
 		"and unzip it into the game folder so engine/tools/scc exists."}
+	if p.Platform == config.Linux {
+		s.Todo = []string{"Install the Linux build of redscript " + LinuxRelease.Version + ": run patchwire setup install-redscript. " +
+			"It goes beside the Windows scc.exe and does not replace it."}
+	}
 	s.Action = "install_redscript"
 	return s
 }

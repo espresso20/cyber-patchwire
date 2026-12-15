@@ -9,6 +9,7 @@ import (
 	"github.com/espresso20/cyber-patchwire/internal/config"
 	"github.com/espresso20/cyber-patchwire/internal/doctor"
 	"github.com/espresso20/cyber-patchwire/internal/editor"
+	"github.com/espresso20/cyber-patchwire/internal/frameworks"
 	"github.com/espresso20/cyber-patchwire/internal/game"
 	"github.com/espresso20/cyber-patchwire/internal/importer"
 	"github.com/espresso20/cyber-patchwire/internal/keychain"
@@ -42,6 +43,12 @@ type Real struct {
 	// tests set it. CompatInsecure allows plain HTTP to it.
 	CompatURL      string
 	CompatInsecure bool
+
+	// Frameworks finds and downloads framework releases. Nil means GitHub.
+	Frameworks frameworks.Source
+	// GameRunning says whether the game runs, before a framework install,
+	// update or remove. Nil means a real process check.
+	GameRunning func() bool
 
 	// Editor opens player-made scripts. NewReal sets the real one. Tests
 	// replace the PATH lookup and the runner.

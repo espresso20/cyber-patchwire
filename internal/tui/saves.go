@@ -1,11 +1,11 @@
 package tui
 
 import (
-	"os/exec"
 	"time"
 
 	"github.com/espresso20/cyber-patchwire/internal/actionlog"
 	"github.com/espresso20/cyber-patchwire/internal/config"
+	"github.com/espresso20/cyber-patchwire/internal/hostos"
 	"github.com/espresso20/cyber-patchwire/internal/saves"
 )
 
@@ -86,7 +86,7 @@ func (r *Real) RevealBackup(id string) error {
 	if r.Reveal != nil {
 		return r.Reveal(zip)
 	}
-	return exec.Command("open", "-R", zip).Run() //nolint:gosec // fixed command, path from the store
+	return hostos.Reveal(zip)
 }
 
 // ListSaves lists the saves in the save folder, newest first.

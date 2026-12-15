@@ -84,19 +84,31 @@ func (a *App) setupSetGameCmd() *cobra.Command {
 
 func (a *App) setupInstallRedscriptCmd() *cobra.Command {
 	var yes bool
+	var from string
 	c := &cobra.Command{
 		Use:   "install-redscript",
-		Short: "download redscript 1.0.2 from GitHub and install it into the game",
-		Args:  cobra.NoArgs,
+		Short: "download the pinned redscript from GitHub and install it into the game",
+		Long: "Download the pinned redscript build from GitHub and install scc and its library into the game's engine/tools.\n" +
+			"--from installs a build you made instead: a folder holding scc and the library (such as redscript's target/release), or a release-style zip.",
+		Args: cobra.NoArgs,
 		RunE: func(*cobra.Command, []string) error {
 			// The game folder must already be the game: the install would
 			// otherwise create engine/tools inside an empty folder.
 			if err := setup.ValidGameDir(a.Paths.GameDir); err != nil {
 				return err
 			}
+			if from != "" {
+				from = config.ExpandHome(from)
+				question := fmt.Sprintf("Install scc and %s from %s into %s? [y/N] ", filepath.Base(a.Paths.Dylib), from, filepath.Dir(a.Paths.SCC))
+				if !yes && !a.confirm(question) {
+					a.say("Nothing changed.")
+					return nil
+				}
+				return setup.InstallRedscriptFrom(a.Paths, from, a.setupRunner(), a.say)
+			}
 			rel := a.Release
 			if rel.URL == "" {
-				rel = setup.DefaultRelease
+				rel = setup.PinnedRelease()
 			}
 			tools := filepath.Join(a.Paths.GameDir, "engine", "tools")
 			question := fmt.Sprintf("Download redscript %s from GitHub and install it into %s? [y/N] ", rel.Version, tools)
@@ -112,6 +124,7 @@ func (a *App) setupInstallRedscriptCmd() *cobra.Command {
 		},
 	}
 	c.Flags().BoolVar(&yes, "yes", false, "install without asking")
+	c.Flags().StringVar(&from, "from", "", "install from a local redscript build (folder or zip) instead of downloading")
 	return c
 }
 

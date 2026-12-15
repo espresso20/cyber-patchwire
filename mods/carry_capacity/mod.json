@@ -7,7 +7,7 @@
     "Effect on your character: you can loot more before you slow down. The inventory weight bar and the Carry Capacity stat on the character screen show the new limit.",
     "Safe to jack out any time. Nothing is written to your save, and your limit goes back to normal on the next load."
   ],
-  "enabled": true,
+  "enabled": false,
   "settings": {
     "multiplier": {
       "type": "float",

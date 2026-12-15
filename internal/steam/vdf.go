@@ -1,6 +1,6 @@
-// Package steam reads Steam's VDF files without writing them: the per-user
+// Package steam reads Steam's text VDF files: the per-user
 // localconfig.vdf (launch options per app) and libraryfolders.vdf (library
-// folders, for setup).
+// folders, for setup). shortcuts.go reads and writes the binary shortcuts.vdf.
 package steam
 
 import (

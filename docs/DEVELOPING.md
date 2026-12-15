@@ -26,8 +26,10 @@ request to raw.githubusercontent.com. `patchwire compat` prints the list.
 ## Develop
 
 Clone the repo and build from it. When PatchWire finds the checkout (through
-`PATCHWIRE_REPO`, by walking up from the executable, or from the working
-directory), it runs in dev mode: mods are read from `mods/` in the repo, so
+`PATCHWIRE_REPO`, by walking up from the executable, or, for `go run`, from the
+working directory), it runs in dev mode. An installed copy (say
+`~/.local/bin/patchwire`) run from inside a checkout stays in installed mode and
+uses your real data; set `PATCHWIRE_REPO` to point it at the repo. In dev mode mods are read from `mods/` in the repo, so
 editing a mod needs no rebuild, and settings, state, logs and backups stay in
 the repo (`config/settings.json`, `state/`, `logs/`, `backups/`). `mods/` is
 also embedded into the binary (`mods/embed.go`) for installed mode; a test
@@ -182,7 +184,7 @@ Output is plain (no colour, ASCII borders) when stdout is not a terminal, when
   Everything else is refused with the reason (Cyber Engine Tweaks, RED4ext,
   ArchiveXL, TweakXL, REDmod, executables, unrecognised layouts), and `.archive`
   mods are refused for now. Archives are checked first: no `..` or absolute
-  paths, no links, at most 200 MB and 5,000 files. Installed mods are kept in
+  paths, no links, at most 2 GB and 5,000 files. Installed mods are kept in
   `downloaded/<slug>/` (dev mode: in the repo; installed mode: in the data
   folder) with a `patchwire.json` that lists every file. They show up under
   "Downloaded" in the Mods list and deploy through the same build as the
@@ -209,7 +211,11 @@ Output is plain (no colour, ASCII borders) when stdout is not a terminal, when
   one request at a time, and caches the answers in `state/nexus-updates.json`
   (no key in it). The app does the same once a day at start when
   `nexus_check_updates` is on (default). `patchwire storage` prints the disk use.
-  Nothing else is sent anywhere.
+- `patchwire nexus search` and `browse` send your search words or the list name
+  to `api.nexusmods.com` (search sends no key). `patchwire nexus install` reads
+  the mod's files and requirements there, asks for a download link (Premium
+  only) and downloads from the Nexus CDN without the key; the file must match
+  the size and sha256 Nexus publishes. Nothing else is sent anywhere.
 
 ## Desktop app
 

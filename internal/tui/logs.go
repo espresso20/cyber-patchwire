@@ -3,10 +3,10 @@ package tui
 import (
 	"errors"
 	"os"
-	"os/exec"
 	"time"
 
 	"github.com/espresso20/cyber-patchwire/internal/doctor"
+	"github.com/espresso20/cyber-patchwire/internal/hostos"
 	"github.com/espresso20/cyber-patchwire/internal/logview"
 )
 
@@ -24,7 +24,7 @@ func (r *Real) reveal(path string) error {
 	if r.Reveal != nil {
 		return r.Reveal(path)
 	}
-	return exec.Command("open", "-R", path).Run() //nolint:gosec // fixed command, path from the log lists
+	return hostos.Reveal(path)
 }
 
 // RevealLog shows a log file in Finder. With no file it shows the newest one,

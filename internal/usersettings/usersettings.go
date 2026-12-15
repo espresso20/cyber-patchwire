@@ -18,6 +18,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/espresso20/cyber-patchwire/internal/hostos"
 )
 
 const (
@@ -334,7 +336,7 @@ func writeAtomic(path string, data []byte) (err error) {
 
 // pgrepRunning asks pgrep for the game process. pgrep exits 1 for no match.
 func pgrepRunning() (bool, error) {
-	err := exec.Command("pgrep", "-x", "Cyberpunk2077").Run()
+	err := hostos.Run(hostos.GameRunningArgv())
 	if err == nil {
 		return true, nil
 	}

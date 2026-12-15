@@ -5,13 +5,14 @@ package game
 import (
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 
 	"github.com/espresso20/cyber-patchwire/internal/actionlog"
 	"github.com/espresso20/cyber-patchwire/internal/build"
 	"github.com/espresso20/cyber-patchwire/internal/config"
+	"github.com/espresso20/cyber-patchwire/internal/gamefiles"
+	"github.com/espresso20/cyber-patchwire/internal/hostos"
 	"github.com/espresso20/cyber-patchwire/internal/modarchive"
 	"github.com/espresso20/cyber-patchwire/internal/state"
 )
@@ -25,9 +26,9 @@ type Opener interface {
 // OpenCommand runs "open <url>".
 type OpenCommand struct{}
 
-// Open runs the macOS open command.
+// Open opens the URL: the open command on macOS, steam or xdg-open on Linux.
 func (OpenCommand) Open(url string) error {
-	return exec.Command("open", url).Run()
+	return hostos.OpenURL(url)
 }
 
 // EffectiveStock reads the stock record without writing. A backup that state
@@ -120,8 +121,8 @@ func Reset(p config.Paths, opts ResetOptions) error {
 		notify = func(string) {}
 	}
 	prompt := "Restore the stock cache, delete the patchwire folder in r6/scripts, and delete final.redscripts.bk? [y/N] "
-	if n := len(modarchive.Owned(p)); n > 0 {
-		prompt = fmt.Sprintf("Restore the stock cache, delete the patchwire folder in r6/scripts, delete final.redscripts.bk, and delete the %d archive file(s) PatchWire placed in the game? [y/N] ", n)
+	if n := len(modarchive.Owned(p)) + len(gamefiles.Owned(p)); n > 0 {
+		prompt = fmt.Sprintf("Restore the stock cache, delete the patchwire folder in r6/scripts, delete final.redscripts.bk, and delete the %d archive and framework mod file(s) PatchWire placed in the game? [y/N] ", n)
 	}
 	if !opts.Confirm(prompt) {
 		notify("Reset cancelled.")
@@ -148,6 +149,11 @@ func Reset(p config.Paths, opts ResetOptions) error {
 		touched = append(touched, p.OwnedScripts)
 	}
 	gone, err := modarchive.RemoveOwned(p, notify)
+	touched = append(touched, gone...)
+	if err != nil {
+		return err
+	}
+	gone, err = gamefiles.RemoveOwned(p, notify)
 	touched = append(touched, gone...)
 	if err != nil {
 		return err
@@ -179,7 +185,7 @@ func Reset(p config.Paths, opts ResetOptions) error {
 	}
 
 	if isFile(p.SCC) || isFile(p.Dylib) {
-		if opts.Confirm(fmt.Sprintf("Also delete scc and libscc_lib.dylib from %s? [y/N] ", filepath.Dir(p.SCC))) {
+		if opts.Confirm(fmt.Sprintf("Also delete scc and %s from %s? [y/N] ", filepath.Base(p.Dylib), filepath.Dir(p.SCC))) {
 			for _, path := range []string{p.SCC, p.Dylib} {
 				if isFile(path) {
 					if err := os.Remove(path); err != nil {
@@ -190,7 +196,7 @@ func Reset(p config.Paths, opts ResetOptions) error {
 				}
 			}
 		} else {
-			notify("Kept scc and libscc_lib.dylib.")
+			notify("Kept scc and " + filepath.Base(p.Dylib) + ".")
 		}
 	}
 

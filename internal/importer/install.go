@@ -3,7 +3,6 @@ package importer
 import (
 	"crypto/sha256"
 	"encoding/hex"
-	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -118,7 +117,7 @@ func extract(file, stage string, wanted map[string]string, dest func(string) str
 			return cerr
 		}
 		if n > budget {
-			return errors.New("it unpacks to more than 200 MB")
+			return fmt.Errorf("it unpacks to more than %d MB", MaxTotalBytes>>20)
 		}
 		total += n
 		out = append(out, ManifestEntry{Path: rel, Dest: dest(rel), SHA256: hex.EncodeToString(h.Sum(nil)), Size: n})

@@ -168,6 +168,9 @@ type Backend interface {
 	// WatchMods calls onChange after the player's mod folders change. It
 	// returns a stop function. Nil and no error means no watch.
 	WatchMods(onChange func()) (func(), error)
+	// FrameworkEnv is what the frameworks calls work on: the paths, the
+	// release source, the game-running check and Steam's userdata folder.
+	FrameworkEnv() (FrameworkEnv, error)
 }
 
 // App is what the window talks to.
@@ -176,6 +179,10 @@ type App struct {
 
 	// Emit sends an event to the page. Wails sets it at startup. It may be nil.
 	Emit func(event string, data ...any)
+
+	// ErrorLogPath is errors.log in the logs folder, where LogError writes.
+	// Empty when the data folder is unknown.
+	ErrorLogPath string
 
 	// mu serialises everything that writes, so a slider tick cannot land in
 	// the middle of a build.
@@ -283,6 +290,19 @@ type ModInfo struct {
 	Download *mods.DownloadMeta `json:"download,omitempty"`
 	// Update is set when Nexus has a newer version than the installed one.
 	Update *UpdateInfo `json:"update,omitempty"`
+	// Needs are the frameworks the mod needs, with whether the game has them.
+	// Empty off Linux.
+	Needs []ModNeed `json:"needs"`
+}
+
+// ModNeed is one framework a mod needs. State is "installed", "missing"
+// (Turn on can install it) or "not ready" (its newest release did not
+// compile here; Version says which).
+type ModNeed struct {
+	Name    string `json:"name"`
+	Title   string `json:"title"`
+	State   string `json:"state"`
+	Version string `json:"version,omitempty"`
 }
 
 func modInfo(m mods.Mod) ModInfo {
@@ -321,9 +341,12 @@ func (a *App) ListMods() ([]ModInfo, error) {
 	if err != nil {
 		return nil, err
 	}
+	present := a.presentFrameworks()
+	faults := a.frameworkFaults()
 	out := make([]ModInfo, 0, len(cat.Mods))
 	for _, m := range cat.Mods {
 		info := modInfo(m)
+		info.Needs = modNeeds(m, present, faults)
 		info.Changed = changed[m.Name]
 		info.New = fresh[m.Name]
 		e := kept.Get(m.Name)
@@ -739,9 +762,14 @@ func (a *App) Build() (BuildResult, error) {
 		return refused, nil
 	}
 	if err != nil {
+		a.logFailure("build", err.Error(), nil)
 		return BuildResult{}, err
 	}
-	return a.describe(res, sess), nil
+	out := a.describe(res, sess)
+	if !out.OK {
+		a.logFailure("build", out.Error, &out)
+	}
+	return out, nil
 }
 
 // Launch builds when something changed, then starts the game through Steam.
@@ -756,6 +784,7 @@ func (a *App) Launch() (BuildResult, error) {
 		return refused, nil
 	}
 	if err != nil {
+		a.logFailure("launch", err.Error(), nil)
 		return BuildResult{}, err
 	}
 	out := a.describe(lr.Build, sess)
@@ -810,11 +839,14 @@ func failureText(res build.Result, output []string) string {
 		text = fmt.Sprintf("The build failed with %s.", plural(*res.Errors, "error"))
 	}
 	var detail []string
+	for _, f := range res.FrameworkFaults {
+		detail = append(detail, f.Sentence)
+	}
 	for _, pr := range res.Problems {
 		detail = append(detail, pr.Sentence)
 	}
 	for _, l := range output {
-		if len(res.Problems) > 0 {
+		if len(res.Problems) > 0 || len(res.FrameworkFaults) > 0 {
 			break
 		}
 		if strings.Contains(l, "ERROR") || strings.Contains(strings.ToLower(l), "error") {
