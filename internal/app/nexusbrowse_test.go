@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -25,6 +26,17 @@ type nexusShop struct {
 	latest string
 	zips   map[int][]byte // mod id -> the zip its main file serves
 	names  map[int]string // mod id -> the file name Nexus gives it
+	needs  map[int]string // mod id -> its requirement nodes, as JSON
+}
+
+// needsOf40 is what mod 40 needs in the details test.
+const needsOf40 = `{"modId":"31","modName":"Pretty Mod","gameId":"3333","url":"","notes":"","externalRequirement":false},
+	{"modId":"2380","modName":"RED4ext","gameId":"3333","url":"","notes":"","externalRequirement":false},
+	{"modId":"98","modName":"Extras","gameId":"3333","url":"","notes":"Optional: more outfits","externalRequirement":false},
+	{"modId":"99","modName":"Missing Mod","gameId":"3333","url":"","notes":"for the menu","externalRequirement":false}`
+
+func need(id int, name string) string {
+	return fmt.Sprintf(`{"modId":"%d","modName":%q,"gameId":"3333","url":"","notes":"","externalRequirement":false}`, id, name)
 }
 
 func zipBytes(t *testing.T, files map[string]string) []byte {
@@ -50,7 +62,7 @@ func newShop(t *testing.T) (*App, repo, *nexusShop) {
 	a, r, f := newApp(t)
 	keys := &keychain.Memory{}
 	f.Keys = keys
-	s := &nexusShop{latest: "1.0", zips: map[int][]byte{}, names: map[int]string{}}
+	s := &nexusShop{latest: "1.0", zips: map[int][]byte{}, names: map[int]string{}, needs: map[int]string{}}
 	s.zips[40] = zipBytes(t, map[string]string{"r6/scripts/Shiny/shiny.reds": "public class Shiny {}\n"})
 	s.names[40] = "Shiny 40 1.0 2026-12-10T23-36Z abc.zip"
 	s.srv = httptest.NewServer(http.HandlerFunc(s.serve))
@@ -73,10 +85,15 @@ func (s *nexusShop) serve(w http.ResponseWriter, r *http.Request) {
 	case r.URL.Path == "/v2/graphql":
 		body, _ := io.ReadAll(r.Body)
 		if strings.Contains(string(body), "legacyMods") {
-			_, _ = io.WriteString(w, `{"data":{"legacyMods":{"nodes":[{"modRequirements":{"nexusRequirements":{"nodes":[
-				{"modId":"31","modName":"Pretty Mod","gameId":"3333","url":"","notes":"","externalRequirement":false},
-				{"modId":"2380","modName":"RED4ext","gameId":"3333","url":"","notes":"","externalRequirement":false},
-				{"modId":"99","modName":"Missing Mod","gameId":"3333","url":"","notes":"for the menu","externalRequirement":false}]}}}]}}}`)
+			var q struct {
+				Variables struct {
+					IDs []struct {
+						ModID int `json:"modId"`
+					} `json:"ids"`
+				} `json:"variables"`
+			}
+			_ = json.Unmarshal(body, &q)
+			_, _ = fmt.Fprintf(w, `{"data":{"legacyMods":{"nodes":[{"modRequirements":{"nexusRequirements":{"nodes":[%s]}}}]}}}`, s.needs[q.Variables.IDs[0].ModID])
 			return
 		}
 		if !strings.Contains(string(body), "nameStemmed") {
@@ -166,7 +183,8 @@ func TestNexusSearchKeepsFrameworksDropsAdult(t *testing.T) {
 }
 
 func TestNexusDetailsSaysWhatInstallWouldDo(t *testing.T) {
-	a, r, _ := newShop(t)
+	a, r, s := newShop(t)
+	s.needs[40] = needsOf40
 	installPretty(t, a, r)
 	d, err := a.NexusDetails(40)
 	if err != nil {
@@ -180,7 +198,7 @@ func TestNexusDetailsSaysWhatInstallWouldDo(t *testing.T) {
 		states[n.Name] = n.State
 	}
 	// This test runs with the Mac layout, where no framework is ever present.
-	if states["Missing Mod"] != "missing" || states["RED4ext"] != "will install" || states["Pretty Mod"] != "installed" {
+	if states["Missing Mod"] != "missing" || states["RED4ext"] != "will install" || states["Pretty Mod"] != "installed" || states["Extras"] != "optional" {
 		t.Fatalf("%v", states)
 	}
 	if d.Needs[len(d.Needs)-1].State != "installed" {
@@ -273,4 +291,36 @@ func slugOf(t *testing.T, a *App, nexusID int) string {
 	}
 	t.Fatalf("no mod from Nexus %d", nexusID)
 	return ""
+}
+
+func TestNexusInstallInstallsWhatItNeedsFirst(t *testing.T) {
+	a, _, s := newShop(t)
+	s.setPretty(t, "1.0")
+	s.needs[40] = need(31, "Pretty Mod") + "," + strings.Replace(need(98, "Extras"), `"notes":""`, `"notes":"optional"`, 1)
+	s.needs[31] = need(40, "Shiny") // the two need each other: no loop
+	res, err := a.NexusInstall(40, 0)
+	if err != nil || !res.OK || res.Mod == "" {
+		t.Fatalf("%+v %v", res, err)
+	}
+	pretty := slugOf(t, a, 31)
+	if len(res.Also) != 1 || res.Also[0] != pretty || !strings.Contains(strings.Join(res.Output, " "), "Installed Pretty Mod, which it needs.") {
+		t.Fatalf("also %v, output %v", res.Also, res.Output)
+	}
+	// Installed before: named in Also again, not installed twice.
+	again, err := a.NexusInstall(40, 0)
+	if err != nil || !again.OK || !strings.Contains(again.Line, "already installed") {
+		t.Fatalf("%+v %v", again, err)
+	}
+}
+
+func TestNexusInstallRefusesWhenANeedCannotBeInstalled(t *testing.T) {
+	a, r, s := newShop(t)
+	s.needs[40] = need(99, "Missing Mod") // Nexus has no file for it here
+	res, err := a.NexusInstall(40, 0)
+	if err != nil || res.OK || !strings.Contains(strings.Join(res.Output, " "), "Shiny needs Missing Mod") {
+		t.Fatalf("%+v %v", res, err)
+	}
+	if entries, _ := os.ReadDir(r.p.DownloadedDir); len(entries) != 0 {
+		t.Fatalf("installed anyway: %v", entries)
+	}
 }

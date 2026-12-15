@@ -45,8 +45,8 @@ type NexusFile struct {
 // NexusNeed is one thing a mod needs, with what PatchWire will do about it:
 // "installed", "will install" (a framework PatchWire adds), "not ready" (a
 // framework whose last tried release did not compile here), "missing"
-// (another Nexus mod the player installs from its own page) or "outside" (not
-// on Nexus).
+// (another Nexus mod, which Install installs first), "optional" (one its
+// notes call optional, left out) or "outside" (not on Nexus).
 type NexusNeed struct {
 	nexus.Requirement
 	State string `json:"state"`
@@ -79,6 +79,9 @@ type NexusInstallResult struct {
 	Mod     string `json:"mod,omitempty"`
 	Enabled bool   `json:"enabled"`
 	Update  bool   `json:"update"`
+	// Also are the PatchWire ids of the mods it needs, installed now or
+	// before: turn them on with it.
+	Also []string `json:"also"`
 }
 
 var errNeedKey = userError("Add your Nexus API key in Settings first.")
@@ -226,6 +229,8 @@ func (a *App) NexusDetails(id int) (NexusDetails, error) {
 			n.State = "outside"
 		case have[r.ModID].NexusID != 0:
 			n.State = "installed"
+		case optionalNeed(r):
+			n.State = "optional"
 		default:
 			n.State = "missing"
 		}
@@ -281,7 +286,23 @@ func nexusDownloadDir() (string, error) {
 // checks it against the size and sha256 Nexus publishes, and installs it with
 // the frameworks it needs. An installed mod is updated in place and keeps its
 // on/off state. The mod reaches the game on the next build. Needs Premium.
+//
+// The Nexus mods it lists as needed are installed first, up to maxNeedDepth
+// deep; when one of them cannot be, the mod is not installed either. Needs
+// marked optional, and needs outside Nexus, are left to the player.
 func (a *App) NexusInstall(id, fileID int) (NexusInstallResult, error) {
+	res, err := a.nexusInstall(id, fileID, map[int]bool{}, 0)
+	if res.Also == nil {
+		res.Also = []string{}
+	}
+	return res, err
+}
+
+// maxNeedDepth is how deep NexusInstall follows needs of needs.
+const maxNeedDepth = 3
+
+func (a *App) nexusInstall(id, fileID int, seen map[int]bool, depth int) (NexusInstallResult, error) {
+	seen[id] = true
 	svc, err := a.nexusSvc()
 	if err != nil {
 		return NexusInstallResult{}, err
@@ -338,6 +359,14 @@ func (a *App) NexusInstall(id, fileID int) (NexusInstallResult, error) {
 	if refused != nil {
 		return NexusInstallResult{ActionResult: *refused}, nil
 	}
+	needNotes, also, refused, err := a.installNeeds(rep.Name, reqs, seen, depth)
+	if err != nil {
+		return NexusInstallResult{}, err
+	}
+	if refused != nil {
+		return NexusInstallResult{ActionResult: *refused}, nil
+	}
+	notes = append(needNotes, notes...)
 
 	m, err := a.InstallDownload(path)
 	if err != nil {
@@ -349,7 +378,62 @@ func (a *App) NexusInstall(id, fileID int) (NexusInstallResult, error) {
 		verb = "Updated "
 	}
 	res.ActionResult = ActionResult{OK: true, Line: verb + rep.Name + ".", Output: notes}
+	res.Also = also
 	return res, nil
+}
+
+// optionalNeed says whether a need's notes mark it optional.
+func optionalNeed(r nexus.Requirement) bool {
+	return strings.Contains(strings.ToLower(r.Notes), "optional")
+}
+
+// installNeeds installs the Nexus mods in reqs that mod needs and the player
+// lacks. also lists the PatchWire ids of every needed mod, installed now or
+// before. refused says why mod cannot be installed, when a need cannot.
+func (a *App) installNeeds(mod string, reqs []nexus.Requirement, seen map[int]bool, depth int) (notes, also []string, refused *ActionResult, err error) {
+	cat, err := a.be.Catalog()
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	have := map[int]string{}
+	for _, in := range nexus.InstalledFrom(cat) {
+		have[in.NexusID] = in.ID
+	}
+	refuse := func(lines ...string) *ActionResult {
+		return &ActionResult{OK: false, Line: mod + " can't be installed.", Output: append(lines,
+			mod+" was not installed. Your game is as it was.")}
+	}
+	for _, r := range reqs {
+		if r.OtherGame || r.Framework != "" || r.ModID == 0 || optionalNeed(r) || seen[r.ModID] {
+			continue
+		}
+		if slug, ok := have[r.ModID]; ok {
+			also = append(also, slug)
+			continue
+		}
+		if depth+1 > maxNeedDepth {
+			return nil, nil, refuse(mod + " needs " + r.Name + ", and the mods it needs go deeper than PatchWire follows. Install " + r.Name + " from its own page first."), nil
+		}
+		sub, err := a.nexusInstall(r.ModID, 0, seen, depth+1)
+		var choice *nexus.ChoiceError
+		switch {
+		case errors.As(err, &choice):
+			return nil, nil, refuse(mod + " needs " + r.Name + ", which comes in several files. Install " + r.Name + " from its own page first, choosing the file you want."), nil
+		case errors.Is(err, nexus.ErrNeedsPremium), errors.Is(err, errNeedKey):
+			return nil, nil, nil, err
+		case err != nil:
+			return nil, nil, refuse(mod + " needs " + r.Name + ", which PatchWire couldn't install: " + err.Error()), nil
+		case !sub.OK:
+			return nil, nil, refuse(append([]string{mod + " needs " + r.Name + ". " + sub.Line}, sub.Output...)...), nil
+		}
+		notes = append(notes, "Installed "+r.Name+", which it needs.")
+		notes = append(notes, sub.Output...)
+		if sub.Mod != "" {
+			also = append(also, sub.Mod)
+		}
+		also = append(also, sub.Also...)
+	}
+	return notes, also, nil, nil
 }
 
 // addFrameworks installs the frameworks in needed that the game lacks, on

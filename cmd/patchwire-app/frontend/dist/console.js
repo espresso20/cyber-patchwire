@@ -964,7 +964,7 @@
     }
     const needs = d.needs || [];
     if (needs.length) {
-      const NEED = { "installed": ["Installed", "ok"], "will install": ["Added for you", "info"], "not ready": ["Not ready", "fail"], "missing": ["Install first", "warn"], "outside": ["Not on Nexus", "warn"] };
+      const NEED = { "installed": ["Installed", "ok"], "will install": ["Added for you", "info"], "not ready": ["Not ready", "fail"], "missing": ["Installs with it", "info"], "optional": ["Optional", "off"], "outside": ["Not on Nexus", "warn"] };
       body.push(h("div", { class: "sec", text: "It needs" }));
       needs.forEach(function (n) {
         const s = NEED[n.state] || [n.state, "info"];
@@ -972,26 +972,27 @@
       });
       const notReady = needs.filter(function (n) { return n.state === "not ready"; });
       if (notReady.length) body.push(h("div", { class: "why warn" }, h("b", { text: "Can't work yet" }), notReady.map(function (n) { return n.name + " " + n.faultVersion; }).join(" and ") + " didn't compile with this version of the game when PatchWire last tried, so it can't add " + (notReady.length > 1 ? "them" : "it") + " yet. Install tries the newest release again and puts everything back if it still fails."));
-      if (needs.some(function (n) { return n.state === "missing"; })) body.push(h("p", { class: "hint", text: "Mods marked Install first are on Nexus too. Install them below, or this mod may not work." }));
+      if (needs.some(function (n) { return n.state === "missing"; })) body.push(h("p", { class: "hint", text: "Install adds the mods marked Installs with it first. If one of them can't be installed, this mod isn't either. Optional ones are left out: install them from their own pages if you want them." }));
+      if (needs.some(function (n) { return n.state === "outside"; })) body.push(h("p", { class: "hint", text: "Mods marked Not on Nexus come from elsewhere. PatchWire can't check or install them." }));
     } else if (d.needsErr) body.push(h("p", { class: "hint", text: "Couldn't read what it needs: " + d.needsErr }));
     if (!d.premium) body.push(h("div", { class: "why warn" }, h("b", { text: "Needs Nexus Premium" }), "Nexus only lets apps download for Premium accounts. With a free account, download it from " + d.url + " and add it on the Add mods screen."));
 
     const files = d.files || [];
     const file = files.filter(function (f) { return f.id === d.fileId; })[0];
     const verb = m.update ? "Update to " + m.update : d.installed ? "Reinstall" : "Install";
-    if (file) {
+    const blocked = needs.filter(function (n) { return n.state === "not ready"; });
+    if (blocked.length) {
+      items.push({ title: "Can't install yet", sub: "Waiting on " + blocked.map(function (n) { return n.name; }).join(" and ") + ".", pill: pill("Not ready", "fail"), hints: [["a", "Why"]],
+        a: function () { info("Can't install " + m.name + " yet", para([m.name + " needs " + blocked.map(function (n) { return n.name + " " + n.faultVersion; }).join(" and ") + ", which doesn't compile with this version of the game.", "When a new release comes out, this button turns back into Install: PatchWire checks it before adding anything."])); } });
+    } else if (file) {
       items.push({ title: verb, sub: file.name + (file.version ? " " + file.version : "") + " · " + bytes(file.size), hints: [["a", verb]],
         a: function () { installNexus(m, file.id); } });
     } else if (files.length) {
       items.push({ title: verb + "…", sub: files.length + " files to choose from", hints: [["a", "Choose"]], a: function () { installNexus(m, null); } });
     } else body.push(h("p", { class: "hint", text: "This mod has no files to download right now." }));
-    needs.filter(function (n) { return n.state === "missing" && n.modId; }).forEach(function (n) {
-      items.push({ title: "Install " + n.name + " first", sub: "Needed by " + m.name + ".", pill: pill("Needed", "warn"), hints: [["a", "Install"]],
-        a: function () { installNexus({ id: n.modId, name: n.name }, null).then(function () { delete nx.details[m.id]; render(); }); } });
-    });
     if (d.installed) items.push({ title: "Uninstall", sub: "Deletes " + m.name + " from PatchWire and the game.", cls: "danger", hints: [["a", "Uninstall"]],
       a: async function () { if (await uninstall(d.installed, m.name)) { delete nx.details[m.id]; ui.pane = "list"; await refresh(); } } });
-    if (file && files.length > 1) items.push({ title: "Choose another file", sub: files.length + " files: optional parts, other versions", hints: [["a", "Choose"]], a: function () { installNexus(m, null, true); } });
+    if (file && files.length > 1 && !blocked.length) items.push({ title: "Choose another file", sub: files.length + " files: optional parts, other versions", hints: [["a", "Choose"]], a: function () { installNexus(m, null, true); } });
     body.push(h("p", { class: "hint", text: d.url }));
     return { body: body, items: items };
   }
@@ -1015,8 +1016,10 @@
       }
     }
     if (d && !d.premium) { await info("Needs Nexus Premium", "Nexus only lets apps download for Premium accounts. With a free account, download " + m.name + " from " + d.url + " and add it on the Add mods screen."); return; }
-    const missing = d ? (d.needs || []).filter(function (n) { return n.state === "missing" || n.state === "outside"; }) : [];
-    if (missing.length && !(await confirm("Install without what it needs?", para([m.name + " says it also needs " + missing.map(function (n) { return n.name; }).join(", ") + ", which you don't have.", "It may not work until you install those too. Install it anyway?"]), { yes: "Install anyway" }))) return;
+    const blocked = d ? (d.needs || []).filter(function (n) { return n.state === "not ready"; }) : [];
+    if (blocked.length) { await info("Can't install " + m.name + " yet", para([m.name + " needs " + blocked.map(function (n) { return n.name + " " + n.faultVersion; }).join(" and ") + ", which doesn't compile with this version of the game.", "Try again when a new release comes out."])); return; }
+    const outside = d ? (d.needs || []).filter(function (n) { return n.state === "outside"; }) : [];
+    if (outside.length && !(await confirm("It needs something PatchWire can't check", para([m.name + " also needs " + outside.map(function (n) { return n.name + (n.url ? " (" + n.url + ")" : ""); }).join(", ") + ", which isn't on Nexus.", "PatchWire can't check or install that. Install " + m.name + " anyway?"]), { yes: "Install anyway" }))) return;
     let r;
     try { r = await busy((m.update ? "Updating " : "Installing ") + m.name, go().NexusInstall(m.id, fileId)); } catch (e) { toast(msgOf(e), true); await refresh(); return; }
     delete nx.details[m.id];
@@ -1024,13 +1027,16 @@
     const notes = (r.output || []).filter(Boolean);
     if (r.mod && !r.enabled) {
       if (await confirm(r.line, para(notes.concat(["Turn it on and build now, so it is in your next game?"])), { yes: "Turn on and build", no: "Later" })) {
-        try { await go().SetEnabled(r.mod, true); } catch (e) { toast(msgOf(e), true); await refresh(); return; }
+        try { for (const id of [r.mod].concat(r.also || [])) await go().SetEnabled(id, true); } catch (e) { toast(msgOf(e), true); await refresh(); return; }
         await build();
         return;
       }
       toast(m.name + " is installed and off. Turn it on in Mods.");
     } else if (r.mod) {
-      if (await confirm(r.line, para(notes.concat(["Build now, so the change is in your next game?"])), { yes: "Build", no: "Later" })) { await build(); return; }
+      if (await confirm(r.line, para(notes.concat(["Build now, so the change is in your next game?"])), { yes: "Build", no: "Later" })) {
+        try { for (const id of r.also || []) await go().SetEnabled(id, true); } catch (e) { toast(msgOf(e), true); }
+        await build(); return;
+      }
     } else toast(r.line);
     await refresh();
   }
@@ -1187,7 +1193,7 @@
       "Skip start screen (Mods, Game launch) skips the 'press any key' screen. Changing it restarts Steam."]],
     ["Finding mods on Nexus", ["The Nexus screen shows the hottest mods of the month, the most popular ever, and new and updated mods (◀ ▶ on Show switches), and Search finds mods by name. Add your Nexus key first: Settings, or the first row there.",
       "Open a mod to see what it is and what it needs. With Nexus Premium, Install (or X on the list) downloads it, checks it, adds any frameworks it needs, and offers to turn it on and build.",
-      "Things it needs that are other mods say Install first: search for them and install them too.",
+      "Install adds the Nexus mods it needs first, and turns them on with it. If one of them can't be installed, the mod isn't either. Optional ones are left out.",
       "A framework's newest release sometimes doesn't work with a new game version yet. Install checks that the frameworks it adds compile; if one doesn't, it takes it out again, leaves the mod uninstalled and your game as it was, and the mod page says Not ready until a release that works comes out.",
       "Updates: the Nexus screen and the Mods screen show mods with a newer version. Update all, or Update on one mod, keeps your settings and the on/off state.",
       "Uninstall is on a mod's page, in Mods or on the Nexus screen. It deletes the mod and builds again without it."]],
