@@ -1,7 +1,9 @@
-// Package nexus checks downloaded mods for new versions through the Nexus Mods
-// API. It sends nothing but the key check and one mod-info request per mod,
-// each with the personal API key in the apikey header. The key is read from a
-// keychain.Store for each run, never kept in a file, never put in an error.
+// Package nexus talks to the Nexus Mods API: it checks downloaded mods for new
+// versions, searches and lists mods, reads a mod's files and requirements, and
+// downloads a file for a Premium account. v1 requests carry the personal API
+// key in the apikey header; searches (v2 GraphQL) and downloads from the CDN
+// carry no key. The key is read from a keychain.Store for each run, never put
+// in an error or a log.
 package nexus
 
 import (
@@ -49,6 +51,24 @@ type Client struct {
 	AppVersion string
 	// Timeout bounds one request. Zero means RequestTimeout.
 	Timeout time.Duration
+	// GameDomain and GameNumber pick the game on Nexus: its domain name
+	// (v1 API, links) and its number (v2 API). Empty and zero mean Cyberpunk 2077.
+	GameDomain string
+	GameNumber int
+}
+
+func (c *Client) game() string {
+	if c.GameDomain == "" {
+		return Game
+	}
+	return c.GameDomain
+}
+
+func (c *Client) gameNumber() int {
+	if c.GameNumber == 0 {
+		return GameID
+	}
+	return c.GameNumber
 }
 
 // Account is what the key check reports. The key is not part of it.
@@ -151,7 +171,7 @@ func (c *Client) Validate(ctx context.Context, key string) (Account, error) {
 
 // Mod reads one mod's current version.
 func (c *Client) Mod(ctx context.Context, key string, id int) (ModInfo, error) {
-	resp, body, err := c.get(ctx, "/v1/games/"+Game+"/mods/"+strconv.Itoa(id)+".json", key)
+	resp, body, err := c.get(ctx, "/v1/games/"+c.game()+"/mods/"+strconv.Itoa(id)+".json", key)
 	if err != nil {
 		return ModInfo{DailyRemaining: remaining(resp)}, err
 	}

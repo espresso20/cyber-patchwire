@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"path"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -27,11 +28,19 @@ type File struct {
 	Uploaded int64
 	// PreviewLink is the URL of the file's content list, empty when Nexus has none.
 	PreviewLink string
+	// FileName is the archive's name on Nexus, in the shape importer.ParseFilename reads.
+	FileName string
+	// SizeBytes is the exact archive size, 0 when Nexus does not say.
+	SizeBytes int64
+	// SHA256 is the archive's digest, read from its virus scan link; empty when unknown.
+	SHA256 string
+	// Primary is set on the file Nexus offers first.
+	Primary bool
 }
 
 // Files lists the files of mod id. It is one request with the key.
 func (c *Client) Files(ctx context.Context, key string, id int) ([]File, error) {
-	_, body, err := c.get(ctx, "/v1/games/"+Game+"/mods/"+strconv.Itoa(id)+"/files.json", key)
+	_, body, err := c.get(ctx, "/v1/games/"+c.game()+"/mods/"+strconv.Itoa(id)+"/files.json", key)
 	if err != nil {
 		return nil, err
 	}
@@ -44,6 +53,10 @@ func (c *Client) Files(ctx context.Context, key string, id int) ([]File, error) 
 			SizeKB      int64  `json:"size_kb"`
 			Uploaded    int64  `json:"uploaded_timestamp"`
 			PreviewLink string `json:"content_preview_link"`
+			FileName    string `json:"file_name"`
+			SizeBytes   int64  `json:"size_in_bytes"`
+			ScanURL     string `json:"external_virus_scan_url"`
+			Primary     bool   `json:"is_primary"`
 		} `json:"files"`
 	}
 	if err := json.Unmarshal(body, &v); err != nil {
@@ -54,6 +67,7 @@ func (c *Client) Files(ctx context.Context, key string, id int) ([]File, error) 
 		out = append(out, File{
 			ID: f.FileID, Name: f.Name, Version: f.Version, Category: f.Category,
 			SizeKB: f.SizeKB, Uploaded: f.Uploaded, PreviewLink: f.PreviewLink,
+			FileName: f.FileName, SizeBytes: f.SizeBytes, SHA256: scanDigest(f.ScanURL), Primary: f.Primary,
 		})
 	}
 	return out, nil
@@ -156,4 +170,20 @@ func cleanPreviewPath(p string) string {
 	p = strings.ReplaceAll(p, "\\", "/")
 	p = strings.TrimLeft(path.Clean("/"+p), "/")
 	return p
+}
+
+var sha256RE = regexp.MustCompile(`^[0-9a-f]{64}$`)
+
+// scanDigest reads the sha256 at the end of a VirusTotal file link, which is
+// how the files list publishes each archive's digest.
+func scanDigest(link string) string {
+	u, err := url.Parse(link)
+	if err != nil || !strings.HasSuffix(strings.ToLower(u.Hostname()), "virustotal.com") {
+		return ""
+	}
+	last := strings.ToLower(path.Base(u.Path))
+	if !sha256RE.MatchString(last) {
+		return ""
+	}
+	return last
 }

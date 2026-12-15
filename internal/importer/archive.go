@@ -15,13 +15,18 @@ import (
 )
 
 // Limits on what one archive may hold. They are checked against the sizes the
-// archive declares and again against the bytes actually read.
+// archive declares and again against the bytes actually read. Files are
+// streamed, never held whole, so the size limit is about disk use: big
+// texture and vehicle mods run to a gigabyte or more.
 const (
-	MaxTotalBytes = 200 << 20
-	MaxFiles      = 5000
+	MaxFiles = 5000
 	// maxRedsBytes caps one .reds file held in memory for the Codeware scan.
 	maxRedsBytes = 8 << 20
 )
+
+// MaxTotalBytes is the most one archive may unpack to. It is a variable only
+// so a test can lower it.
+var MaxTotalBytes int64 = 2 << 30
 
 // entry is one regular file in an archive.
 type entry struct {

@@ -82,6 +82,23 @@ Fix on the Frameworks screen, does it for frameworks installed another way.
 Every failure the app meets (builds, actions, script errors) is appended to
 `~/.local/share/patchwire/logs/errors.log`, listed in Logs under Activity.
 
+## Nexus Mods
+
+With a Nexus personal API key stored (`patchwire nexus key set`), PatchWire finds and installs Nexus mods itself:
+
+```sh
+patchwire nexus search stash filter            # mods whose name holds every word
+patchwire nexus search vehicle --sort endorsements
+patchwire nexus browse                         # trending; also latest, updated
+patchwire nexus install 5298                   # or a nexusmods.com link
+```
+
+`install` picks the mod's main file (or the one `--file <id>` names), downloads it, and checks it against the size and
+sha256 Nexus publishes before anything else reads it. It then installs it like `patchwire add`, along with any framework
+the files or the mod's Nexus page say it needs. Other mods the page lists are named with the command that installs
+them, not installed for you. Search and browse leave out adult-content mods unless you add `--adult`. Downloading
+through the API needs a Premium account: on a free account, download from the mod's page and use `patchwire add`.
+
 ## Where things are
 
 | What | Where |

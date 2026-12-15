@@ -251,7 +251,7 @@ func readListing(file string) (names []string, sizes map[string]int64, reds map[
 			}
 			read += int64(len(data))
 			if read > MaxTotalBytes {
-				return &unsafeError{reasons: []string{"it unpacks to more than 200 MB"}}
+				return &unsafeError{reasons: []string{fmt.Sprintf("it unpacks to more than %d MB", MaxTotalBytes>>20)}}
 			}
 			reds[e.Name] = data
 		}

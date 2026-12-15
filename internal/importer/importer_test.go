@@ -250,6 +250,9 @@ func TestUnsafeArchives(t *testing.T) {
 			return out
 		}, "more than 5000 files"},
 		{"too large", func() []zent {
+			old := MaxTotalBytes
+			MaxTotalBytes = 200 << 20
+			t.Cleanup(func() { MaxTotalBytes = old })
 			var out []zent
 			for i := range 201 {
 				out = append(out, zent{name: "r6/scripts/M/big" + itoa(i) + ".reds", body: long})
