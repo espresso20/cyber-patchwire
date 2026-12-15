@@ -801,7 +801,7 @@
   // The list is the search box, the list picker, the updates of installed
   // mods, then the mods. A mod's panel loads its files and what it needs when
   // the row is first focused, and offers Install (or Update).
-  const NX_LISTS = [["trending", "Trending"], ["latest", "Newest"], ["updated", "Recently updated"]];
+  const NX_LISTS = [["trending", "Hot this month"], ["popular", "Most popular"], ["latest", "Newest"], ["updated", "Recently updated"]];
   const NX_SORTS = [["relevance", "Best match"], ["endorsements", "Most endorsed"], ["downloads", "Most downloaded"], ["updated", "Recently updated"], ["new", "Newest"]];
   const nx = { list: 0, sort: 0, query: "", mods: null, total: 0, error: "", details: {}, loading: {} };
 
@@ -944,12 +944,14 @@
     }
     const needs = d.needs || [];
     if (needs.length) {
-      const NEED = { "installed": ["Installed", "ok"], "will install": ["Added for you", "info"], "missing": ["Install first", "warn"], "outside": ["Not on Nexus", "warn"] };
+      const NEED = { "installed": ["Installed", "ok"], "will install": ["Added for you", "info"], "not ready": ["Not ready", "fail"], "missing": ["Install first", "warn"], "outside": ["Not on Nexus", "warn"] };
       body.push(h("div", { class: "sec", text: "It needs" }));
       needs.forEach(function (n) {
         const s = NEED[n.state] || [n.state, "info"];
         body.push(h("div", { class: "need" }, h("span", { class: "pill " + s[1], text: s[0] }), h("span", { text: n.name + (n.notes ? ": " + n.notes : "") + (n.state === "outside" && n.url ? " (" + n.url + ")" : "") })));
       });
+      const notReady = needs.filter(function (n) { return n.state === "not ready"; });
+      if (notReady.length) body.push(h("div", { class: "why warn" }, h("b", { text: "Can't work yet" }), notReady.map(function (n) { return n.name + " " + n.faultVersion; }).join(" and ") + " didn't compile with this version of the game when PatchWire last tried, so it can't add " + (notReady.length > 1 ? "them" : "it") + " yet. Install tries the newest release again and puts everything back if it still fails."));
       if (needs.some(function (n) { return n.state === "missing"; })) body.push(h("p", { class: "hint", text: "Mods marked Install first are on Nexus too. Install them below, or this mod may not work." }));
     } else if (d.needsErr) body.push(h("p", { class: "hint", text: "Couldn't read what it needs: " + d.needsErr }));
     if (!d.premium) body.push(h("div", { class: "why warn" }, h("b", { text: "Needs Nexus Premium" }), "Nexus only lets apps download for Premium accounts. With a free account, download it from " + d.url + " and add it on the Add mods screen."));
@@ -996,7 +998,7 @@
     let r;
     try { r = await busy((m.update ? "Updating " : "Installing ") + m.name, go().NexusInstall(m.id, fileId)); } catch (e) { toast(msgOf(e), true); await refresh(); return; }
     delete nx.details[m.id];
-    if (!r.ok) { logErr("Nexus install", [r.line].concat(r.output || []).join("\n")); await info("Couldn't install " + m.name, para([r.line].concat(r.output || []))); await refresh(); return; }
+    if (!r.ok) { logErr("Nexus install", [r.line].concat(r.output || []).join("\n")); delete nx.details[m.id]; await info(r.line, para(r.output || [])); await refresh(); return; }
     const notes = (r.output || []).filter(Boolean);
     if (r.mod && !r.enabled) {
       if (await confirm(r.line, para(notes.concat(["Turn it on and build now, so it is in your next game?"])), { yes: "Turn on and build", no: "Later" })) {
@@ -1161,9 +1163,10 @@
       "2. Mods: every mod starts off. Pick one, press X to turn it on, and A to tune its settings.",
       "3. Press Y to build, then Menu to launch. Building puts your chosen mods into the game.",
       "Skip start screen (Mods, Game launch) skips the 'press any key' screen. Changing it restarts Steam."]],
-    ["Finding mods on Nexus", ["The Nexus screen shows trending, new and updated mods (◀ ▶ on Show switches), and Search finds mods by name. Add your Nexus key first: Settings, or the first row there.",
+    ["Finding mods on Nexus", ["The Nexus screen shows the hottest mods of the month, the most popular ever, and new and updated mods (◀ ▶ on Show switches), and Search finds mods by name. Add your Nexus key first: Settings, or the first row there.",
       "Open a mod to see what it is and what it needs. With Nexus Premium, Install (or X on the list) downloads it, checks it, adds any frameworks it needs, and offers to turn it on and build.",
       "Things it needs that are other mods say Install first: search for them and install them too.",
+      "A framework's newest release sometimes doesn't work with a new game version yet. Install checks that the frameworks it adds compile; if one doesn't, it takes it out again, leaves the mod uninstalled and your game as it was, and the mod page says Not ready until a release that works comes out.",
       "Updates: the Nexus screen and the Mods screen show mods with a newer version. Update all, or Update on one mod, keeps your settings and the on/off state."]],
     ["Adding mods yourself", ["Without Premium, download the mod with Manual download into your downloads folder (easiest in Desktop Mode with a browser).",
       "Open Add mods: archives PatchWire can install say Ready. A installs. New mods start off; turn them on in Mods and build.",

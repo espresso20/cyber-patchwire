@@ -43,11 +43,15 @@ type NexusFile struct {
 }
 
 // NexusNeed is one thing a mod needs, with what PatchWire will do about it:
-// "installed", "will install" (a framework PatchWire adds), "missing" (another
-// Nexus mod the player installs from its own page) or "outside" (not on Nexus).
+// "installed", "will install" (a framework PatchWire adds), "not ready" (a
+// framework whose last tried release did not compile here), "missing"
+// (another Nexus mod the player installs from its own page) or "outside" (not
+// on Nexus).
 type NexusNeed struct {
 	nexus.Requirement
 	State string `json:"state"`
+	// FaultVersion is the framework release that did not compile, with "not ready".
+	FaultVersion string `json:"faultVersion,omitempty"`
 }
 
 // NexusDetails is everything the details panel shows about one mod.
@@ -204,6 +208,7 @@ func (a *App) NexusDetails(id int) (NexusDetails, error) {
 		d.NeedsErr = err.Error()
 	}
 	present := a.presentFrameworks()
+	faults := a.frameworkFaults()
 	for _, r := range reqs {
 		if r.OtherGame {
 			continue
@@ -212,6 +217,9 @@ func (a *App) NexusDetails(id int) (NexusDetails, error) {
 		switch {
 		case r.Framework != "" && present[r.Framework]:
 			n.State = "installed"
+		case r.Framework != "" && faults[r.Framework].Version != "":
+			n.State = "not ready"
+			n.FaultVersion = faults[r.Framework].Version
 		case r.Framework != "":
 			n.State = "will install"
 		case r.ModID == 0:
@@ -226,6 +234,19 @@ func (a *App) NexusDetails(id int) (NexusDetails, error) {
 	// Installed requirements last: what still needs doing comes first.
 	sort.SliceStable(d.Needs, func(i, j int) bool { return d.Needs[i].State != "installed" && d.Needs[j].State == "installed" })
 	return d, nil
+}
+
+// frameworkFaults lists the frameworks whose last tried release did not
+// compile. Off Linux there are none.
+func (a *App) frameworkFaults() map[string]frameworks.Fault {
+	if config.Host != config.Linux {
+		return map[string]frameworks.Fault{}
+	}
+	env, err := a.be.FrameworkEnv()
+	if err != nil {
+		return map[string]frameworks.Fault{}
+	}
+	return frameworks.Faults(env.Paths)
 }
 
 // presentFrameworks says which frameworks are in the game. Off Linux there are none.
@@ -307,6 +328,17 @@ func (a *App) NexusInstall(id, fileID int) (NexusInstallResult, error) {
 		return res, nil
 	case importer.VerdictOK, importer.VerdictUpdate:
 	}
+	needed := append([]string(nil), rep.Requires...)
+	for _, r := range reqs {
+		if r.Framework != "" {
+			needed = append(needed, r.Framework)
+		}
+	}
+	notes, refused := a.addFrameworks(rep.Name, needed)
+	if refused != nil {
+		return NexusInstallResult{ActionResult: *refused}, nil
+	}
+
 	m, err := a.InstallDownload(path)
 	if err != nil {
 		return NexusInstallResult{}, err
@@ -316,30 +348,88 @@ func (a *App) NexusInstall(id, fileID int) (NexusInstallResult, error) {
 	if res.Update {
 		verb = "Updated "
 	}
-	res.ActionResult = ActionResult{OK: true, Line: verb + rep.Name + ".", Output: []string{}}
-
-	needed := append([]string(nil), rep.Requires...)
-	for _, r := range reqs {
-		if r.Framework != "" {
-			needed = append(needed, r.Framework)
-		}
-	}
-	if config.Host == config.Linux {
-		if env, err := a.be.FrameworkEnv(); err == nil {
-			if missing := frameworks.Missing(env.Paths, needed); len(missing) > 0 {
-				fr, err := a.InstallFrameworks(missing)
-				if err != nil {
-					res.Output = append(res.Output, "The mod is installed, but its frameworks are not: "+err.Error())
-				} else {
-					res.Output = append(res.Output, fr.Line)
-					if !fr.OK {
-						res.Output = append(res.Output, "Its frameworks are not installed yet: install them on the Frameworks screen.")
-					}
-				}
-			}
-		}
-	}
+	res.ActionResult = ActionResult{OK: true, Line: verb + rep.Name + ".", Output: notes}
 	return res, nil
+}
+
+// addFrameworks installs the frameworks in needed that the game lacks, on
+// Linux, then builds to see that their scripts compile. A framework whose
+// scripts fail is taken out again and the build rerun, so the game is as it
+// was; refused then says why mod cannot be installed yet. notes are lines for
+// the player either way.
+func (a *App) addFrameworks(mod string, needed []string) (notes []string, refused *ActionResult) {
+	notes = []string{}
+	if config.Host != config.Linux {
+		return notes, nil
+	}
+	env, err := a.be.FrameworkEnv()
+	if err != nil {
+		return notes, nil
+	}
+	missing := frameworks.Missing(env.Paths, needed)
+	if len(missing) == 0 {
+		return notes, nil
+	}
+	added := frameworks.Missing(env.Paths, withNeeds(missing))
+	fr, err := a.InstallFrameworks(missing)
+	if err != nil {
+		return append(notes, "Its frameworks are not installed: "+err.Error()), nil
+	}
+	notes = append(notes, fr.Line)
+	if !fr.OK {
+		return append(notes, "Its frameworks are not installed yet: install them on the Frameworks screen."), nil
+	}
+
+	faulty, err := a.compileFaults()
+	if err != nil {
+		return notes, nil // the build could not run; the player's own build will say why
+	}
+	recs, _ := frameworks.Records(env.Paths)
+	var broken []string
+	for _, n := range added {
+		f, _ := frameworks.Find(n)
+		folder := strings.ToLower(f.PluginFolder())
+		if folder == "" || !faulty[folder] {
+			_ = frameworks.ClearFault(env.Paths, n)
+			continue
+		}
+		_ = frameworks.MarkFault(env.Paths, n, recs[n].Version, time.Now())
+		_, _ = a.RemoveFramework(n)
+		broken = append(broken, f.Title+" "+recs[n].Version)
+	}
+	if len(broken) == 0 {
+		return notes, nil
+	}
+	_, _ = a.compileFaults() // put the player's mods back in the game
+	which := strings.Join(broken, " and ")
+	return nil, &ActionResult{
+		OK:   false,
+		Line: mod + " can't work yet.",
+		Output: []string{
+			mod + " needs " + which + ", and that release does not compile with this version of the game yet.",
+			"PatchWire took it out again and did not install " + mod + ". Your game is as it was.",
+			"Try again after a new release comes out: PatchWire always installs the newest one.",
+		},
+	}
+}
+
+// compileFaults runs a build and returns the plugin folders, lower-cased,
+// whose own scripts failed to compile.
+func (a *App) compileFaults() (map[string]bool, error) {
+	sess, err := a.begin()
+	if err != nil {
+		return nil, err
+	}
+	defer a.end()
+	res, err := a.be.Build(sess)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]bool{}
+	for _, f := range res.FrameworkFaults {
+		out[strings.ToLower(f.Plugin)] = true
+	}
+	return out, nil
 }
 
 // NexusUpdateAll installs the newer version of every downloaded mod that has

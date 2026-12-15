@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/espresso20/cyber-patchwire/internal/keychain"
 )
@@ -133,26 +134,39 @@ func TestSearchUsesTheClientsGame(t *testing.T) {
 	}
 }
 
-func TestListDropsHiddenModsAndMarksFrameworks(t *testing.T) {
+func TestTrendingIsTheMostEndorsedOfTheLastMonth(t *testing.T) {
 	f := newAPIFake(t)
-	f.routes["/v1/games/cyberpunk2077/mods/trending.json"] = func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = io.WriteString(w, `[
-			{"mod_id":2380,"name":"RED4ext","available":true,"status":"published","updated_timestamp":1797246287},
-			{"mod_id":1,"name":"Gone","available":false,"status":"hidden"},
-			{"mod_id":6945,"name":"Equipment-EX","summary":"Outfits","available":true,"status":"published","contains_adult_content":true,"endorsement_count":59500}]`)
+	var vars map[string]any
+	f.graphql = func(_ string, v map[string]any) string {
+		vars = v
+		return `{"data":{"mods":{"totalCount":2,"nodes":[
+			{"modId":2380,"name":"RED4ext"},
+			{"modId":6945,"name":"Equipment-EX","summary":"Outfits","adultContent":true,"endorsements":59500}]}}}`
 	}
-	mods, err := f.client().List(context.Background(), goodKey, "trending")
+	c := f.client()
+	c.Now = func() time.Time { return time.Unix(1_800_000_000, 0) }
+	mods, err := c.List(context.Background(), "trending", ListSize)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(mods) != 2 || mods[0].Framework != "red4ext" || mods[1].ID != 6945 || !mods[1].Adult || mods[1].Endorsements != 59500 {
 		t.Fatalf("%+v", mods)
 	}
+	since := 1_800_000_000 - 30*24*3600
+	if got := fmt.Sprint(vars["filter"].(map[string]any)["createdAt"]); got != fmt.Sprintf("[map[op:GTE value:%d]]", since) {
+		t.Fatalf("createdAt filter %s", got)
+	}
+	if fmt.Sprint(vars["sort"]) != "[map[endorsements:map[direction:DESC]]]" || vars["count"] != float64(ListSize) {
+		t.Fatalf("sort %v count %v", vars["sort"], vars["count"])
+	}
+	if _, err := c.List(context.Background(), "latest", 0); err != nil || vars["filter"].(map[string]any)["createdAt"] != nil {
+		t.Fatalf("latest filtered by date: %v", vars["filter"])
+	}
 }
 
 func TestBrowseRefusesUnknownList(t *testing.T) {
 	f := newAPIFake(t)
-	if _, err := f.service(t).Browse(context.Background(), "popular"); err == nil {
+	if _, err := f.service(t).Browse(context.Background(), "nonsense"); err == nil {
 		t.Fatal("unknown list accepted")
 	}
 }

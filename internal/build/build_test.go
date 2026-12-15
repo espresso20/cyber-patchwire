@@ -316,6 +316,28 @@ func TestSkipWhenUnchanged(t *testing.T) {
 	}
 }
 
+func TestFrameworkScriptsMakeTheBuildPending(t *testing.T) {
+	f := newFakeGame(t)
+	f.addMod("good", map[string]string{"good.reds": goodReds})
+	if res, _ := f.build(Options{}); res.Status != "ok" {
+		t.Fatalf("first build: %s", res.Status)
+	}
+	plugin := filepath.Join(f.game, "red4ext", "plugins", "Codeware", "Scripts", "Codeware.reds")
+	mustWrite(t, plugin, "public class Codeware {}\n")
+	if res, _ := f.build(Options{}); res.Status != "ok" || f.sccRuns() != 2 {
+		t.Fatalf("after adding a framework: %s, runs %d", res.Status, f.sccRuns())
+	}
+	if res, _ := f.build(Options{}); res.Status != "skipped" {
+		t.Fatalf("unchanged: %s", res.Status)
+	}
+	if err := os.RemoveAll(filepath.Dir(filepath.Dir(plugin))); err != nil {
+		t.Fatal(err)
+	}
+	if res, _ := f.build(Options{}); res.Status != "ok" || f.sccRuns() != 3 {
+		t.Fatalf("after removing it: %s, runs %d", res.Status, f.sccRuns())
+	}
+}
+
 func TestSettingsChangeTriggersRebuild(t *testing.T) {
 	f := newFakeGame(t)
 	f.addMod("gig", map[string]string{"gig.reds": goodReds})

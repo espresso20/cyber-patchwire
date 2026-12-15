@@ -79,6 +79,14 @@ func (s *nexusShop) serve(w http.ResponseWriter, r *http.Request) {
 				{"modId":"99","modName":"Missing Mod","gameId":"3333","url":"","notes":"for the menu","externalRequirement":false}]}}}]}}}`)
 			return
 		}
+		if !strings.Contains(string(body), "nameStemmed") {
+			_, _ = io.WriteString(w, `{"data":{"mods":{"totalCount":4,"nodes":[
+				{"modId":2380,"name":"RED4ext"},
+				{"modId":31,"name":"Pretty Mod"},
+				{"modId":41,"name":"Spicy","adultContent":true},
+				{"modId":40,"name":"Shiny"}]}}}`)
+			return
+		}
 		_, _ = io.WriteString(w, `{"data":{"mods":{"totalCount":70,"nodes":[
 			{"modId":31,"name":"Pretty Mod","summary":"pretty","endorsements":10,"adultContent":false},
 			{"modId":41,"name":"Spicy","summary":"","endorsements":1,"adultContent":true}]}}}`)
@@ -98,12 +106,6 @@ func (s *nexusShop) serve(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case strings.HasSuffix(r.URL.Path, "validate.json"):
 		_, _ = fmt.Fprintf(w, `{"name":"Johnny","is_premium":true}`)
-	case strings.HasSuffix(r.URL.Path, "/trending.json"):
-		_, _ = io.WriteString(w, `[
-			{"mod_id":2380,"name":"RED4ext","available":true,"status":"published"},
-			{"mod_id":31,"name":"Pretty Mod","available":true,"status":"published"},
-			{"mod_id":41,"name":"Spicy","available":true,"status":"published","contains_adult_content":true},
-			{"mod_id":40,"name":"Shiny","available":true,"status":"published"}]`)
 	case scan(r.URL.Path, "/v1/games/cyberpunk2077/mods/%d/files/%d/download_link.json", &id, &fileID):
 		_, _ = fmt.Fprintf(w, `[{"URI":%q}]`, s.srv.URL+fmt.Sprintf("/cdn/%d.zip", id))
 	case scan(r.URL.Path, "/v1/games/cyberpunk2077/mods/%d/files.json", &id):
@@ -147,7 +149,7 @@ func TestNexusBrowseHidesFrameworksAndAdultAndMarksInstalled(t *testing.T) {
 	if len(list) != 2 || list[0].ID != 31 || !list[0].Installed || list[1].ID != 40 || list[1].Installed {
 		t.Fatalf("%+v", list)
 	}
-	if _, err := a.NexusBrowse("popular"); err == nil {
+	if _, err := a.NexusBrowse("nonsense"); err == nil {
 		t.Fatal("unknown list accepted")
 	}
 }

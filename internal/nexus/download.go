@@ -246,17 +246,9 @@ func (s *Service) ModFiles(ctx context.Context, modID int) (ModInfo, []File, err
 	return info, files, nil
 }
 
-// Browse reads one of Lists with the stored key.
+// Browse reads the list called list (a Lists key). It needs no key.
 func (s *Service) Browse(ctx context.Context, list string) ([]ModSummary, error) {
-	path, ok := Lists[list]
-	if !ok {
-		return nil, fmt.Errorf("no list called %q. Use trending, latest or updated", list)
-	}
-	key, err := s.key()
-	if err != nil {
-		return nil, err
-	}
-	return s.Client.List(ctx, key, path)
+	return s.Client.List(ctx, list, ListSize)
 }
 
 // PickFiles is a mod's current files (no old versions or archived ones), main

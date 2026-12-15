@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"strconv"
@@ -20,12 +21,27 @@ const GameID = 3333
 // MaxSearchResults is the most mods one search or list returns.
 const MaxSearchResults = 50
 
-// Lists are the v1 mod lists Browse can read, by the name the CLI uses.
-var Lists = map[string]string{
-	"trending": "trending",
-	"latest":   "latest_added",
-	"updated":  "latest_updated",
+// ListSize is how many mods one list asks Nexus for.
+const ListSize = 40
+
+// ListSpec is one mod list: the mods sorted by Sort (a Sorts value), only
+// those added in the last Days days when Days is above 0.
+type ListSpec struct {
+	Sort string
+	Days int
 }
+
+// Lists are the mod lists Browse can read, by the name the CLI uses. The v1
+// trending and latest lists hold only ten mods, so these use the search API.
+var Lists = map[string]ListSpec{
+	"trending": {Sort: "endorsements", Days: 30},
+	"popular":  {Sort: "endorsements"},
+	"latest":   {Sort: "createdAt"},
+	"updated":  {Sort: "updatedAt"},
+}
+
+// ListNames is every Lists name, in the order to offer them.
+var ListNames = []string{"trending", "popular", "latest", "updated"}
 
 // Sorts are the orders Search accepts, by the name the CLI uses.
 var Sorts = map[string]string{
@@ -77,42 +93,20 @@ type Requirement struct {
 	OtherGame bool `json:"otherGame,omitempty"`
 }
 
-// List reads one of the v1 mod lists (Lists values). Unpublished and hidden
-// mods are left out.
-func (c *Client) List(ctx context.Context, key, list string) ([]ModSummary, error) {
-	_, body, err := c.get(ctx, "/v1/games/"+c.game()+"/mods/"+list+".json", key)
-	if err != nil {
-		return nil, err
+// List reads the list called name (a Lists key): count mods at most, at most
+// MaxSearchResults. It needs no key.
+func (c *Client) List(ctx context.Context, name string, count int) ([]ModSummary, error) {
+	spec, ok := Lists[name]
+	if !ok {
+		return nil, fmt.Errorf("no list called %q. Use %s", name, strings.Join(ListNames, ", "))
 	}
-	var v []struct {
-		ModID        int    `json:"mod_id"`
-		Name         string `json:"name"`
-		Summary      string `json:"summary"`
-		Author       string `json:"author"`
-		Version      string `json:"version"`
-		Picture      string `json:"picture_url"`
-		Endorsements int    `json:"endorsement_count"`
-		Downloads    int    `json:"mod_downloads"`
-		Updated      int64  `json:"updated_timestamp"`
-		Adult        bool   `json:"contains_adult_content"`
-		Available    bool   `json:"available"`
-		Status       string `json:"status"`
+	filter := map[string]any{"gameDomainName": []map[string]string{{"value": c.game(), "op": "EQUALS"}}}
+	if spec.Days > 0 {
+		since := c.now().Add(-time.Duration(spec.Days) * 24 * time.Hour).Unix()
+		filter["createdAt"] = []map[string]string{{"value": strconv.FormatInt(since, 10), "op": "GTE"}}
 	}
-	if err := json.Unmarshal(body, &v); err != nil {
-		return nil, userError("Nexus Mods sent an answer PatchWire did not understand")
-	}
-	out := []ModSummary{}
-	for _, m := range v {
-		if !m.Available || m.Status != "published" || m.ModID <= 0 {
-			continue
-		}
-		out = append(out, ModSummary{
-			ID: m.ModID, Name: m.Name, Summary: plain(m.Summary), Author: m.Author, Version: m.Version,
-			PictureURL: m.Picture, Endorsements: m.Endorsements, Downloads: m.Downloads,
-			Updated: time.Unix(m.Updated, 0).UTC(), Adult: m.Adult, Framework: c.framework(m.ModID),
-		})
-	}
-	return out, nil
+	mods, _, err := c.mods(ctx, filter, spec.Sort, count)
+	return mods, err
 }
 
 const searchQuery = `query($filter: ModsFilter, $sort: [ModsSort!], $count: Int) {
@@ -130,9 +124,6 @@ func (c *Client) Search(ctx context.Context, query, sort string, count int) ([]M
 	if len(words) == 0 {
 		return nil, 0, userError("Type something to search for")
 	}
-	if count <= 0 || count > MaxSearchResults {
-		count = MaxSearchResults
-	}
 	type value struct {
 		Value string `json:"value"`
 		Op    string `json:"op"`
@@ -141,14 +132,24 @@ func (c *Client) Search(ctx context.Context, query, sort string, count int) ([]M
 	for i, w := range words {
 		names[i] = value{Value: w, Op: "EQUALS"}
 	}
+	filter := map[string]any{
+		"gameDomainName": []value{{Value: c.game(), Op: "EQUALS"}},
+		"nameStemmed":    names,
+		"op":             "AND",
+	}
+	return c.mods(ctx, filter, sort, count)
+}
+
+// mods runs the mods query: the matches of filter sorted by sort (descending),
+// count at most, and the total number that matched.
+func (c *Client) mods(ctx context.Context, filter map[string]any, sort string, count int) ([]ModSummary, int, error) {
+	if count <= 0 || count > MaxSearchResults {
+		count = MaxSearchResults
+	}
 	vars := map[string]any{
-		"filter": map[string]any{
-			"gameDomainName": []value{{Value: c.game(), Op: "EQUALS"}},
-			"nameStemmed":    names,
-			"op":             "AND",
-		},
-		"sort":  []map[string]any{{sort: map[string]string{"direction": "DESC"}}},
-		"count": count,
+		"filter": filter,
+		"sort":   []map[string]any{{sort: map[string]string{"direction": "DESC"}}},
+		"count":  count,
 	}
 	var v struct {
 		Mods struct {

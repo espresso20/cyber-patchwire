@@ -3,6 +3,8 @@
 package build
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"io/fs"
 	"os"
@@ -406,7 +408,37 @@ func discoverMods(p config.Paths, zeroMods bool) (modSet, error) {
 			set.signature["file:"+strings.ToLower(f.Rel)] = f.SHA256
 		}
 	}
+	// The frameworks' own scripts compile with the mods, so adding, updating
+	// or removing a framework such as Codeware makes the build pending too.
+	for rel, sum := range pluginScripts(p.GameDir) {
+		set.signature["plugin:"+strings.ToLower(rel)] = sum
+	}
 	return set, nil
+}
+
+// pluginScripts hashes every redscript file in the RED4ext plugin folders
+// that PluginScriptDirs finds, by path relative to gameDir.
+func pluginScripts(gameDir string) map[string]string {
+	out := map[string]string{}
+	for _, dir := range PluginScriptDirs(gameDir) {
+		_ = filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() || !strings.EqualFold(filepath.Ext(d.Name()), ".reds") {
+				return nil
+			}
+			data, err := os.ReadFile(path) //nolint:gosec // a script in the game's plugin folder
+			if err != nil {
+				return nil
+			}
+			rel, err := filepath.Rel(gameDir, path)
+			if err != nil {
+				return nil
+			}
+			sum := sha256.Sum256(data)
+			out[filepath.ToSlash(rel)] = hex.EncodeToString(sum[:])
+			return nil
+		})
+	}
+	return out
 }
 
 // frameworkWarnings says which enabled mods need a framework that is not in

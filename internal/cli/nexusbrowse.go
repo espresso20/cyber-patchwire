@@ -41,10 +41,10 @@ func (a *App) nexusBrowseCmd() *cobra.Command {
 	var limit int
 	var adult bool
 	c := &cobra.Command{
-		Use:   "browse [trending|latest|updated]",
-		Short: "list trending, newly added or recently updated Nexus mods",
-		Long: "Lists Nexus Mods' trending mods (default), the newest, or the most recently updated. " +
-			"Frameworks PatchWire installs itself are left out. Needs a stored key.",
+		Use:   "browse [trending|popular|latest|updated]",
+		Short: "list popular, newly added or recently updated Nexus mods",
+		Long: "Lists Nexus mods: trending (default; the most endorsed of the last 30 days), popular (the most endorsed ever), " +
+			"latest (newest first) or updated (most recently updated first). Frameworks PatchWire installs itself are left out.",
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(_ *cobra.Command, args []string) error {
 			list := "trending"

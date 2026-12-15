@@ -89,7 +89,7 @@ With a Nexus personal API key stored (`patchwire nexus key set`), PatchWire find
 ```sh
 patchwire nexus search stash filter            # mods whose name holds every word
 patchwire nexus search vehicle --sort endorsements
-patchwire nexus browse                         # trending; also latest, updated
+patchwire nexus browse                         # trending; also popular, latest, updated
 patchwire nexus install 5298                   # or a nexusmods.com link
 ```
 

@@ -55,6 +55,15 @@ type Client struct {
 	// (v1 API, links) and its number (v2 API). Empty and zero mean Cyberpunk 2077.
 	GameDomain string
 	GameNumber int
+	// Now is the clock for lists of recent mods. Nil means time.Now.
+	Now func() time.Time
+}
+
+func (c *Client) now() time.Time {
+	if c.Now == nil {
+		return time.Now()
+	}
+	return c.Now()
 }
 
 func (c *Client) game() string {

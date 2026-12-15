@@ -12,9 +12,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/espresso20/cyber-patchwire/internal/build"
 	"github.com/espresso20/cyber-patchwire/internal/config"
 	"github.com/espresso20/cyber-patchwire/internal/frameworks"
 	"github.com/espresso20/cyber-patchwire/internal/mods"
+	"github.com/espresso20/cyber-patchwire/internal/tui"
 )
 
 // fwSource serves a small zip per framework, holding its marker file. It
@@ -253,5 +255,54 @@ func TestFrameworksOnMac(t *testing.T) {
 	}
 	if _, err := a.RemoveFramework("cet"); err == nil || !strings.Contains(err.Error(), "Linux") {
 		t.Errorf("remove err = %v", err)
+	}
+}
+
+// faultyBuild fails to compile Codeware's own scripts while its folder is in
+// the game, when broken is set.
+type faultyBuild struct {
+	fwFake
+	p      config.Paths
+	broken bool
+	builds int
+}
+
+func (b *faultyBuild) Build(_ tui.Session) (build.Result, error) {
+	b.builds++
+	if _, err := os.Stat(filepath.Join(b.p.GameDir, "red4ext", "plugins", "Codeware")); err == nil && b.broken {
+		return build.Result{Status: "failed", FrameworkFaults: []build.FrameworkFault{{Plugin: "Codeware", Errors: 3}}}, nil
+	}
+	return build.Result{Status: "ok"}, nil
+}
+
+func TestAddFrameworksTakesOutOneThatDoesNotCompile(t *testing.T) {
+	h := newFrameworkApp(t)
+	b := &faultyBuild{fwFake: h.a.be.(fwFake), p: h.p, broken: true}
+	a := New(b)
+	notes, refused := a.addFrameworks("Silent Bodies", []string{"codeware"})
+	if refused == nil || refused.OK || notes != nil || !strings.Contains(refused.Output[0], "Silent Bodies needs Codeware 1.0") {
+		t.Fatalf("refused = %+v, notes %v", refused, notes)
+	}
+	if _, err := os.Stat(filepath.Join(h.p.GameDir, "red4ext", "plugins", "Codeware")); err == nil {
+		t.Fatal("Codeware left in the game")
+	}
+	if _, err := os.Stat(filepath.Join(h.p.GameDir, "red4ext", "RED4ext.dll")); err != nil {
+		t.Fatal("RED4ext, which compiled, was taken out too")
+	}
+	if b.builds != 2 {
+		t.Fatalf("builds = %d, want the trial and the one that restores the mods", b.builds)
+	}
+	if f := frameworks.Faults(h.p)["codeware"]; f.Version != "1.0" {
+		t.Fatalf("fault not recorded: %+v", frameworks.Faults(h.p))
+	}
+
+	// A release that compiles stays and clears the fault.
+	b.broken = false
+	notes, refused = a.addFrameworks("Silent Bodies", []string{"codeware"})
+	if refused != nil || len(notes) == 0 || len(frameworks.Faults(h.p)) != 0 {
+		t.Fatalf("second try: %+v %v %v", refused, notes, frameworks.Faults(h.p))
+	}
+	if _, err := os.Stat(filepath.Join(h.p.GameDir, "red4ext", "plugins", "Codeware", "Codeware.dll")); err != nil {
+		t.Fatal("Codeware not installed on the second try")
 	}
 }
