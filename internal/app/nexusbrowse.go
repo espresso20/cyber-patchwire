@@ -586,3 +586,35 @@ func (a *App) NexusUpdateAll() (ActionResult, error) {
 	}
 	return out, nil
 }
+
+// TurnOnWithNeeds installs the frameworks mod id needs and the game lacks,
+// checks that they compile (see addFrameworks), then turns the mod on. When
+// a framework can't be added, the mod stays off and the result says why.
+func (a *App) TurnOnWithNeeds(id string) (ActionResult, error) {
+	cat, err := a.be.Catalog()
+	if err != nil {
+		return ActionResult{}, err
+	}
+	var m mods.Mod
+	for _, c := range cat.Mods {
+		if c.Name == id {
+			m = c
+		}
+	}
+	if m.Name == "" {
+		return ActionResult{}, userError("There is no mod called '" + id + "'.")
+	}
+	notes, refused := a.addFrameworks(m.Title, m.Requires)
+	if refused != nil {
+		refused.Line = m.Title + " can't be turned on yet."
+		for i, l := range refused.Output {
+			l = strings.ReplaceAll(l, "did not install "+m.Title, "kept "+m.Title+" off")
+			refused.Output[i] = strings.ReplaceAll(l, "so nothing was installed", "so nothing changed")
+		}
+		return *refused, nil
+	}
+	if err := a.SetEnabled(id, true); err != nil {
+		return ActionResult{}, err
+	}
+	return ActionResult{OK: true, Line: "Turned on " + m.Title + ". Build to apply.", Output: notes}, nil
+}

@@ -340,8 +340,10 @@
     return {
       key: "mod:" + m.id,
       title: m.title,
-      sub: m.update ? "Update ready: " + m.update.version + ". " + summaryOf(m) : summaryOf(m),
-      pill: m.update ? pill("Update", "warn") : m.enabled ? pill("On", "on") : pill("Off", "off"),
+      sub: needsOf(m).blocked.length ? "Needs " + needsOf(m).blocked.map(function (x) { return x.title; }).join(" and ") + ", which isn't ready for this game version." :
+        needsOf(m).missing.length ? "Needs " + needsOf(m).missing.map(function (x) { return x.title; }).join(" and ") + ". " + summaryOf(m) :
+        m.update ? "Update ready: " + m.update.version + ". " + summaryOf(m) : summaryOf(m),
+      pill: needsOf(m).blocked.length ? pill("Can't run", "fail") : m.update ? pill("Update", "warn") : m.enabled ? pill("On", "on") : pill("Off", "off"),
       cls: m.enabled ? "" : "dim",
       x: function () { toggleMod(m); },
       hints: [["a", "Settings"], ["x", m.enabled ? "Turn off" : "Turn on"]],
@@ -406,7 +408,32 @@
     await refresh();
   }
 
+  // needsOf splits a mod's frameworks into the ones it can't have yet and the
+  // ones Turn on can install.
+  function needsOf(m) {
+    const n = m.needs || [];
+    return {
+      blocked: n.filter(function (x) { return x.state === "not ready"; }),
+      missing: n.filter(function (x) { return x.state === "missing"; })
+    };
+  }
+
   async function toggleMod(m) {
+    const nd = needsOf(m);
+    if (!m.enabled && nd.blocked.length) {
+      await info("Can't turn on " + m.title + " yet", para([m.title + " needs " + nd.blocked.map(function (x) { return x.title + " " + x.version; }).join(" and ") + ", which doesn't compile with this version of the game.", "Turning it on would stop every script mod from loading. Try again when a new release comes out: PatchWire checks it before adding anything."]));
+      return;
+    }
+    if (!m.enabled && nd.missing.length) {
+      const names = nd.missing.map(function (x) { return x.title; }).join(" and ");
+      if (!(await confirm("Install " + names + "?", para([m.title + " needs " + names + ", which the game doesn't have.", "PatchWire installs " + (nd.missing.length > 1 ? "them" : "it") + ", checks that " + (nd.missing.length > 1 ? "they compile" : "it compiles") + ", then turns " + m.title + " on. If it doesn't compile, everything is put back."]), { yes: "Install and turn on" }))) return;
+      try {
+        const r = await busy("Installing " + names, go().TurnOnWithNeeds(m.id));
+        if (r.ok) toast(r.line); else { logErr("Turn on", [r.line].concat(r.output || []).join("\n")); await info(r.line, para(r.output || [])); }
+      } catch (e) { toast(msgOf(e), true); }
+      await refresh();
+      return;
+    }
     try { await go().SetEnabled(m.id, !m.enabled); m.enabled = !m.enabled; toast(m.title + (m.enabled ? " on." : " off.") + " Build to apply."); } catch (e) { toast(msgOf(e), true); }
     await refresh();
   }
@@ -417,10 +444,21 @@
     (m.warnings || []).forEach(function (w) { body.push(h("p", { class: "hint", text: "⚠ " + w })); });
     if (m.update) body.push(h("div", { class: "why warn" }, h("b", { text: "Update on Nexus" }), "Version " + m.update.version + " is out" + (m.download && m.download.version ? "; you have " + m.download.version : "") + ". Update keeps the mod on or off and keeps its settings."));
     if (m.note) body.push(h("div", { class: "why" }, h("b", { text: "Your note" }), m.note));
+    if ((m.needs || []).length) {
+      const NEED = { "installed": ["Installed", "ok"], "missing": ["Not installed", "warn"], "not ready": ["Not ready", "fail"] };
+      body.push(h("div", { class: "sec", text: "It needs" }));
+      m.needs.forEach(function (n) {
+        const st = NEED[n.state] || [n.state, "info"];
+        body.push(h("div", { class: "need" }, h("span", { class: "pill " + st[1], text: st[0] }), h("span", { text: n.title + (n.version ? " " + n.version + ": doesn't compile with this game version yet" : "") })));
+      });
+      const nd = needsOf(m);
+      if (nd.blocked.length) body.push(h("div", { class: "why fail" }, h("b", { text: "Can't run yet" }), "Until a working release of " + nd.blocked.map(function (x) { return x.title; }).join(" and ") + " comes out, this mod can't be turned on. Uninstall it, or keep it off and try again after an update."));
+      else if (nd.missing.length && !m.enabled) body.push(h("p", { class: "hint", text: "Turn on installs what it needs first and checks that it compiles." }));
+    }
     const items = [];
     if (m.update) items.push({ title: "Update to " + m.update.version, sub: "Downloads it from Nexus Mods.", pill: pill("Update", "warn"), hints: [["a", "Update"]], a: function () { updateOne(m); } });
     items.push({
-      title: m.enabled ? "Turn off" : "Turn on", pill: m.enabled ? pill("On", "on") : pill("Off", "off"),
+      title: m.enabled ? "Turn off" : needsOf(m).blocked.length ? "Can't turn on yet" : "Turn on", pill: m.enabled ? pill("On", "on") : needsOf(m).blocked.length ? pill("Not ready", "fail") : pill("Off", "off"),
       a: function () { toggleMod(m); }, hints: [["a", m.enabled ? "Turn off" : "Turn on"]]
     });
     (m.settings || []).forEach(function (s) { items.push(settingItem(m, s)); });

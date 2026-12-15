@@ -317,3 +317,38 @@ func TestAddFrameworksTakesOutOneThatDoesNotCompile(t *testing.T) {
 		t.Fatal("Codeware not installed on the second try")
 	}
 }
+
+func TestModsShowWhatTheyNeedAndTurnOnRefusesANotReadyOne(t *testing.T) {
+	h := newFrameworkApp(t)
+	b := &faultyBuild{fwFake: h.a.be.(fwFake), p: h.p, broken: true}
+	a := New(b)
+	needsOf := func() map[string]string {
+		list, err := a.ListMods()
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := map[string]string{}
+		for _, m := range list {
+			for _, n := range m.Needs {
+				out[m.ID+"/"+n.Name] = n.State + n.Version
+			}
+		}
+		return out
+	}
+	if got := needsOf(); got["needs_codeware/codeware"] != "missing" || got["off_cet/cet"] != "missing" {
+		t.Fatalf("needs = %v", got)
+	}
+	if err := frameworks.MarkFault(h.p, "codeware", "1.0", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if got := needsOf(); got["needs_codeware/codeware"] != "not ready1.0" {
+		t.Fatalf("needs = %v", got)
+	}
+	res, err := a.TurnOnWithNeeds("needs_codeware")
+	if err != nil || res.OK || res.Line != "Needs Codeware can't be turned on yet." || !strings.Contains(strings.Join(res.Output, " "), "nothing changed") {
+		t.Fatalf("%+v %v", res, err)
+	}
+	if b.builds != 0 || len(h.src.fetched) != 0 {
+		t.Fatalf("tried the known-bad release again: builds %d, fetched %v", b.builds, h.src.fetched)
+	}
+}

@@ -336,3 +336,27 @@ func (a *App) FrameworkProblems() []string {
 	}
 	return append(out, frameworks.LoaderProblems(env.Paths, doctor.LaunchOptions(env.SteamUserdata))...)
 }
+
+// modNeeds lists the frameworks m needs and their state. Off Linux, where
+// mods that need frameworks are refused, it is empty.
+func modNeeds(m mods.Mod, present map[string]bool, faults map[string]frameworks.Fault) []ModNeed {
+	out := []ModNeed{}
+	if config.Host != config.Linux {
+		return out
+	}
+	for _, n := range m.Requires {
+		f, ok := frameworks.Find(n)
+		if !ok {
+			continue
+		}
+		need := ModNeed{Name: n, Title: f.Title, State: "missing"}
+		switch {
+		case present[n]:
+			need.State = "installed"
+		case faults[n].Version != "":
+			need.State, need.Version = "not ready", faults[n].Version
+		}
+		out = append(out, need)
+	}
+	return out
+}

@@ -290,6 +290,19 @@ type ModInfo struct {
 	Download *mods.DownloadMeta `json:"download,omitempty"`
 	// Update is set when Nexus has a newer version than the installed one.
 	Update *UpdateInfo `json:"update,omitempty"`
+	// Needs are the frameworks the mod needs, with whether the game has them.
+	// Empty off Linux.
+	Needs []ModNeed `json:"needs"`
+}
+
+// ModNeed is one framework a mod needs. State is "installed", "missing"
+// (Turn on can install it) or "not ready" (its newest release did not
+// compile here; Version says which).
+type ModNeed struct {
+	Name    string `json:"name"`
+	Title   string `json:"title"`
+	State   string `json:"state"`
+	Version string `json:"version,omitempty"`
 }
 
 func modInfo(m mods.Mod) ModInfo {
@@ -328,9 +341,12 @@ func (a *App) ListMods() ([]ModInfo, error) {
 	if err != nil {
 		return nil, err
 	}
+	present := a.presentFrameworks()
+	faults := a.frameworkFaults()
 	out := make([]ModInfo, 0, len(cat.Mods))
 	for _, m := range cat.Mods {
 		info := modInfo(m)
+		info.Needs = modNeeds(m, present, faults)
 		info.Changed = changed[m.Name]
 		info.New = fresh[m.Name]
 		e := kept.Get(m.Name)
