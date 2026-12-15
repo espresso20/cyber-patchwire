@@ -261,7 +261,28 @@
     if (/red4ext\/plugins\//.test(r.error || "")) kids.unshift(h("div", { class: "why fail" }, h("b", { text: "A framework is broken, not your mods" }), "Script mods all compile together, so one framework whose scripts do not compile stops every build. Remove it on the Frameworks screen, then build again."));
     else if (/scc not found|could not run scc|no such file.*scc/i.test(err)) kids.unshift(h("div", { class: "why fail" }, h("b", { text: "How to fix" }), "The script compiler is missing or did not run. Open Setup, choose redscript compiler, and Install redscript. Then build again."));
     kids.push(h("p", { class: "hint", text: "This is saved in errors.log: Logs, Activity." }));
-    return info(title, kids);
+    const bad = [];
+    (r.problems || []).forEach(function (p) { if (p.mod && !bad.some(function (b) { return b.id === p.mod; })) bad.push({ id: p.mod, title: p.title || p.mod }); });
+    if (!bad.length || /red4ext\/plugins\//.test(r.error || "")) return info(title, kids);
+    const names = bad.map(function (b) { return b.title; }).join(", ");
+    kids.splice(kids.length - 1, 0, h("div", { class: "why warn" }, h("b", { text: "Your other mods are off until this is fixed" }),
+      "Script mods all compile together, so the game now runs without any of them. Turn off " + names + " and build again, so the rest work."));
+    return confirm(title, kids, { yes: "Turn off and build", no: "Leave it" }).then(async function (yes) {
+      if (!yes) return;
+      for (const b of bad) { try { await go().SetEnabled(b.id, false); } catch (e) { toast(msgOf(e), true); return; } }
+      try { const again = await busy("Building", go().Build()); await showBuild(again, "Build failed"); } catch (e) { toast(msgOf(e), true); }
+      toast("Turned off " + names + ". Uninstall it from its page in Mods if you don't want it.");
+    });
+  }
+
+  // uninstall deletes a downloaded mod after a held confirm, then builds so it
+  // leaves the game too. It says whether the mod was removed.
+  async function uninstall(id, title) {
+    if (!(await confirm("Uninstall " + title + "?", "Its files leave PatchWire and the game folder, and PatchWire builds again without it. Your saves are not touched.", { hold: true, yes: "uninstall" }))) return false;
+    try { await busy("Uninstalling " + title, go().RemoveDownload(id)); } catch (e) { toast(msgOf(e), true); return false; }
+    try { const r = await busy("Building", go().Build()); if (r.ok) toast("Uninstalled " + title + "."); else await showBuild(r, "Uninstalled, but the build failed"); } catch (e) { toast(msgOf(e), true); }
+    await refresh();
+    return true;
   }
 
   async function build() {
@@ -412,10 +433,9 @@
       } });
     if (m.downloaded) {
       items.push({
-        title: "Remove this mod", cls: "danger", hints: [["a", "Remove"]],
+        title: "Uninstall", sub: "Deletes " + m.title + " from PatchWire and the game.", cls: "danger", hints: [["a", "Uninstall"]],
         a: async function () {
-          if (!(await confirm("Remove " + m.title + "?", "Its files leave PatchWire and the game folder. Your saves are not touched.", { hold: true, yes: "remove" }))) return;
-          await act("Removing", function () { return go().RemoveDownload(m.id); }, "Removed " + m.title + ".");
+          if (!(await uninstall(m.id, m.title))) return;
           ui.pane = "list";
         }
       });
@@ -969,6 +989,8 @@
       items.push({ title: "Install " + n.name + " first", sub: "Needed by " + m.name + ".", pill: pill("Needed", "warn"), hints: [["a", "Install"]],
         a: function () { installNexus({ id: n.modId, name: n.name }, null).then(function () { delete nx.details[m.id]; render(); }); } });
     });
+    if (d.installed) items.push({ title: "Uninstall", sub: "Deletes " + m.name + " from PatchWire and the game.", cls: "danger", hints: [["a", "Uninstall"]],
+      a: async function () { if (await uninstall(d.installed, m.name)) { delete nx.details[m.id]; ui.pane = "list"; await refresh(); } } });
     if (file && files.length > 1) items.push({ title: "Choose another file", sub: files.length + " files: optional parts, other versions", hints: [["a", "Choose"]], a: function () { installNexus(m, null, true); } });
     body.push(h("p", { class: "hint", text: d.url }));
     return { body: body, items: items };
@@ -1167,14 +1189,16 @@
       "Open a mod to see what it is and what it needs. With Nexus Premium, Install (or X on the list) downloads it, checks it, adds any frameworks it needs, and offers to turn it on and build.",
       "Things it needs that are other mods say Install first: search for them and install them too.",
       "A framework's newest release sometimes doesn't work with a new game version yet. Install checks that the frameworks it adds compile; if one doesn't, it takes it out again, leaves the mod uninstalled and your game as it was, and the mod page says Not ready until a release that works comes out.",
-      "Updates: the Nexus screen and the Mods screen show mods with a newer version. Update all, or Update on one mod, keeps your settings and the on/off state."]],
+      "Updates: the Nexus screen and the Mods screen show mods with a newer version. Update all, or Update on one mod, keeps your settings and the on/off state.",
+      "Uninstall is on a mod's page, in Mods or on the Nexus screen. It deletes the mod and builds again without it."]],
     ["Adding mods yourself", ["Without Premium, download the mod with Manual download into your downloads folder (easiest in Desktop Mode with a browser).",
       "Open Add mods: archives PatchWire can install say Ready. A installs. New mods start off; turn them on in Mods and build.",
       "Some mods need frameworks such as Cyber Engine Tweaks or RED4ext. PatchWire says so, and Frameworks installs them."]],
     ["Frameworks", ["Frameworks are loaders that bigger mods build on. Frameworks installs, updates and removes them from their official releases.",
       "Cyber Engine Tweaks and RED4ext need Proton to load the game's own DLLs. Installing them sets that up; if Frameworks says one can't start, press Fix there."]],
     ["Builds and launching", ["A build compiles the script mods that are on and copies archive mods into the game. Y builds; Menu builds if needed and launches.",
-      "If a build fails, the message says why, and the details stay in errors.log: Logs, Activity."]],
+      "If a build fails, the message says why, and the details stay in errors.log: Logs, Activity.",
+      "Script mods all compile together, so while one mod fails the game runs without any of them. When a failure names mods, Turn off and build switches those off and builds the rest."]],
     ["Your saves", ["PatchWire backs up your saves before each build (Saves, Back up before each build). Restore puts a backup back; your current saves are backed up first, so it can be undone."]],
     ["When something breaks", ["Doctor runs every check; open one to see what it means.",
       "Find the broken mod (in Doctor) turns mods off in halves until it finds the one causing a crash.",

@@ -129,6 +129,8 @@ func TestRefusals(t *testing.T) {
 		{"mod settings property", reds("module M\n@runtimeProperty(\"ModSettings.mod\", \"M\")\nlet x: Int32;\n"), KindRedscript, []string{"Needs Mod Settings"}},
 		{"mod settings word", reds("module M\nimport ModSettings.*\n"), KindRedscript, []string{"Mod Settings"}},
 		{"codeware only in a comment is fine", reds("module M\n// uses Codeware.Foo someday\n"), KindRedscript, nil},
+		{"codeware type with no import", reds("module M\nclass A extends ScriptableSystem {\n  let t: array<ref<ResourceToken>>;\n}\n"), KindRedscript, []string{"Needs Codeware"}},
+		{"a codeware name as the mod's own class is fine", reds("module M\nclass Point {}\nfunc F(p: Point) {}\n"), KindRedscript, nil},
 		{"cet lua", files("bin/x64/plugins/cyber_engine_tweaks/mods/m/init.lua", "x"), KindCET, []string{"Cyber Engine Tweaks"}},
 		{"red4ext dll", files("red4ext/plugins/M/M.dll", "MZ"), KindRED4ext, []string{"RED4ext"}},
 		{"archivexl", files("archive/pc/mod/m.archive", "a", "archive/pc/mod/m.archive.xl", "x"), KindArchiveXL, []string{"ArchiveXL"}},

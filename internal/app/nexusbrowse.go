@@ -371,6 +371,17 @@ func (a *App) addFrameworks(mod string, needed []string) (notes []string, refuse
 		return notes, nil
 	}
 	added := frameworks.Missing(env.Paths, withNeeds(missing))
+	if stuck := stillFaulty(env, added); len(stuck) > 0 {
+		which := strings.Join(stuck, " and ")
+		return nil, &ActionResult{
+			OK:   false,
+			Line: mod + " can't work yet.",
+			Output: []string{
+				mod + " needs " + which + ", which does not compile with this version of the game.",
+				"PatchWire tried it before and there is no newer release yet, so nothing was installed. Your game is as it was.",
+			},
+		}
+	}
 	fr, err := a.InstallFrameworks(missing)
 	if err != nil {
 		return append(notes, "Its frameworks are not installed: "+err.Error()), nil
@@ -411,6 +422,27 @@ func (a *App) addFrameworks(mod string, needed []string) (notes []string, refuse
 			"Try again after a new release comes out: PatchWire always installs the newest one.",
 		},
 	}
+}
+
+// stillFaulty lists, as "Title version", the frameworks in names whose
+// newest release is the one that already failed to compile. A framework
+// whose newest release cannot be read is tried again.
+func stillFaulty(env FrameworkEnv, names []string) []string {
+	faults := frameworks.Faults(env.Paths)
+	var out []string
+	for _, n := range names {
+		fault, ok := faults[n]
+		if !ok {
+			continue
+		}
+		f, _ := frameworks.Find(n)
+		rel, err := env.Source.Latest(f)
+		if err != nil || strings.TrimPrefix(rel.Tag, "v") != fault.Version {
+			continue
+		}
+		out = append(out, f.Title+" "+fault.Version)
+	}
+	return out
 }
 
 // compileFaults runs a build and returns the plugin folders, lower-cased,

@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/espresso20/cyber-patchwire/internal/build"
 	"github.com/espresso20/cyber-patchwire/internal/config"
@@ -296,7 +297,17 @@ func TestAddFrameworksTakesOutOneThatDoesNotCompile(t *testing.T) {
 		t.Fatalf("fault not recorded: %+v", frameworks.Faults(h.p))
 	}
 
+	// Same release again: refused without downloading or building.
+	h.src.fetched, b.builds = nil, 0
+	_, refused = a.addFrameworks("Silent Bodies", []string{"codeware"})
+	if refused == nil || !strings.Contains(refused.Output[1], "no newer release") || len(h.src.fetched) != 0 || b.builds != 0 {
+		t.Fatalf("retry of the same release: %+v, fetched %v, builds %d", refused, h.src.fetched, b.builds)
+	}
+
 	// A release that compiles stays and clears the fault.
+	if err := frameworks.MarkFault(h.p, "codeware", "0.9", time.Now()); err != nil {
+		t.Fatal(err)
+	}
 	b.broken = false
 	notes, refused = a.addFrameworks("Silent Bodies", []string{"codeware"})
 	if refused != nil || len(notes) == 0 || len(frameworks.Faults(h.p)) != 0 {

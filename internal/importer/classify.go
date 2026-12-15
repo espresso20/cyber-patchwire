@@ -229,7 +229,7 @@ func classify(names []string, reds map[string][]byte) classification {
 	needs := map[string]bool{}
 	for _, n := range scripts {
 		src := commentRE.ReplaceAllString(string(reds[n]), "")
-		if codewareRE.MatchString(src) {
+		if codewareRE.MatchString(src) || len(codewareTypesUsed(src)) > 0 {
 			needs["codeware"] = true
 		}
 		if modSettingsRE.MatchString(src) {
