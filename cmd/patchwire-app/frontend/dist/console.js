@@ -340,13 +340,13 @@
     return {
       key: "mod:" + m.id,
       title: m.title,
-      sub: needsOf(m).blocked.length ? "Needs " + needsOf(m).blocked.map(function (x) { return x.title; }).join(" and ") + ", which isn't ready for this game version." :
+      sub: needsOf(m).blocked.length ? "Needs " + needsOf(m).blocked.map(function (x) { return x.title; }).join(" and ") + (needsOf(m).blocked.length > 1 ? ", which aren't" : ", which isn't") + " ready for this game version." :
         needsOf(m).missing.length ? "Needs " + needsOf(m).missing.map(function (x) { return x.title; }).join(" and ") + ". " + summaryOf(m) :
         m.update ? "Update ready: " + m.update.version + ". " + summaryOf(m) : summaryOf(m),
       pill: needsOf(m).blocked.length ? pill("Can't run", "fail") : m.update ? pill("Update", "warn") : m.enabled ? pill("On", "on") : pill("Off", "off"),
       cls: m.enabled ? "" : "dim",
       x: function () { toggleMod(m); },
-      hints: [["a", "Settings"], ["x", m.enabled ? "Turn off" : "Turn on"]],
+      hints: [["a", "Settings"], ["x", m.enabled ? "Turn off" : needsOf(m).blocked.length ? "Why not" : "Turn on"]],
       panel: function () { return modPanel(m); }
     };
   }
@@ -439,8 +439,9 @@
   }
 
   function modPanel(m) {
-    const body = [h("h2", { text: m.title }), h("div", { class: "meta", text: (m.downloaded ? "Downloaded" : m.player_made ? "Your script" : "Built in") + (m.download && m.download.version ? " · v" + m.download.version : "") })];
-    body.push.apply(body, para(m.about && m.about.length ? m.about : [m.summary]));
+    const body = [h("h2", { text: m.title }), h("div", { class: "meta", text: (m.downloaded ? "Downloaded" : m.player_made ? "Your script" : "Built in") + (m.download && m.download.version ? " · v" + m.download.version : "") + (m.download && m.download.nexus_id ? " · Nexus mod " + m.download.nexus_id : "") })];
+    // A downloaded mod's summary only repeats the line above ("downloaded · v1 · Nexus mod 7").
+    if (!(m.downloaded && /^downloaded · /.test(m.summary || "") && !(m.about && m.about.length))) body.push.apply(body, para(m.about && m.about.length ? m.about : [m.summary]));
     (m.warnings || []).forEach(function (w) { body.push(h("p", { class: "hint", text: "⚠ " + w })); });
     if (m.update) body.push(h("div", { class: "why warn" }, h("b", { text: "Update on Nexus" }), "Version " + m.update.version + " is out" + (m.download && m.download.version ? "; you have " + m.download.version : "") + ". Update keeps the mod on or off and keeps its settings."));
     if (m.note) body.push(h("div", { class: "why" }, h("b", { text: "Your note" }), m.note));
