@@ -319,8 +319,8 @@
     return {
       key: "mod:" + m.id,
       title: m.title,
-      sub: summaryOf(m),
-      pill: m.enabled ? pill("On", "on") : pill("Off", "off"),
+      sub: m.update ? "Update ready: " + m.update.version + ". " + summaryOf(m) : summaryOf(m),
+      pill: m.update ? pill("Update", "warn") : m.enabled ? pill("On", "on") : pill("Off", "off"),
       cls: m.enabled ? "" : "dim",
       x: function () { toggleMod(m); },
       hints: [["a", "Settings"], ["x", m.enabled ? "Turn off" : "Turn on"]],
@@ -394,12 +394,14 @@
     const body = [h("h2", { text: m.title }), h("div", { class: "meta", text: (m.downloaded ? "Downloaded" : m.player_made ? "Your script" : "Built in") + (m.download && m.download.version ? " · v" + m.download.version : "") })];
     body.push.apply(body, para(m.about && m.about.length ? m.about : [m.summary]));
     (m.warnings || []).forEach(function (w) { body.push(h("p", { class: "hint", text: "⚠ " + w })); });
-    if (m.update) body.push(h("div", { class: "why warn" }, h("b", { text: "Update on Nexus" }), "Version " + m.update.version + " is out. Download it from Nexus Mods (mod " + m.update.nexusId + ") into your downloads folder, then install it from Add mods."));
+    if (m.update) body.push(h("div", { class: "why warn" }, h("b", { text: "Update on Nexus" }), "Version " + m.update.version + " is out" + (m.download && m.download.version ? "; you have " + m.download.version : "") + ". Update keeps the mod on or off and keeps its settings."));
     if (m.note) body.push(h("div", { class: "why" }, h("b", { text: "Your note" }), m.note));
-    const items = [{
+    const items = [];
+    if (m.update) items.push({ title: "Update to " + m.update.version, sub: "Downloads it from Nexus Mods.", pill: pill("Update", "warn"), hints: [["a", "Update"]], a: function () { updateOne(m); } });
+    items.push({
       title: m.enabled ? "Turn off" : "Turn on", pill: m.enabled ? pill("On", "on") : pill("Off", "off"),
       a: function () { toggleMod(m); }, hints: [["a", m.enabled ? "Turn off" : "Turn on"]]
-    }];
+    });
     (m.settings || []).forEach(function (s) { items.push(settingItem(m, s)); });
     items.push({ title: m.note ? "Edit note" : "Add a note", sub: m.note || "", hints: [["a", "Edit"]],
       a: async function () {
@@ -659,14 +661,14 @@
       rows.push({ key: "bbb2", title: "Back up saves before each build", pill: st.backupBeforeBuild ? pill("On", "on") : pill("Off", "off"), hints: [["a", "Change"]],
         a: async function () { try { await go().SetBackupBeforeBuild(!st.backupBeforeBuild); } catch (e) { toast(msgOf(e), true); } await refresh(); } });
       rows.push({ section: "Nexus Mods" });
-      rows.push({ key: "nexus", title: st.hasKey ? "Account: " + (st.account ? st.account.name : "connected") : "Add your Nexus key", sub: st.hasKey ? "Update checks work. A replaces the key." : "Lets PatchWire tell you when your downloaded mods have updates.", hints: [["a", st.hasKey ? "Replace" : "Add"]],
+      rows.push({ key: "nexus", title: st.hasKey ? "Account: " + (st.account ? st.account.name : "connected") : "Add your Nexus key", sub: st.hasKey ? (st.account && st.account.premium ? "Premium: install and update from the Nexus screen. " : "Free account: browse and check updates. ") + "A replaces the key." : "Lets PatchWire browse Nexus, install mods and check for updates.", hints: [["a", st.hasKey ? "Replace" : "Add"]],
         a: async function () {
           const key = await ask("Nexus Mods API key", "On nexusmods.com: your account, Site preferences, API Keys (Personal API Key). Paste it here; in Desktop Mode, Ctrl+V works.", "", { secret: true });
           if (!key) return;
           try { const acc = await busy("Checking the key", go().SaveNexusKey(key)); toast("Signed in as " + (acc && acc.name ? acc.name : "your account") + "."); } catch (e) { toast(msgOf(e), true); }
           await refresh();
         },
-        panel: function () { return { body: [h("h2", { text: "Nexus Mods key" })].concat(para(["PatchWire uses your personal API key only to ask Nexus Mods which of your downloaded mods have newer versions. The key is kept in a private file in ~/.config/patchwire, readable only by you."])), items: [] }; } });
+        panel: function () { return { body: [h("h2", { text: "Nexus Mods key" })].concat(para(["PatchWire uses your personal API key to browse Nexus Mods, download the mods you install (Premium accounts only: Nexus's rule for apps), and ask which of your mods have newer versions. The key is only ever sent to Nexus Mods, and is kept in a private file in ~/.config/patchwire, readable only by you."])), items: [] }; } });
       if (st.hasKey) {
         rows.push({ key: "auto", title: "Check for mod updates", pill: st.autoCheck ? pill("On", "on") : pill("Off", "off"), hints: [["a", "Change"], ["x", "Check now"]],
           a: async function () { try { await go().SetNexusAutoCheck(!st.autoCheck); } catch (e) { toast(msgOf(e), true); } await refresh(); },
@@ -746,7 +748,7 @@
     list: function () {
       const folderHelp = function () { return { body: [h("h2", { text: "Downloads folder" })].concat(para([
         "PatchWire looks here for mod archives (.zip, .7z, .rar) you downloaded from Nexus Mods.",
-        "On a handheld: in Desktop Mode, open Nexus Mods in a browser, choose Manual download, and save to this folder. Back in Game Mode the mod shows up here."])), items: [] }; };
+        "With Nexus Premium, the Nexus screen installs mods for you. Otherwise: in Desktop Mode, open Nexus Mods in a browser, choose Manual download, and save to this folder. Back in Game Mode the mod shows up here."])), items: [] }; };
       const rows = [];
       if (!data.folder) {
         rows.push({ section: "Choose where your downloads are" });
@@ -793,6 +795,244 @@
       toast((m && (m.name || m.title) ? (m.name || m.title) : "The mod") + " is installed and off. Turn it on in Mods, then build.");
     } catch (e) { toast(msgOf(e), true); }
     await refresh();
+  }
+
+  /* --- Nexus: browse, search, install, update --- */
+  // The list is the search box, the list picker, the updates of installed
+  // mods, then the mods. A mod's panel loads its files and what it needs when
+  // the row is first focused, and offers Install (or Update).
+  const NX_LISTS = [["trending", "Trending"], ["latest", "Newest"], ["updated", "Recently updated"]];
+  const NX_SORTS = [["relevance", "Best match"], ["endorsements", "Most endorsed"], ["downloads", "Most downloaded"], ["updated", "Recently updated"], ["new", "Newest"]];
+  const nx = { list: 0, sort: 0, query: "", mods: null, total: 0, error: "", details: {}, loading: {} };
+
+  function compact(n) {
+    if (n >= 1e6) return (n / 1e6).toFixed(1) + "M";
+    if (n >= 1e3) return (n / 1e3).toFixed(1) + "k";
+    return String(n || 0);
+  }
+  function day(iso) {
+    if (!iso) return "";
+    const d = new Date(iso);
+    return isNaN(d) || d.getFullYear() < 2000 ? "" : d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+  }
+
+  async function nxLoad() {
+    nx.error = "";
+    try {
+      if (nx.query) {
+        const r = await go().NexusSearch(nx.query, NX_SORTS[nx.sort][0]);
+        nx.mods = r.mods || []; nx.total = r.total || 0;
+      } else {
+        nx.mods = await go().NexusBrowse(NX_LISTS[nx.list][0]) || []; nx.total = nx.mods.length;
+      }
+    } catch (e) { nx.mods = []; nx.total = 0; nx.error = msgOf(e); }
+  }
+
+  const nexusScreen = {
+    id: "nexus", title: "Nexus", note: "Find mods on Nexus Mods and install them.",
+    badge: function () { return ui.status && ui.status.modUpdates ? ui.status.modUpdates : 0; },
+    load: async function () {
+      const r = await Promise.all([go().SettingsInfo(), go().ListMods(), nxLoad()]);
+      data.settings = r[0]; data.mods = r[1];
+    },
+    list: function () {
+      const st = data.settings || {};
+      const rows = [];
+      if (!st.hasKey) {
+        rows.push({ section: "Connect your Nexus account" });
+        rows.push({ key: "nx:key", title: "Add your Nexus key", sub: "Needed to browse and install. Search works without it.", hints: [["a", "Add"]],
+          a: addNexusKey, panel: keyHelpPanel });
+      }
+      rows.push({ section: "Find mods" });
+      rows.push({ key: "nx:search", title: nx.query ? "Search: " + nx.query : "Search Nexus", sub: nx.query ? "A changes the words, X clears the search." : "Type a few words from the mod's name.",
+        hints: nx.query ? [["a", "Change"], ["x", "Clear"]] : [["a", "Search"]],
+        a: searchNexus, x: nx.query ? function () { nx.query = ""; ui.li = 0; refresh(); } : null,
+        panel: function () { return { body: [h("h2", { text: "Search Nexus" })].concat(para(["Finds Cyberpunk 2077 mods whose name holds every word you type. \"stash filter\" finds Stash Filters.",
+          "Steam + X opens the on-screen keyboard. Mods marked as adult content are not shown."])), items: [] }; } });
+      if (nx.query) {
+        rows.push({ key: "nx:sort", title: "Sort", value: NX_SORTS[nx.sort][1], hints: [["dp", "◀ ▶", "Change"]],
+          adjust: function (d) { nx.sort = (nx.sort + d + NX_SORTS.length) % NX_SORTS.length; refresh(); },
+          a: function () { nx.sort = (nx.sort + 1) % NX_SORTS.length; refresh(); } });
+      } else {
+        rows.push({ key: "nx:list", title: "Show", value: NX_LISTS[nx.list][1], hints: [["dp", "◀ ▶", "Change"]],
+          adjust: function (d) { nx.list = (nx.list + d + NX_LISTS.length) % NX_LISTS.length; refresh(); },
+          a: function () { nx.list = (nx.list + 1) % NX_LISTS.length; refresh(); } });
+      }
+      const ups = (data.mods || []).filter(function (m) { return m.update; });
+      if (st.hasKey) {
+        rows.push({ section: "Your mods" });
+        rows.push({ key: "nx:updates", title: ups.length ? (ups.length === 1 ? "1 update ready" : ups.length + " updates ready") : "Your mods are up to date",
+          sub: ups.length ? ups.map(function (m) { return m.title; }).join(", ") : (st.lastChecked ? "Checked " + when(st.lastChecked) + ". X checks again." : "X checks now."),
+          pill: ups.length ? pill("Update", "warn") : null, cls: ups.length ? "" : "dim",
+          hints: ups.length ? [["a", "Update all"], ["x", "Check again"]] : [["x", "Check now"]],
+          a: ups.length ? function () { updateAll(ups); } : null,
+          x: function () { return act("Checking Nexus for updates", function () { return go().CheckModUpdates(); }, "Checked your mods."); },
+          panel: function () { return updatesPanel(ups); } });
+      }
+      rows.push({ section: nx.query ? (nx.total > (nx.mods || []).length ? "Results: " + (nx.mods || []).length + " of " + nx.total : "Results") : NX_LISTS[nx.list][1] });
+      if (nx.error) rows.push({ key: "nx:err", title: "Couldn't reach Nexus", sub: nx.error, cls: "dim", hints: [["a", "Try again"]], a: refresh });
+      else if (!(nx.mods || []).length) rows.push({ section: nx.query ? "Nothing found. Try fewer or shorter words." : "Nothing to show." });
+      (nx.mods || []).forEach(function (m) { rows.push(nexusRow(m)); });
+      return rows;
+    }
+  };
+
+  function keyHelpPanel() {
+    return { body: [h("h2", { text: "Your Nexus key" })].concat(para([
+      "PatchWire talks to Nexus Mods with your personal API key. On nexusmods.com: your account, Site preferences, API Keys. Copy the Personal API Key and paste it here.",
+      "Installing straight from Nexus needs a Premium account: that is Nexus's rule for apps. With a free account you can still browse, check for updates, and add mods you download yourself on the Add mods screen."])), items: [] };
+  }
+
+  async function addNexusKey() {
+    const key = await ask("Nexus Mods API key", "On nexusmods.com: your account, Site preferences, API Keys (Personal API Key). In Desktop Mode, Ctrl+V pastes.", "", { secret: true });
+    if (!key) return;
+    try { const acc = await busy("Checking the key", go().SaveNexusKey(key)); toast("Signed in as " + (acc && acc.name ? acc.name : "your account") + (acc && acc.premium ? " · Premium." : ".")); } catch (e) { toast(msgOf(e), true); }
+    await refresh();
+  }
+
+  async function searchNexus() {
+    const q = await ask("Search Nexus", "Words from the mod's name.", nx.query, { yes: "Search" });
+    if (q === null) return;
+    nx.query = q; ui.li = 0;
+    await busy("Searching Nexus", refresh());
+  }
+
+  function nexusRow(m) {
+    const facts = [compact(m.endorsements) + " endorsements"];
+    if (m.category) facts.push(m.category);
+    return {
+      key: "nx:mod:" + m.id, title: m.name, sub: m.summary || facts.join(" · "),
+      value: compact(m.endorsements) + " ♥",
+      pill: m.update ? pill("Update", "warn") : m.installed ? pill("Installed", "ok") : m.framework ? pill("Framework", "info") : null,
+      hints: m.framework ? [["a", "Details"]] : [["a", "Details"], ["x", m.update ? "Update" : m.installed ? "Reinstall" : "Install"]],
+      x: m.framework ? null : function () { installNexus(m, null); },
+      panel: function () { return nexusPanel(m); }
+    };
+  }
+
+  // details loads a mod's files and needs once; the panel redraws when they arrive.
+  function details(id) {
+    if (nx.details[id] || nx.loading[id]) return nx.details[id];
+    nx.loading[id] = true;
+    go().NexusDetails(id).then(function (d) { nx.details[id] = d; }).catch(function (e) { nx.details[id] = { error: msgOf(e) }; })
+      .finally(function () { delete nx.loading[id]; render(); });
+    return null;
+  }
+
+  function nexusPanel(m) {
+    const body = [];
+    if (m.pictureUrl) body.push(h("img", { class: "shot", src: m.pictureUrl, alt: "", onerror: function (e) { e.target.remove(); } }));
+    body.push(h("h2", { text: m.name }));
+    const meta = [m.author ? "by " + m.author : "", m.version ? "v" + m.version : "", day(m.updated) ? "updated " + day(m.updated) : "", m.category || ""].filter(Boolean);
+    body.push(h("div", { class: "meta", text: meta.join(" · ") }));
+    body.push(h("div", { class: "stats" },
+      h("span", {}, h("b", { text: compact(m.endorsements) }), " endorsements"),
+      m.downloads ? h("span", {}, h("b", { text: compact(m.downloads) }), " downloads") : null));
+    if (m.summary) body.push(h("p", { text: m.summary }));
+    const items = [];
+    if (m.framework) {
+      body.push(h("div", { class: "why" }, h("b", { text: "A framework" }), "Other mods are built on this. PatchWire installs it from its official release on the Frameworks screen, and adds it for you when a mod needs it."));
+      return { body: body, items: items };
+    }
+    const d = details(m.id);
+    if (!d) { body.push(h("p", { class: "hint", text: "Reading its files and what it needs…" })); return { body: body, items: items }; }
+    if (d.error) { body.push(h("div", { class: "why fail" }, h("b", { text: "Couldn't read this mod" }), d.error)); return { body: body, items: [{ title: "Try again", hints: [["a", "Retry"]], a: function () { delete nx.details[m.id]; render(); } }] }; }
+
+    if (d.installed) {
+      const st = m.update ? "Version " + m.update + " is out; you have " + (d.installedVersion || "an older one") + "." : "Installed" + (d.installedVersion ? ", version " + d.installedVersion : "") + ". Find it on the Mods screen.";
+      body.push(h("div", { class: "why " + (m.update ? "warn" : "") }, h("b", { text: m.update ? "Update ready" : "You have this" }), st));
+    }
+    const needs = d.needs || [];
+    if (needs.length) {
+      const NEED = { "installed": ["Installed", "ok"], "will install": ["Added for you", "info"], "missing": ["Install first", "warn"], "outside": ["Not on Nexus", "warn"] };
+      body.push(h("div", { class: "sec", text: "It needs" }));
+      needs.forEach(function (n) {
+        const s = NEED[n.state] || [n.state, "info"];
+        body.push(h("div", { class: "need" }, h("span", { class: "pill " + s[1], text: s[0] }), h("span", { text: n.name + (n.notes ? ": " + n.notes : "") + (n.state === "outside" && n.url ? " (" + n.url + ")" : "") })));
+      });
+      if (needs.some(function (n) { return n.state === "missing"; })) body.push(h("p", { class: "hint", text: "Mods marked Install first are on Nexus too. Install them below, or this mod may not work." }));
+    } else if (d.needsErr) body.push(h("p", { class: "hint", text: "Couldn't read what it needs: " + d.needsErr }));
+    if (!d.premium) body.push(h("div", { class: "why warn" }, h("b", { text: "Needs Nexus Premium" }), "Nexus only lets apps download for Premium accounts. With a free account, download it from " + d.url + " and add it on the Add mods screen."));
+
+    const files = d.files || [];
+    const file = files.filter(function (f) { return f.id === d.fileId; })[0];
+    const verb = m.update ? "Update to " + m.update : d.installed ? "Reinstall" : "Install";
+    if (file) {
+      items.push({ title: verb, sub: file.name + (file.version ? " " + file.version : "") + " · " + bytes(file.size), hints: [["a", verb]],
+        a: function () { installNexus(m, file.id); } });
+    } else if (files.length) {
+      items.push({ title: verb + "…", sub: files.length + " files to choose from", hints: [["a", "Choose"]], a: function () { installNexus(m, null); } });
+    } else body.push(h("p", { class: "hint", text: "This mod has no files to download right now." }));
+    needs.filter(function (n) { return n.state === "missing" && n.modId; }).forEach(function (n) {
+      items.push({ title: "Install " + n.name + " first", sub: "Needed by " + m.name + ".", pill: pill("Needed", "warn"), hints: [["a", "Install"]],
+        a: function () { installNexus({ id: n.modId, name: n.name }, null).then(function () { delete nx.details[m.id]; render(); }); } });
+    });
+    if (file && files.length > 1) items.push({ title: "Choose another file", sub: files.length + " files: optional parts, other versions", hints: [["a", "Choose"]], a: function () { installNexus(m, null, true); } });
+    body.push(h("p", { class: "hint", text: d.url }));
+    return { body: body, items: items };
+  }
+
+  // installNexus installs a mod: fileId picks the file; null picks the main
+  // one, or asks when there is no obvious one (always with choose set).
+  async function installNexus(m, fileId, choose) {
+    let d = nx.details[m.id];
+    if (fileId === null) {
+      if (!d || d.error) {
+        try { d = nx.details[m.id] = await busy("Reading " + m.name, go().NexusDetails(m.id)); } catch (e) { toast(msgOf(e), true); return; }
+      }
+      const files = d.files || [];
+      if (!files.length) { toast(m.name + " has no files to download.", true); return; }
+      if (d.fileId && !choose) fileId = d.fileId;
+      else {
+        fileId = await pick("Which file?", files.map(function (f) {
+          return { title: f.name + (f.version ? " " + f.version : ""), sub: (f.category || "").toLowerCase() + " · " + bytes(f.size) + (day(f.uploaded) ? " · " + day(f.uploaded) : ""), value: f.id };
+        }), "This mod comes in several files. Main files are the mod itself; optional files add to it.");
+        if (fileId === null) return;
+      }
+    }
+    if (d && !d.premium) { await info("Needs Nexus Premium", "Nexus only lets apps download for Premium accounts. With a free account, download " + m.name + " from " + d.url + " and add it on the Add mods screen."); return; }
+    const missing = d ? (d.needs || []).filter(function (n) { return n.state === "missing" || n.state === "outside"; }) : [];
+    if (missing.length && !(await confirm("Install without what it needs?", para([m.name + " says it also needs " + missing.map(function (n) { return n.name; }).join(", ") + ", which you don't have.", "It may not work until you install those too. Install it anyway?"]), { yes: "Install anyway" }))) return;
+    let r;
+    try { r = await busy((m.update ? "Updating " : "Installing ") + m.name, go().NexusInstall(m.id, fileId)); } catch (e) { toast(msgOf(e), true); await refresh(); return; }
+    delete nx.details[m.id];
+    if (!r.ok) { logErr("Nexus install", [r.line].concat(r.output || []).join("\n")); await info("Couldn't install " + m.name, para([r.line].concat(r.output || []))); await refresh(); return; }
+    const notes = (r.output || []).filter(Boolean);
+    if (r.mod && !r.enabled) {
+      if (await confirm(r.line, para(notes.concat(["Turn it on and build now, so it is in your next game?"])), { yes: "Turn on and build", no: "Later" })) {
+        try { await go().SetEnabled(r.mod, true); } catch (e) { toast(msgOf(e), true); await refresh(); return; }
+        await build();
+        return;
+      }
+      toast(m.name + " is installed and off. Turn it on in Mods.");
+    } else if (r.mod) {
+      if (await confirm(r.line, para(notes.concat(["Build now, so the change is in your next game?"])), { yes: "Build", no: "Later" })) { await build(); return; }
+    } else toast(r.line);
+    await refresh();
+  }
+
+  function updatesPanel(ups) {
+    const body = [h("h2", { text: ups.length ? "Updates" : "Up to date" })];
+    if (!ups.length) body.push.apply(body, para(["None of the mods you installed from Nexus has a newer version, as far as the last check knows. X checks again now.", "PatchWire also checks once a day when the app starts (Settings, Check for mod updates)."]));
+    ups.forEach(function (m) { body.push(h("p", {}, h("b", { text: m.title }), " " + (m.download && m.download.version ? m.download.version + " → " : "→ ") + m.update.version)); });
+    const items = [];
+    if (ups.length) items.push({ title: "Update all", sub: "Downloads and installs each new version. Mods stay on or off as they are.", hints: [["a", "Update all"]], a: function () { updateAll(ups); } });
+    return { body: body, items: items };
+  }
+
+  async function updateAll(ups) {
+    if (!(await confirm("Update " + (ups.length === 1 ? ups[0].title : ups.length + " mods") + "?", para(ups.map(function (m) { return m.title + ": " + (m.download && m.download.version ? m.download.version + " → " : "") + m.update.version; }).concat(["Each downloads from Nexus and replaces the installed version. Your settings and the on/off state stay."])), { yes: "Update" }))) return;
+    let r;
+    try { r = await busy("Updating your mods", go().NexusUpdateAll()); } catch (e) { toast(msgOf(e), true); await refresh(); return; }
+    if (!r.ok) { logErr("Nexus update", [r.line].concat(r.output || []).join("\n")); await info("Some updates failed", para([r.line].concat(r.output || []))); await refresh(); return; }
+    nx.details = {};
+    if (await confirm(r.line, para(r.output || []), { yes: "Build now", no: "Later" })) { await build(); return; }
+    await refresh();
+  }
+
+  // updateOne updates one downloaded mod from the Mods screen.
+  async function updateOne(m) {
+    await installNexus({ id: m.update.nexusId, name: m.title, update: m.update.version }, null);
   }
 
   /* --- Profiles --- */
@@ -921,7 +1161,11 @@
       "2. Mods: every mod starts off. Pick one, press X to turn it on, and A to tune its settings.",
       "3. Press Y to build, then Menu to launch. Building puts your chosen mods into the game.",
       "Skip start screen (Mods, Game launch) skips the 'press any key' screen. Changing it restarts Steam."]],
-    ["Adding mods from Nexus", ["Download the mod with Manual download into your downloads folder (easiest in Desktop Mode with a browser).",
+    ["Finding mods on Nexus", ["The Nexus screen shows trending, new and updated mods (◀ ▶ on Show switches), and Search finds mods by name. Add your Nexus key first: Settings, or the first row there.",
+      "Open a mod to see what it is and what it needs. With Nexus Premium, Install (or X on the list) downloads it, checks it, adds any frameworks it needs, and offers to turn it on and build.",
+      "Things it needs that are other mods say Install first: search for them and install them too.",
+      "Updates: the Nexus screen and the Mods screen show mods with a newer version. Update all, or Update on one mod, keeps your settings and the on/off state."]],
+    ["Adding mods yourself", ["Without Premium, download the mod with Manual download into your downloads folder (easiest in Desktop Mode with a browser).",
       "Open Add mods: archives PatchWire can install say Ready. A installs. New mods start off; turn them on in Mods and build.",
       "Some mods need frameworks such as Cyber Engine Tweaks or RED4ext. PatchWire says so, and Frameworks installs them."]],
     ["Frameworks", ["Frameworks are loaders that bigger mods build on. Frameworks installs, updates and removes them from their official releases.",
@@ -952,7 +1196,7 @@
     "LB / RB              screens", "Right stick          scroll", "Steam + X            keyboard"
   ].join("\n");
 
-  const ALL_SCREENS = [modsScreen, addScreen, profilesScreen, setupScreen, doctorScreen, frameworksScreen, savesScreen, logsScreen, settingsScreen, helpScreen];
+  const ALL_SCREENS = [modsScreen, nexusScreen, addScreen, profilesScreen, setupScreen, doctorScreen, frameworksScreen, savesScreen, logsScreen, settingsScreen, helpScreen];
   let SCREENS = ALL_SCREENS.filter(function (s) { return !s.linuxOnly; });
 
   /* ---------- rendering ---------- */
@@ -1103,10 +1347,12 @@
       }
       case "right":
         if (item && item.adjust) { item.adjust(1); return; }
+        if (ui.pane === "list" && row && row.adjust) { row.adjust(1); return; }
         if (ui.pane === "list") enterPanel();
         return;
       case "left":
         if (item && item.adjust) { item.adjust(-1); return; }
+        if (ui.pane === "list" && row && row.adjust) { row.adjust(-1); return; }
         if (ui.pane !== "list") { ui.pane = "list"; render(); }
         return;
       case "a":

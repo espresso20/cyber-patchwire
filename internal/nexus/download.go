@@ -258,3 +258,10 @@ func (s *Service) Browse(ctx context.Context, list string) ([]ModSummary, error)
 	}
 	return s.Client.List(ctx, key, path)
 }
+
+// PickFiles is a mod's current files (no old versions or archived ones), main
+// files first, newest first.
+func PickFiles(files []File) []File {
+	picked, _ := pickFiles(files, len(files))
+	return picked
+}
