@@ -138,6 +138,9 @@ func (a *App) printReport(r importer.Report) {
 	case importer.VerdictOK:
 		a.say("  Can be installed.")
 	}
+	if len(r.Requires) > 0 {
+		a.say("  needs: " + strings.Join(r.Requires, ", "))
+	}
 	a.say(fmt.Sprintf("  %d file(s), %s once unpacked:", len(r.Files), humanSize(r.Size)))
 	for _, f := range r.Files {
 		a.say("    " + f.Dest)
